@@ -1,0 +1,884 @@
+"""Local server behind the task pane of Claude x Databricks.
+
+Serves the pane on http://localhost:PORT, for this computer only, and runs one Claude Code session per open pane.
+Excel is only touched by the pane (through the .xll, see addin/): tools here send an operation over the
+websocket and wait for the pane's answer.
+"""
+import asyncio
+import contextlib
+import itertools
+import json
+import os
+import re
+import secrets
+import shutil
+import socket as net
+import subprocess
+import sys
+import threading
+import uuid
+import warnings
+from pathlib import Path
+
+if os.environ.get("CLAUDECODE"):  # started from inside a Claude Code session: do not inherit it
+    for k in [k for k in os.environ if k.startswith(("CLAUDE", "ANTHROPIC"))]:
+        del os.environ[k]
+
+import uvicorn
+from claude_agent_sdk import (
+    AssistantMessage, ClaudeAgentOptions, ClaudeSDKClient, HookMatcher, PermissionResultAllow,
+    PermissionResultDeny, ResultMessage, SystemMessage, TextBlock, ToolAnnotations, ToolResultBlock,
+    ToolUseBlock, UserMessage, create_sdk_mcp_server, get_session_messages, list_sessions, tool)
+from claude_agent_sdk.types import RateLimitEvent, StreamEvent
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+
+import connection
+import db
+import prefs
+from explain import explain
+
+ROOT = Path(__file__).resolve().parents[1]
+PANE = ROOT / "pane"
+HOME = ROOT / "home"  # working folder of the Claude sessions, so their history stays separate
+HOME.mkdir(exist_ok=True)
+TEAM = connection.TEAM  # a folder that a team shares: its plugins and its notes about the data are used too
+PLUGINS = [f.parents[1] for f in TEAM.glob("plugins/*/.claude-plugin/plugin.json")] if TEAM else []
+USER_SKILLS = Path.home() / ".claude" / "skills"
+PORT = 47831
+TOKEN = secrets.token_urlsafe(24)
+PREVIEW_ROWS = 50
+STOPPED = "Stopped by the user"
+CHUNK = 4000
+
+# Built-in tools of a chat. Reading skills is free; everything else here asks the user first (see Pane.gate)
+TOOLS = ["Skill", "Read", "Glob", "Grep", "AskUserQuestion", "Bash", "PowerShell", "Write", "Edit", "WebSearch", "WebFetch"]
+READ_ROOTS = [*(p / "skills" for p in PLUGINS), *([TEAM / "claude-databricks" / "_kb"] if TEAM else []), USER_SKILLS, Path.home() / ".claude" / "plugins"]
+# Never opened or changed from a chat, whatever the user or a rule allows: sign-ins, and what controls this add-in
+SECRET = re.compile(r"databricks\.(?:bin|new)|databrickscfg|token_cache|remote-mcp|\.credentials|(?:^|[\\/\s\"'=])\.env\b|\bid_(?:rsa|ed25519)|\.ssh\b|(?:cookies?|session)\.(?:bin|dat|json|sqlite)", re.I)
+PROTECTED = [prefs.FILE, Path.home() / ".claude" / "settings.json", Path.home() / ".claude" / "settings.local.json", Path.home() / ".claude.json"]
+PLUGINS_OFF = {"tokeneconomizer@tokeneconomizer": False}  # of the user's own plugins, the ones that get in the way of these chats
+# Skills that need another app (browser pane, phone) and cannot work here
+HIDDEN_SKILLS = {"android-widget-builder", "iphone-widget-builder", "built-in-browser", "chrome-browser", "computer-use", "setup-claude", "tokens"}
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+NEW_CONSOLE = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+
+# The Agent SDK starts Claude Code without NO_WINDOW. This server has no console, so Windows would open a terminal for it
+popen_init = subprocess.Popen.__init__
+
+
+def quiet_init(self, *args, creationflags=0, **kw):
+    popen_init(self, *args, creationflags=creationflags or NO_WINDOW, **kw)
+
+
+subprocess.Popen.__init__ = quiet_init
+
+# Every tool is checked in gate(); the callback is only for questions, so this warning does not apply
+warnings.filterwarnings("ignore", message="can_use_tool will not be invoked")
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+warehouse = db.Databricks()
+PANES = set()    # one per Excel window
+CLOSING = set()  # Claude Code processes on their way out
+
+
+# ---------- Claude Code on this machine ----------
+
+signed_in = None
+status_lock = threading.Lock()
+
+
+def claude_path():
+    local = Path.home() / ".local" / "bin" / "claude.exe"
+    return str(local) if local.exists() else shutil.which("claude")
+
+
+def claude_status():
+    """The check takes 5-9 seconds, so it starts with the server and a good answer is kept."""
+    global signed_in
+    with status_lock:
+        if signed_in:
+            return signed_in
+        exe = claude_path()
+        if not exe:
+            return {"installed": False, "loggedIn": False}
+        version, auth = [subprocess.Popen([exe, *a], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                                          text=True, encoding="utf-8", creationflags=NO_WINDOW) for a in (["--version"], ["auth", "status"])]
+        out = {"installed": True, "version": version.communicate()[0].split(" ")[0].strip()}
+        try:
+            out["loggedIn"] = bool(json.loads(auth.communicate()[0]).get("loggedIn"))
+        except ValueError:
+            out["loggedIn"] = False
+        signed_in = out if out["loggedIn"] else None
+        return out
+
+
+def open_console(command):
+    subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
+                     creationflags=NEW_CONSOLE)
+
+
+INSTALL = ("Write-Host 'Installing Claude Code from claude.ai ...'; irm https://claude.ai/install.ps1 | iex; "
+           "Write-Host ''; Write-Host 'Done. You can close this window and go back to Excel.'; Start-Sleep 20")
+
+
+# ---------- one pane = one session ----------
+
+class Stop:
+    """Ends the queries that were started with it: at once for who waits, and within 5 seconds on Databricks."""
+
+    def __init__(self):
+        self.off, self.halt = threading.Event(), asyncio.get_running_loop().create_future()
+
+    def now(self):
+        self.off.set()
+        if not self.halt.done():
+            self.halt.set_result(None)
+
+
+class Pane:
+    def __init__(self, ws):
+        self.ws = ws
+        self.ids = itertools.count(1)
+        self.waiting = {}        # id -> (future, operation)
+        self.stops = {}          # "run": tables and chat, "form": checking a query, "sign_in": the browser
+        self.draft = {}          # a connection to Databricks that waits for the choice of a warehouse
+        self.client = None
+        self.session_id = None
+        self.turn = None
+        self.send_lock = asyncio.Lock()
+        self.connect_lock = asyncio.Lock()
+        self.mode = prefs.load()["mode"]
+        self.allowed = set()     # what the user allowed for this chat
+        self.workbook = None
+        self.stale = False       # settings changed during an answer: restart before the next one
+        self.sent_brief = ""     # instructions and memory this chat already knows
+        self.remote = None       # the Claude Code window while the chat is on Remote Control
+
+    async def send(self, **msg):
+        async with self.send_lock:
+            await self.ws.send_text(json.dumps(msg, ensure_ascii=False))
+
+    async def ask(self, t, **msg):
+        """Send a request to the pane and wait for its answer (the user may take their time)."""
+        i, fut = next(self.ids), asyncio.get_running_loop().create_future()
+        self.waiting[i] = fut, msg.get("op")
+        try:
+            await self.send(t=t, id=i, **msg)
+            return await fut
+        finally:
+            self.waiting.pop(i, None)
+
+    async def excel(self, op, **args):
+        r = await self.ask("excel", op=op, args=args, remote=bool(self.remote))
+        if not r.get("ok"):
+            raise RuntimeError(r.get("error") or "Excel did not complete the operation")
+        return r.get("value")
+
+    async def query(self, sql, limit, used=(), group="run"):
+        stop = self.stops.get(group)
+        if not stop or stop.off.is_set():
+            stop = self.stops[group] = Stop()
+        job = asyncio.ensure_future(asyncio.to_thread(warehouse.query, sql, limit, used, stop.off))
+        job.add_done_callback(lambda j: j.cancelled() or j.exception())  # nobody may be waiting for it any more
+        await asyncio.wait({job, stop.halt}, return_when=asyncio.FIRST_COMPLETED)
+        if not job.done():
+            raise RuntimeError(STOPPED)
+        return job.result()
+
+    def end_queries(self, *groups):
+        for g in groups:
+            if g in self.stops:
+                self.stops[g].now()
+
+    async def load(self, job, used):
+        """Run a query and hand every row to the pane in chunks. Rows never go through Claude."""
+        cols, kinds, rows, more = await self.query(job["sql"], db.MAX_ROWS, used)
+        if more:
+            raise RuntimeError(f"The query returns more than {db.MAX_ROWS:,} rows. Aggregate or filter it first.")
+        n = next(self.ids)
+        try:
+            await self.excel("load_start", load=n, job=job, used=used, columns=cols, kinds=kinds)
+            for i in range(0, len(rows), CHUNK):
+                await self.excel("load_rows", load=n, rows=rows[i:i + CHUNK])
+            return await self.excel("load_end", load=n)
+        except RuntimeError:
+            await self.send(t="excel", id=0, op="load_drop", args={"load": n})  # stopped halfway: free the rows
+            raise
+
+    async def run_job(self, job):
+        return await self.load(job, await self.excel("params", sql=job["sql"]))
+
+    async def columns(self, sql, used, group="run"):
+        """The columns of a query, and any typing error in it. Takes a second, because the query itself does not run."""
+        ask, wrapped = db.wrap(sql, "DESCRIBE QUERY")
+        cols, kinds, rows, _ = await self.query(ask, 5000, used, group)
+        return {"columns": [r[0] for r in rows], "kinds": [db.kind_of(r[1]) for r in rows]} if wrapped else {"columns": cols, "kinds": kinds}
+
+    async def examples(self, sql, used):
+        """The first rows. Can take as long as the whole query."""
+        return (await self.query(db.wrap(sql, "SELECT * FROM (", ") LIMIT 5")[0], 5, used, "form"))[2]
+
+    async def databricks(self, do, host="", token="", path="", name=""):
+        """The connection screen. The page gets the SQL warehouses to choose from, never a token."""
+        global warehouse
+        if do in ("sso", "token", "list"):
+            if do == "list":  # another warehouse, same sign-in
+                self.draft = dict(connection.load())
+                access = await asyncio.to_thread(connection.token)
+            else:
+                host = connection.address(host)
+                self.stops["sign_in"] = stop = Stop()
+                got = await asyncio.to_thread(connection.sign_in, host, stop.off) if do == "sso" else {"access": token.strip()}
+                self.draft, access = {"way": do, "host": host} | got, got["access"]
+            return await asyncio.to_thread(connection.warehouses, self.draft["host"], access, self.draft["way"] == "sso")
+        if do == "save" and self.draft:
+            path = connection.http_path(path)
+            connection.save(self.draft | {"path": path, "warehouse": name or path.split("/")[-1]})
+        elif do == "forget":
+            connection.forget()
+        else:
+            raise ValueError("Start again: choose how you want to connect")
+        self.draft = {}
+        old, warehouse = warehouse, db.Databricks()
+        threading.Thread(target=old.close, daemon=True).start()
+        for p in list(PANES):
+            with contextlib.suppress(Exception):  # closed at this moment
+                await p.send(t="databricks", **connection.state())
+
+    # ---------- tools ----------
+
+    def tools(self):
+        def text(v):
+            return {"content": [{"type": "text", "text": v if isinstance(v, str)
+                                 else json.dumps(v, ensure_ascii=False)}]}
+
+        def guarded(fn):
+            async def run(args):
+                try:
+                    return await fn(args)
+                except Exception as e:
+                    return text(f"Error: {e}") | {"is_error": True}
+            return run
+
+        def excel_tool(name, op, desc, props, required=(), read=False):
+            schema = {"type": "object", "properties": props, "required": list(required)}
+
+            async def run(args):
+                return text(await self.excel(op, **args))
+            return tool(name, desc, schema, annotations=ToolAnnotations(readOnlyHint=read))(guarded(run))
+
+        async def memory_save(args):
+            item = prefs.remember(args["text"], self.workbook if args.get("this_workbook_only") else None)
+            self.sent_brief = prefs.brief(self.workbook)
+            await self.send(t="prefs", prefs=prefs.load(), saved=item)
+            return text({"saved": item["id"]})
+
+        async def memory_remove(args):
+            done = prefs.forget(args["id"])
+            self.sent_brief = prefs.brief(self.workbook)
+            await self.send(t="prefs", prefs=prefs.load())
+            return text({"removed": done})
+
+        S, N, B = {"type": "string"}, {"type": "number"}, {"type": "boolean"}
+        sheet = {"type": "string", "description": "Sheet name. Default: active sheet"}
+        params = {"type": "array", "description":
+                  "Values for :name markers in the SQL. Parameters are shared by all auto tables of the workbook; giving "
+                  "one that exists changes it for every table that uses it.",
+                  "items": {"type": "object", "required": ["name", "type", "value"], "properties": {
+                      "name": S, "type": {"type": "string", "enum": ["date", "text", "number"]},
+                      "value": {"type": ["string", "number"], "description":
+                                "A fixed value (dates as YYYY-MM-DD), 'cell:Sheet1!B1' to read a cell, or for dates one that "
+                                "moves with the calendar: today, yesterday, week_start, prev_week_start, prev_week_end, "
+                                "month_start, prev_month_start, prev_month_end, year_start, mtd_start and ytd_start (start of "
+                                "yesterday's month / year, to pair with yesterday)"}}}}
+        rng = {"type": "string", "description": "A1 address without the sheet name, e.g. B2:F20"}
+
+        async def look(args):
+            r = await self.excel("look", **args)
+            return {"content": [{"type": "image", "data": r["png"], "mimeType": "image/png"}]}
+
+        async def query(args):
+            cols, _, rows, more = await self.query(args["sql"], PREVIEW_ROWS)
+            return text({"columns": cols, "rows": rows, "more_rows_exist": more,
+                         "note": "Dates are Excel serial numbers."})
+
+        async def to_excel(args):
+            used = await self.excel("params", sql=args["sql"], params=args.get("params", []))
+            return text(await self.load({k: args[k] for k in ("name", "sql", "sheet", "cell") if k in args}, used))
+
+        async def auto_save(args):
+            used = await self.excel("params", sql=args["sql"], params=args.pop("params", []))
+            got = await self.columns(args["sql"], used)  # also finds typing errors
+            saved = await self.excel("auto_save", columns=got["columns"], **args)
+            return text(saved | {"params_used": used})
+
+        async def auto_run(args):
+            async def one(job):
+                try:
+                    return job["name"], await self.run_job(job)
+                except Exception as e:
+                    return job["name"], {"error": str(e)[:500]}
+            jobs = await self.excel("auto_find", names=args.get("names", []))
+            return text(dict(await asyncio.gather(*map(one, jobs))))  # the pane writes one table at a time
+
+        return [
+            excel_tool("excel_overview", "overview",
+                       "List the workbook's sheets (used range, visibility), tables, charts and named ranges.", {}, read=True),
+            excel_tool("excel_read", "read",
+                       "Read values and formulas of a range. At most 5000 cells per call. Empty cells at the end of a row are "
+                       "left out. A formula copied over a range is listed once, as it is in the first cell of that range.",
+                       {"sheet": sheet, "range": rng}, ["range"], read=True),
+            excel_tool("excel_search", "search",
+                       "Find cells whose value or formula contains a text (case-insensitive), e.g. a label or an account code. "
+                       "'#' finds every formula error in the workbook at once, '#REF!' one kind. Counts the hits per sheet and shows at most 100.",
+                       {"text": S, "sheet": {"type": "string", "description": "Default: all visible sheets"}}, ["text"], read=True),
+            excel_tool("excel_write", "write",
+                       "Write a 2D block of values or formulas (strings starting with '='). Use null to leave a cell "
+                       "unchanged and '' to clear it. The sheet is created if it does not exist.",
+                       {"sheet": sheet, "cell": {"type": "string", "description": "Top-left cell, e.g. B2"},
+                        "values": {"type": "array", "items": {"type": "array", "items": {}}}}, ["cell", "values"]),
+            excel_tool("excel_format", "format", "Format a range. Only the given properties change.",
+                       {"sheet": sheet, "range": rng, "bold": B, "italic": B, "font_name": S, "font_size": N,
+                        "font_color": S, "fill": {"type": "string", "description": "Hex colour, or 'none'"},
+                        "number_format": {"type": "string", "description": "e.g. #,##0;(#,##0) or 0.0%"},
+                        "align": {"type": "string", "enum": ["Left", "Center", "Right"]}, "wrap": B,
+                        "border": {"type": "string", "enum": ["none", "all", "bottom", "top"]},
+                        "autofit": B, "column_width": {**N, "description": "In characters, as Excel shows it"}, "freeze_rows": N}, ["range"]),
+            excel_tool("excel_chart", "chart",
+                       "Create a native chart, or update it when 'name' already exists on the sheet.",
+                       {"sheet": sheet, "name": S,
+                        "type": {"type": "string", "enum": ["ColumnClustered", "ColumnStacked", "ColumnStacked100", "BarClustered",
+                                                            "BarStacked", "Line", "LineMarkers", "Pie", "Doughnut", "Area",
+                                                            "AreaStacked", "XYScatter", "Waterfall"]},
+                        "source": {"type": "string", "description": "Data range with headers, e.g. A1:C13"},
+                        "source_sheet": S, "series_by": {"type": "string", "enum": ["Auto", "Columns", "Rows"]},
+                        "title": S, "position": {"type": "string", "description": "Cells the chart covers, e.g. H2:P20"},
+                        "legend": {"type": "string", "enum": ["none", "Top", "Bottom", "Right"]}, "gridlines": B,
+                        "axis_format": S, "labels": B, "label_format": S, "gap_width": N,
+                        "series": {"type": "array", "description": "Per series, in order",
+                                   "items": {"type": "object", "properties": {
+                                       "color": S, "type": S, "secondary_axis": B, "name": S}}},
+                        "delete": B}, ["name"]),
+            tool("excel_look", "See a range or a chart as an image, to check how it looks.",
+                 {"type": "object", "properties": {"sheet": sheet, "range": rng, "chart": S}},
+                 annotations=ToolAnnotations(readOnlyHint=True))(guarded(look)),
+            tool("databricks_query", f"Run a read-only SQL query and see the first {PREVIEW_ROWS} rows.",
+                 {"type": "object", "properties": {"sql": S}, "required": ["sql"]},
+                 annotations=ToolAnnotations(readOnlyHint=True))(guarded(query)),
+            tool("databricks_to_excel",
+                 "Run a read-only SQL query and write all rows to the workbook as a NEW Excel table. It is saved as an "
+                 "auto table, so the user can run it again later. Default destination is a new sheet.",
+                 {"type": "object", "properties": {
+                     "sql": S, "name": {"type": "string", "description": "Short name shown to the user"},
+                     "sheet": S, "cell": S, "params": params}, "required": ["sql", "name"]})(guarded(to_excel)),
+            excel_tool("auto_tables_list", "auto_list",
+                       "Read the workbook's auto tables: SQL, column map, update mode, keys, last run, and the shared "
+                       "parameters with the value they have today. Use it to explain where a table's data comes from.", {}, read=True),
+            tool("auto_table_save",
+                 "Link a query to an EXISTING Excel table, or change that link. Does not load data; call "
+                 "auto_tables_run after it if the user wants the data now. Columns not filled by the query "
+                 "(formulas, notes) are kept.",
+                 {"type": "object", "properties": {
+                     "table": {"type": "string", "description": "Excel table name, from excel_overview"},
+                     "name": {"type": "string", "description": "Short name shown to the user"}, "sql": S,
+                     "mode": {"type": "string", "enum": ["replace", "append", "key"], "description":
+                              "replace: all rows are replaced. append: new rows are added at the end. key: rows whose key "
+                              "values are in the new data are deleted first, then the new rows are added (safe to run twice)."},
+                     "keys": {"type": "array", "items": S, "description": "Mode key: table headers, e.g. the month column"},
+                     "map": {"type": "object", "additionalProperties": {"type": ["string", "null"]}, "description":
+                             "Query column to table header. Only needed for names that differ."},
+                     "params": params}, "required": ["table", "name", "sql", "mode"]})(guarded(auto_save)),
+            tool("auto_tables_run", "Run auto tables now and update their data.",
+                 {"type": "object", "properties": {"names": {"type": "array", "items": S, "description": "Default: all"}}})(guarded(auto_run)),
+            tool("memory_save", "Save one lasting fact or preference of the user, so later chats know it. The user sees it and can undo it.",
+                 {"type": "object", "properties": {"text": {**S, "description": "One short sentence that makes sense on its own"},
+                  "this_workbook_only": B}, "required": ["text"]})(guarded(memory_save)),
+            tool("memory_remove", "Delete a saved memory by its id.", {"id": str})(guarded(memory_remove)),
+            excel_tool("auto_table_remove", "auto_remove", "Unlink an auto table. Its data stays in the sheet.", {"name": S}, ["name"]),
+        ]
+
+    async def on_permission(self, name, args, ctx):
+        if name == "AskUserQuestion":
+            answers = await self.ask("question", questions=args["questions"])
+            if not answers or answers.get("ok") is False:
+                return PermissionResultDeny(message="The user closed the question without answering.")
+            return PermissionResultAllow(updated_input={"questions": args["questions"], "answers": answers})
+        if self.rule(name, args) in self.allowed:
+            return PermissionResultAllow()
+        r = await self.ask("permit", **self.describe(name, args))
+        if not r or not r.get("allow"):
+            return PermissionResultDeny(message="The user said no. Ask what they want instead.")
+        if r.get("always"):
+            self.allowed.add(self.rule(name, args))
+        return PermissionResultAllow()
+
+    @staticmethod
+    def rule(name, args):
+        """What "Allow for this chat" covers: the same script, folder, website or tool. Never "every command"."""
+        if name in ("Bash", "PowerShell"):
+            c = re.sub(r"^export (?:PYTHON(?:IOENCODING|UTF8)=[\w-]+\s*)+;\s*", "", args.get("command", "").strip())
+            words = re.findall(r'"[^"]*"|\S+', c)
+            return name, c if re.search(r"[;&|`$<>\n]", c) or len(words) < 2 or words[1].startswith("-") else " ".join(words[:2])
+        if name in ("Read", "Glob", "Grep", "Write", "Edit"):
+            target = HOME / (args.get("file_path") or args.get("path") or ".")
+            return "read" if name in ("Read", "Glob", "Grep") else "write", str((target.parent if args.get("file_path") else target).resolve())
+        if name == "WebFetch":
+            return name, re.sub(r"^https?://([^/]+).*", r"\1", args.get("url", ""), flags=re.S)
+        return name, ""
+
+    @staticmethod
+    def describe(name, args):
+        """The approval card, in plain words."""
+        file = args.get("file_path") or args.get("path") or ""
+
+        def cut(v, most=20_000):  # the user says yes to all of it, so nothing is left out without saying so
+            return v if len(v) <= most else f"(Long text: only the first {most:,} of {len(v):,} characters are shown)\n\n{v[:most]}"
+        if name in ("Bash", "PowerShell"):
+            return {"title": "Run this command on your computer?", "note": args.get("description", ""), "code": cut(args.get("command", "")), "yes": "Run",
+                    "same": "this command" if re.search(r"\s-|[;&|\n]", Pane.rule(name, args)[1]) else "this script"}
+        if name == "Write":
+            return {"title": "Save this file?", "note": file, "code": cut(args.get("content", "")), "yes": "Save", "same": "files in this folder"}
+        if name == "Edit":
+            return {"title": "Change this file?", "note": file, "code": cut(f"- {args.get('old_string', '')}\n+ {args.get('new_string', '')}"), "yes": "Change", "same": "files in this folder"}
+        if name in ("Read", "Glob", "Grep"):
+            return {"title": "Read this file?" if name == "Read" else "Search this folder?", "note": file or str(HOME), "code": args.get("pattern", ""), "yes": "Allow", "same": "this folder"}
+        if name == "WebFetch":
+            return {"title": "Open this web page?", "note": args.get("url", ""), "code": "", "yes": "Open", "same": "this website"}
+        if name == "WebSearch":
+            return {"title": "Search the web?", "note": args.get("query", ""), "code": "", "yes": "Search", "same": "web searches"}
+        label = name.removeprefix("mcp__").replace("__", ": ").replace("_", " ")
+        return {"title": f"Use {label}?", "note": "", "code": cut(json.dumps(args, ensure_ascii=False, indent=1)), "yes": "Allow", "same": "this tool"}
+
+    async def gate(self, data, tool_use_id, ctx):
+        """Runs before every tool, whatever the user's own Claude settings allow."""
+        name, args = data["tool_name"], data["tool_input"]
+
+        def say(decision, reason=""):
+            return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}}
+        if name in ("Skill", "AskUserQuestion", "ToolSearch") or name.startswith("mcp__xl__"):
+            return {}
+        target = args.get("file_path") or args.get("path")
+        path = (HOME / target).resolve() if target else HOME
+        checked = {k: v for k, v in args.items() if k not in ("content", "old_string", "new_string", "description")}
+        if name not in ("WebSearch", "WebFetch") and any(SECRET.search(str(v)) for v in checked.values()):
+            return say("deny", "This file holds sign-in data. It cannot be used from the Excel add-in.")
+        if name in ("Write", "Edit") and (path.is_relative_to(ROOT) and not path.is_relative_to(HOME) or any(path.is_relative_to(p) for p in PROTECTED)):
+            return say("deny", "This file controls the add-in or Claude itself. It cannot be changed from here.")
+        if name in ("Read", "Glob", "Grep") and target and any(path.is_relative_to(r.resolve()) for r in READ_ROOTS) and ".." not in str(args.get("pattern", "")):
+            return say("allow")
+        return {} if self.mode == "auto" else say("ask")
+
+    async def connect(self, resume=None):
+        await self.disconnect()
+        tools, p = self.tools(), prefs.load()
+        self.mode, self.stale = p["mode"], False
+        self.client = ClaudeSDKClient(ClaudeAgentOptions(
+            cli_path=claude_path(), cwd=HOME, resume=resume, model=p["model"], effort=p["effort"],
+            system_prompt=(Path(__file__).parent / "prompt.md").read_text(encoding="utf-8"),
+            tools=TOOLS, allowed_tools=["Skill"] + [f"mcp__xl__{t.name}" for t in tools],
+            mcp_servers={"xl": create_sdk_mcp_server("xl", tools=tools)}, strict_mcp_config=not p["connectors"],
+            setting_sources=["user"], permission_mode=self.mode, skills="all",
+            settings=json.dumps({"enabledPlugins": PLUGINS_OFF}),
+            plugins=[{"type": "local", "path": str(p)} for p in PLUGINS],
+            can_use_tool=self.on_permission,
+            hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[self.gate])]},
+            include_partial_messages=True))
+        await self.client.connect()
+        self.session_id = resume
+        await self.send(t="caps", **caps(await self.client.get_server_info() or {}))
+
+    async def ensure(self):
+        async with self.connect_lock:
+            if self.stale:
+                await self.disconnect()
+            if not self.client:
+                await self.connect(self.session_id)
+
+    async def warm(self):
+        """Start Claude Code before the first message, so the user does not wait for it. Uses no tokens."""
+        try:
+            await self.ensure()
+        except Exception:
+            await self.disconnect()  # the first message tries again and shows the error
+
+    async def switch(self, session):
+        """Go to another chat, or a new one. A message sent right after this waits for it in ensure(), nothing else does."""
+        self.going_to = mine = object()
+        async with self.connect_lock:
+            if self.going_to is not mine:
+                return  # the user has already gone on to another chat
+            await self.disconnect()
+            self.session_id, self.sent_brief, self.allowed = session, "", set()
+        await self.warm()
+
+    async def usage(self):
+        with contextlib.suppress(Exception):
+            u = await self.client.get_context_usage()
+            await self.send(t="usage", percent=u.get("percentage"))
+
+    async def apply(self, old, new):
+        """Use changed settings in the chat that is open."""
+        async with self.connect_lock:
+            if not self.client:
+                return  # read at the next start
+            if new["model"] != old["model"]:
+                await self.client.set_model(new["model"])
+            if new["mode"] != old["mode"]:
+                await self.client.set_permission_mode(new["mode"])
+            restart = (new["effort"], new["connectors"]) != (old["effort"], old["connectors"])
+            if restart and self.turn and not self.turn.done():
+                self.stale = True  # fixed when Claude Code starts: restart after this answer
+                return
+            if restart:
+                await self.disconnect()
+        await self.warm()
+
+    async def disconnect(self):
+        """Close the chat's Claude Code. It can take 5 seconds to end, so nobody waits for it."""
+        client, self.client = self.client, None
+
+        async def close():
+            with contextlib.suppress(Exception):
+                await client.disconnect()
+        if client:
+            task = asyncio.create_task(close())
+            CLOSING.add(task)
+            task.add_done_callback(CLOSING.discard)
+
+    # ---------- a turn ----------
+
+    async def run_turn(self, prompt, context, skill=None):
+        try:
+            await self.ensure()
+            self.workbook = context.get("workbook")
+            about = f"<excel_context>\n{json.dumps(context, ensure_ascii=False)}\n</excel_context>" if context else ""
+            brief = prefs.brief(self.workbook)
+            if brief != self.sent_brief and context:
+                about = f"<user_settings>\n{brief or '(all instructions and memories were deleted)'}\n</user_settings>\n{about}"
+                self.sent_brief = brief
+            # a skill is only recognised at the very start of a message
+            await self.client.query(f"/{skill} {prompt}\n\n{about}" if skill else f"{about}\n\n{prompt}".strip())
+            async for m in self.client.receive_response():
+                await self.forward(m)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            await self.disconnect()
+            await self.send(t="error", text=str(e)[:600])
+        finally:
+            try:
+                await self.send(t="done", session=self.session_id)
+            except Exception:
+                pass  # the pane was closed
+
+    async def forward(self, m):
+        if isinstance(m, StreamEvent):
+            e = m.event
+            if e.get("type") == "content_block_delta" and e["delta"].get("type") == "text_delta":
+                await self.send(t="text", text=e["delta"]["text"])
+            elif e.get("type") == "content_block_start":
+                await self.send(t="block", kind=e["content_block"]["type"])
+        elif isinstance(m, AssistantMessage):
+            for b in m.content:
+                if isinstance(b, ToolUseBlock) and b.name != "AskUserQuestion":
+                    await self.send(t="tool", id=b.id, name=b.name.removeprefix("mcp__xl__"), input=b.input)
+        elif isinstance(m, UserMessage) and isinstance(m.content, list):
+            for b in m.content:
+                if isinstance(b, ToolResultBlock):
+                    await self.send(t="tool_end", id=b.tool_use_id, error=bool(b.is_error))
+        elif isinstance(m, SystemMessage) and m.subtype == "init":
+            self.session_id = m.data.get("session_id")
+        elif isinstance(m, SystemMessage) and m.subtype == "compact_boundary":
+            self.sent_brief = ""  # the summary may have dropped the instructions: send them again
+            await self.send(t="notice", text="The earlier part of this chat was summarised to make room.")
+        elif isinstance(m, RateLimitEvent) and m.rate_limit_info.status == "allowed_warning":
+            r = m.rate_limit_info
+            await self.send(t="limit", used=r.utilization, resets=r.resets_at)
+        elif isinstance(m, ResultMessage):
+            self.session_id = m.session_id
+            if m.is_error and m.terminal_reason not in ("aborted_streaming", "aborted_tools"):
+                await self.send(t="error", text=m.result or "; ".join(m.errors or []) or m.subtype)
+
+    async def go_remote(self):
+        """Continue this chat in a Claude Code window with Remote Control, so the user can reach it from the phone.
+        Remote Control only works for such a window; it gets the Excel tools from this server (see /mcp)."""
+        await self.send(t="remote", on=True)  # closing the chat here takes a few seconds
+        async with self.connect_lock:
+            await self.disconnect()
+            old, sid = self.session_id, self.session_id or str(uuid.uuid4())
+            tools = self.tools()
+            prompt, brief = (Path(__file__).parent / "prompt.md").read_text(encoding="utf-8"), prefs.brief(self.workbook)
+            if brief:
+                prompt += f"\n\n<user_settings>\n{brief}\n</user_settings>"
+            config = HOME / "remote-mcp.json"
+            config.write_text(json.dumps({"mcpServers": {"xl": {"type": "http", "url": f"http://localhost:{PORT}/mcp/",
+                              "headers": {"Authorization": f"Bearer {TOKEN}"}}}}), encoding="utf-8")
+            free = [f"mcp__xl__{t.name}" for t in tools if t.annotations and t.annotations.read_only_hint]
+            deny = [f"{t}(**/{f})" for t in ("Read", "Edit") for f in (".env", "token_cache*.json", ".credentials.json", "databricks.bin")]
+            command = [claude_path(), *(["--resume", old] if old else ["--session-id", sid]), "--remote-control", "Claude x Databricks",
+                       "--mcp-config", str(config), "--strict-mcp-config", "--tools", "Skill,Read,Glob,Grep,AskUserQuestion",
+                       "--allowedTools", ",".join(["Skill", *free]), "--system-prompt", prompt,
+                       *(x for p in PLUGINS for x in ("--plugin-dir", str(p))),
+                       "--settings", json.dumps({"enabledPlugins": PLUGINS_OFF, "permissions": {"deny": deny}})]
+            manager = StreamableHTTPSessionManager(app=create_sdk_mcp_server("xl", tools=tools)["instance"], stateless=True, json_response=True)
+            async with manager.run():
+                self.remote = await asyncio.to_thread(subprocess.Popen, command, cwd=HOME, creationflags=NEW_CONSOLE)
+                Pane.on_remote = (self, manager)
+                try:
+                    while self.remote.poll() is None:
+                        await asyncio.sleep(1)
+                finally:
+                    if self.remote.poll() is None:
+                        self.remote.terminate()
+                    self.remote, Pane.on_remote = None, None
+                    config.unlink(missing_ok=True)
+            self.session_id = sid if old or await asyncio.to_thread(transcript, sid) else None
+        await self.send(t="remote", on=False, session=self.session_id)
+        if self.session_id:
+            await self.send(t="transcript", messages=await asyncio.to_thread(transcript, self.session_id))
+        await self.warm()
+
+    on_remote = None  # (pane, manager) while a chat is on Remote Control
+
+    async def stop(self):
+        for f, op in list(self.waiting.values()):
+            if op != "load_end" and not f.done():  # rows on their way into a table are finished, never left halfway
+                f.set_result({"ok": False, "error": STOPPED})
+        self.end_queries("run")
+        if self.client and self.turn and not self.turn.done():
+            await self.client.interrupt()
+
+
+def caps(info):
+    """Skills and models for the pane's menus. Skills come from this computer, plugins and the user's claude.ai account."""
+    skills = []
+    for c in info.get("commands") or []:
+        name, names = c["name"], [c["name"], *(c.get("aliases") or [])]
+        if c.get("builtin") or HIDDEN_SKILLS & {n.split(":")[-1] for n in names}:
+            continue
+        text = re.sub(r"\s*\(user\)$", "", c.get("description") or "")
+        plugin = re.match(r"\(([^)]+)\)\s*", text)
+        cloud = any(n.startswith("anthropic-skills:") for n in names)
+        source = "claude.ai" if cloud else plugin[1] if plugin and ":" in name else "This computer"
+        skills.append({"name": name, "label": name.split(":")[-1], "source": source,
+                       "text": (text[plugin.end():] if plugin and source == plugin[1] else text)[:300]})
+    return {"skills": skills, "models": [{"value": m["value"], "name": m["displayName"], "note": m.get("description") or "",
+                                         "efforts": m.get("supportedEffortLevels") or []} for m in info.get("models") or []]}
+
+
+def downloads():
+    """The user's Downloads folder, also when it was moved to another drive."""
+    with contextlib.suppress(ImportError, OSError):
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
+            return Path(os.path.expandvars(winreg.QueryValueEx(key, "{374DE290-123F-4565-9164-39C4925E467B}")[0]))
+    return Path.home() / "Downloads"
+
+
+def save_setup(name, data):
+    """Write an exported setup to Downloads and show it in Explorer. Returns the file name."""
+    folder = downloads()
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = (re.sub(r'[\\/:*?"<>|]', " ", name).strip() or "Workbook") + " - auto tables"
+    path = next(p for p in (folder / f"{stem}{f' ({i})' if i else ''}.json" for i in itertools.count()) if not p.exists())
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    subprocess.Popen(f'explorer /select,"{path}"')
+    return path.name
+
+
+# ---------- history ----------
+
+CONTEXT = re.compile(r"\s*<(excel_context|user_settings)>.*?</\1>\s*", re.S)
+COMMAND = re.compile(r"<command-name>(/[^<]*)</command-name>.*?<command-args>(.*?)</command-args>", re.S)
+
+
+def history():
+    return [{"id": s.session_id, "title": CONTEXT.sub("", s.custom_title or s.first_prompt or s.summary)[:90],
+             "at": s.last_modified} for s in list_sessions(directory=str(HOME), limit=30)]
+
+
+def transcript(session_id):
+    out = []
+    for m in get_session_messages(session_id, directory=str(HOME)):
+        content = m.message.get("content")
+        blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content or []
+        text = "\n\n".join(b["text"] for b in blocks if b.get("type") == "text")
+        if m.type == "user":
+            command = COMMAND.search(text)
+            text = f"/{command[1].split(':')[-1].lstrip('/')} {CONTEXT.sub('', command[2])}" if command else CONTEXT.sub("", text) if CONTEXT.search(text) else ""
+        if text.strip():
+            out.append({"role": m.type, "text": text})
+    return out
+
+
+# ---------- web ----------
+
+def local_only(headers):
+    """Block other websites (and DNS rebinding) from reaching this server."""
+    return headers.get("host") == f"localhost:{PORT}" and headers.get("origin") in (None, f"http://localhost:{PORT}")
+
+
+@app.middleware("http")
+async def guard(request, call_next):
+    if not local_only(request.headers):
+        return JSONResponse({"error": "forbidden"}, status_code=403)
+    r = await call_next(request)
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+async def remote_tools(scope, receive, send):
+    """The Excel tools for the Claude Code window that holds the chat during Remote Control."""
+    sent = dict(scope["headers"]).get(b"authorization", b"").decode()
+    if not Pane.on_remote or not secrets.compare_digest(sent, f"Bearer {TOKEN}"):
+        return await JSONResponse({"error": "forbidden"}, status_code=403)(scope, receive, send)
+    await Pane.on_remote[1].handle_request(scope, receive, send)
+
+
+app.mount("/mcp", remote_tools)
+
+
+@app.get("/")
+def index():
+    return HTMLResponse((PANE / "index.html").read_text(encoding="utf-8").replace("__TOKEN__", TOKEN))
+
+
+@app.websocket("/ws")
+async def socket(ws: WebSocket):
+    if not local_only(ws.headers) or not ws.headers.get("origin") \
+            or not secrets.compare_digest(ws.query_params.get("token", ""), TOKEN):
+        await ws.close(code=4403)
+        return
+    await ws.accept()
+    pane = Pane(ws)
+    PANES.add(pane)
+    jobs = set()
+
+    def start(coro):
+        task = asyncio.create_task(coro)
+        jobs.add(task)
+        task.add_done_callback(jobs.discard)
+        return task
+
+    async def status():
+        await pane.send(t="databricks", **connection.state())
+        s = await asyncio.to_thread(claude_status)
+        await pane.send(t="prefs", prefs=prefs.load())
+        await pane.send(t="status", **s)
+        if s["loggedIn"]:
+            await pane.warm()
+
+    async def remote():
+        try:
+            await pane.go_remote()
+        except Exception as e:
+            await pane.send(t="remote", on=False, session=pane.session_id)
+            await pane.send(t="error", text=f"Remote Control could not start. {str(e)[:300]}")
+
+    async def call(m):
+        """The auto tables tab: try a query, or run a saved one. And the connection screen."""
+        try:
+            if m["op"] == "run":
+                r = await pane.run_job(m["job"])
+            elif m["op"] == "databricks":
+                r = await pane.databricks(**m["with"])
+            elif m["op"] == "export":
+                r = await asyncio.to_thread(save_setup, m["name"], m["data"])
+            elif m["op"] == "columns":
+                r = await pane.columns(m["sql"], m["params"], "form")
+            else:
+                r = await pane.examples(m["sql"], m["params"])
+            await pane.send(t="reply", rid=m["rid"], value=r)
+        except Exception as e:
+            sql = m.get("sql") or (m.get("job") or {}).get("sql") or ""
+            wrapped = db.wrap(sql, "")[1] if m["op"] in ("columns", "examples") and not isinstance(e, db.SqlRejected) else 0
+            await pane.send(t="reply", rid=m["rid"], error=explain(e, sql, wrapped) | {"stopped": str(e) == STOPPED})
+
+    async def handle(m):
+        global signed_in
+        t = m["t"]
+        if t == "answer":
+            fut, _ = pane.waiting.get(m["id"], (None, None))
+            if fut and not fut.done():
+                fut.set_result(m["value"])
+        elif t == "prompt" and (not pane.turn or pane.turn.done()):
+            pane.turn = start(pane.run_turn(m["text"], m.get("context") or {}, m.get("skill")))
+        elif t == "stop":
+            await pane.stop()
+        elif t == "stop_check":
+            pane.end_queries("form")
+        elif t == "stop_sign_in":
+            pane.end_queries("sign_in")
+        elif t == "status":
+            start(status())
+        elif t == "install":
+            open_console(INSTALL)
+        elif t == "login" and claude_path():
+            signed_in = None
+            exe = claude_path().replace("'", "''")
+            open_console(f"& '{exe}' auth login{' --console' if m.get('console') else ''}; Start-Sleep 5")
+        elif t == "call":
+            start(call(m))
+        elif t in ("new", "open", "resume"):
+            if t == "open":  # show the messages at once; restarting Claude Code takes a few seconds
+                await pane.send(t="transcript", messages=await asyncio.to_thread(transcript, m["session"]))
+            start(pane.switch(m.get("session")))
+        elif t == "history":
+            await pane.send(t="history", items=await asyncio.to_thread(history))
+        elif t == "prefs":
+            old, new = prefs.load(), prefs.save(**m["set"])
+            pane.mode = new["mode"]
+            await pane.send(t="prefs", prefs=new)
+            if not pane.remote:
+                start(pane.apply(old, new))
+        elif t == "remember":
+            prefs.remember(m["text"])
+            await pane.send(t="prefs", prefs=prefs.load())
+        elif t == "forget":
+            prefs.forget(m["id"])
+            await pane.send(t="prefs", prefs=prefs.load())
+        elif t == "usage" and pane.client and (not pane.turn or pane.turn.done()):
+            start(pane.usage())
+        elif t == "remote":
+            if m["on"] and not pane.remote and not Pane.on_remote:
+                start(remote())
+            elif not m["on"] and pane.remote:
+                pane.remote.terminate()
+
+    try:
+        while True:
+            m = json.loads(await ws.receive_text())
+            try:
+                await handle(m)
+            except Exception as e:
+                await pane.send(t="error", text=str(e)[:400])
+    except WebSocketDisconnect:
+        pass
+    finally:
+        for f, _ in pane.waiting.values():
+            f.cancel()
+        PANES.discard(pane)
+        pane.end_queries("run", "form", "sign_in")
+        for j in jobs:
+            j.cancel()
+        await pane.disconnect()
+
+
+app.mount("/", StaticFiles(directory=PANE), name="pane")
+threading.Thread(target=claude_status, daemon=True).start()
+
+if __name__ == "__main__":
+    listen = []  # both addresses of "localhost", or Windows waits 2 seconds on the one that does not answer
+    for family, address in ((net.AF_INET, "127.0.0.1"), (net.AF_INET6, "::1")):
+        with contextlib.suppress(OSError):  # already running, or a computer without IPv6
+            listen.append(net.create_server((address, PORT), family=family))
+    if "--open" in sys.argv:  # the Start menu shortcut
+        os.startfile("excel.exe")
+    if not listen:
+        sys.exit()
+    if sys.stdout is None:  # pythonw has no console
+        sys.stdout = sys.stderr = open(ROOT / "server.log", "w", encoding="utf-8", buffering=1)
+    uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=listen)

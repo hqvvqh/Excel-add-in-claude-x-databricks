@@ -1,0 +1,26 @@
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
+  <ribbon>
+    <tabs>
+      <tab idMso="TabHome">
+        <group id="agentGroup" label="Claude">
+          <!-- A large button always has room for two lines of text, so the name fills both: &#160; makes it break after the x -->
+          <splitButton id="agentSplit" size="large">
+            <button id="agentOpen" label="Claude&#160;x Databricks" getImage="GetIcon" onAction="OnOpen" screentip="Claude x Databricks" supertip="Open the pane to ask about your workbook, build tables and charts, and refresh Databricks data."/>
+            <menu id="agentMenu" itemSize="normal">
+              <button id="agentTables" label="Auto tables" imageMso="RefreshAll" onAction="OnTables" screentip="Auto tables" supertip="Update the tables that get their data from Databricks."/>
+              <button id="agentSettings" label="Settings" imageMso="ControlProperties" onAction="OnSettings" screentip="Settings" supertip="Databricks connection, instructions, memory and permissions."/>
+            </menu>
+          </splitButton>
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+  <contextMenus>
+    <contextMenu idMso="ContextMenuCell">
+      <button id="agentQuoteCell" label="Quote to Claude x Databricks" getImage="GetIcon" onAction="OnQuote"/>
+    </contextMenu>
+    <contextMenu idMso="ContextMenuListRange">
+      <button id="agentQuoteTable" label="Quote to Claude x Databricks" getImage="GetIcon" onAction="OnQuote"/>
+    </contextMenu>
+  </contextMenus>
+</customUI>

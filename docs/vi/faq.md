@@ -1,0 +1,118 @@
+# Hỏi đáp và xử lý lỗi
+
+[Trang chủ](README.md) · [Cài đặt](install.md) · [Kết nối Databricks](connect-databricks.md) · [Hướng dẫn sử dụng](user-guide.md) · **Hỏi đáp và xử lý lỗi** · [English](../en/faq.md)
+
+## Hỏi đáp
+
+**Tốn bao nhiêu tiền?**<br>
+Add-in miễn phí. Bạn cần một gói Claude trả phí, và những gì bạn hỏi được tính vào hạn mức của gói đó. Với tài khoản Anthropic Console, bạn trả theo lượng dùng. Phía Databricks, mỗi câu truy vấn tốn chi phí như khi công ty bạn chạy trực tiếp ở đó.
+
+**Claude có thấy hết dữ liệu của tôi không?**<br>
+Không. Với mỗi câu hỏi, Claude nhận tên file và địa chỉ các ô đang chọn. Sau đó nó đọc những ô cần để trả lời. Dữ liệu mà auto table tải về đi thẳng vào Excel. Danh sách đầy đủ ở [dữ liệu nào đi đâu](../SECURITY.md#what-goes-where) (tiếng Anh).
+
+**Add-in có làm hỏng file của tôi không?**<br>
+Add-in hỏi trước khi ghi đè ô có dữ liệu, và phần lớn thay đổi hoàn tác được ngay trong chat. Nó không bao giờ tự lưu file. Vì vậy bản trên ổ đĩa vẫn như cũ cho đến khi bạn nhấn **Ctrl+S**.
+
+**Add-in có thay đổi gì trong Databricks không?**<br>
+Không. Nó chỉ đọc, và chỉ đọc những gì tài khoản của bạn được xem.
+
+**Tôi có cần biết SQL không?**<br>
+Không. Claude viết câu truy vấn cho bạn. Trước khi dùng số liệu, hãy hỏi Claude bằng lời bình thường xem câu truy vấn đang tính những gì.
+
+**Dùng được tiếng Việt không?**<br>
+Được. Các nút bằng tiếng Anh, còn bạn hỏi bằng tiếng Việt và Claude trả lời bằng tiếng Việt.
+
+**Có dùng được trên Excel web, máy Mac hay máy tính bảng không?**<br>
+Không, chỉ dùng được với Excel cài trên Windows. Bạn có thể tiếp tục một chat [trên điện thoại](user-guide.md#tiếp-tục-trên-điện-thoại), trong lúc Excel vẫn mở trên máy tính.
+
+**Đồng nghiệp không có add-in có mở được file của tôi không?**<br>
+Được. Đó là file Excel bình thường. Chỉ khi muốn chạy lại auto table mới cần add-in.
+
+**Tôi đang dùng phiên bản nào?**<br>
+Mở file `CHANGELOG.md` trong thư mục `docs` của add-in, ví dụ bằng Notepad. Số đầu tiên là phiên bản của bạn. Bản mới nhất xem ở [Có gì mới](../CHANGELOG.md) (tiếng Anh).
+
+**Add-in này của Anthropic, Microsoft hay Databricks?**<br>
+Không phải. Đây là dự án độc lập, mã nguồn mở. Databricks cũng có [add-in riêng của họ](https://docs.databricks.com/aws/en/integrations/excel).
+
+## Cài đặt
+
+**Windows cảnh báo về file Install**<br>
+Windows làm vậy với chương trình tải từ internet mà không có chữ ký số. Làm bước **Unblock** thì không bị, xem [bước 1](install.md#1-tải-về-và-giải-nén). Chỉ làm tiếp nếu bạn tải file từ trang này.
+
+**Cửa sổ đen không mở, hoặc báo rằng script không được phép chạy**<br>
+Công ty bạn không cho chạy script trên máy này. Hãy nhờ IT cài giúp, và gửi cho họ trang [For IT](../en/for-it.md) (tiếng Anh).
+
+**"The packages could not be installed"** (không cài được các gói)<br>
+Bộ cài không ra được internet. Hãy kiểm tra kết nối. Trong công ty, có thể tường lửa đang chặn: IT xem các địa chỉ cần mở ở trang [For IT](../en/for-it.md#addresses-that-must-be-open).
+
+**Bộ cài không tìm thấy hoặc không cài được Python**<br>
+Cài Python 3.13 (64-bit) từ [python.org](https://www.python.org/downloads/windows/) hoặc từ kho phần mềm của công ty. Rồi bấm đúp vào **Install** lần nữa.
+
+## Nút bấm và khung chat
+
+**Không thấy các nút trên thẻ Home**<br>
+Vào **File > Options > Add-ins > Go...**
+
+- Không có **Claude x Databricks** trong danh sách: làm lại [bước 3](install.md#3-thêm-vào-excel).
+- Có trong danh sách nhưng chưa được đánh dấu: đánh dấu rồi bấm **OK**.
+- Đã đánh dấu mà vẫn không có nút: bỏ dấu, bấm **OK**, mở lại danh sách và đánh dấu lại.
+- Vẫn không được? Trong **File > Options > Add-ins**, ở ô **Manage** chọn **Disabled Items** rồi bấm **Go...**. Nếu thấy add-in ở đó, hãy bật lại.
+
+**"The file format and extension don't match", hoặc Excel không mở được add-in**<br>
+Bấm đúp vào **Install** lần nữa. Bộ cài sẽ gỡ chặn các file và chỉ ra đường dẫn đúng cho Excel của bạn: Excel 32-bit cần file khác với Excel 64-bit. Ở bước 3, hãy dùng đúng đường dẫn đó.
+
+**Khung chat báo trợ lý chưa được cài hoặc không tìm thấy**<br>
+Thư mục của add-in đã bị di chuyển hoặc xóa. Đặt lại chỗ cũ, hoặc tải lại, rồi bấm đúp vào **Install**.
+
+**Khung chat đứng ở "Starting the assistant…"** (đang khởi động trợ lý)<br>
+Sau khi bật máy, bước này có thể mất tới một phút. Nếu lâu hơn, hãy đóng khung chat, mở **Claude x Databricks** từ menu Start, rồi thử lại.
+
+**"Microsoft Edge WebView2 is not on this computer"** (máy chưa có WebView2)<br>
+Windows 11 có sẵn. Với Windows 10, cài **Evergreen Bootstrapper** từ [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2), hoặc nhờ IT.
+
+**Khung chat không phản ứng, và báo Excel đang đợi bạn**<br>
+Bạn đang gõ dở trong một ô, hoặc Excel đang mở một cửa sổ. Nhấn **Enter** hoặc **Esc**, hoặc đóng cửa sổ đó.
+
+**Ctrl+Alt+Q không có tác dụng**<br>
+Chương trình khác đang dùng phím này. Hãy bấm chuột phải vào các ô và chọn **Quote to Claude x Databricks**.
+
+## Claude
+
+**Trình duyệt mở ra, nhưng tôi vẫn chưa đăng nhập được Claude**<br>
+Bấm **Sign in** lần nữa và nhìn cửa sổ đen: trong đó ghi còn thiếu gì. Hãy dùng tài khoản có gói trả phí. Nếu công ty bạn chặn claude.ai, chỉ IT mới giúp được.
+
+**"You have used … of your Claude limit"** (đã dùng … hạn mức Claude)<br>
+Gói Claude nào cũng có hạn mức cho vài giờ và hạn mức cho một tuần. Thông báo cho biết khi nào được tính lại. Những gì Claude làm trong chương trình khác cũng được tính vào. [Các gói Claude](https://claude.com/pricing) (tiếng Anh)
+
+**Câu trả lời bị sai**<br>
+Nói chỗ nào sai và bạn nghĩ phải ra sao. Nêu định nghĩa bạn dùng: *doanh thu thuần là đã trừ hàng trả lại*. Nếu lần nào cũng cần, hãy ghi vào **Settings > Instructions**.
+
+**Chat chậm hoặc quên những gì đã nói**<br>
+Mỗi chủ đề mới, hãy mở chat mới bằng dấu **+**. Chat dài mất nhiều thời gian hơn và tốn nhiều hạn mức hơn.
+
+## Databricks và auto tables
+
+**Không kết nối được**<br>
+Xem [Không kết nối được](connect-databricks.md#không-kết-nối-được).
+
+**Câu truy vấn bị lỗi**<br>
+Add-in chỉ ra dòng bị lỗi và giải thích bằng lời dễ hiểu (tiếng Anh). Bấm **Ask Claude to fix it** để nhờ Claude sửa, hoặc tự sửa.
+
+**"Your Databricks account does not have access to this data"** (tài khoản của bạn không được xem dữ liệu này)<br>
+Câu truy vấn không sai, nhưng bạn chưa có quyền đọc bảng này. Hãy hỏi nhóm dữ liệu của công ty.
+
+**Chạy lâu**<br>
+Câu truy vấn đầu tiên trong ngày phải khởi động SQL warehouse, có thể mất nửa phút hoặc hơn. Các lần sau nhanh hơn. Câu truy vấn nào quá 30 phút sẽ bị dừng.
+
+**"The query returns more than 200,000 rows"** (quá 200.000 dòng)<br>
+Đó là mức tối đa cho một bảng. Hãy nhờ Claude cộng gộp ngay trong câu truy vấn, ví dụ theo ngày hoặc theo cửa hàng.
+
+**Dòng dữ liệu bị trùng**<br>
+Bảng đang để **Add new rows only** và đã chạy hai lần cho cùng một kỳ. Bấm **Undo**. Rồi bấm **Edit** và chọn **Replace the same period**.
+
+**Các auto table biến mất**<br>
+Thiết lập của chúng nằm trong file Excel. Bạn đã lưu file sau khi tạo chưa? File **.csv** không chứa được: hãy dùng **.xlsx**. Thiết lập cũng mất khi có người dùng **Inspect Document** để xóa *Custom XML Data*.
+
+## Không có ở đây?
+
+[Mở một issue](../../../../issues) và cho biết bạn đã làm gì, bạn mong điều gì và điều gì đã xảy ra. File `server.log` trong thư mục của add-in có thể giúp tìm lỗi. Hãy xem qua file đó trước, và bỏ dữ liệu công ty, token và mật khẩu ra.

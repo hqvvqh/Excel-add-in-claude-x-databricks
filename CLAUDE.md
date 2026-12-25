@@ -1,0 +1,46 @@
+# Claude x Databricks
+
+Add-in (.xll) for Excel desktop on Windows. Its task pane shows a page from a local Python server that runs the user's own Claude Code (Claude Agent SDK) and Databricks. UI text is English, short, and in words that business users know.
+
+Parts, build, tests and release: @docs/CONTRIBUTING.md
+
+## Rules
+- Only the pane touches Excel. Query rows go server → pane, never through Claude.
+- The page gets no general access to Excel: something new needs its own step in `Steps.cs`, a method in `bridge.js` and the same step in `test/mock-excel.js`.
+- Databricks is read-only (`check_sql` in `db.py`: SELECT / WITH and such). Tokens stay in `connection.py`: they never go to the page, to Claude, or into a log.
+- Permission rules are in `Pane.gate`: deny sign-in files and the add-in's own files, read skills freely, ask for the rest.
+- A skill is only recognised when the message starts with `/name`; the Excel context goes after it.
+- Instructions and memory travel in a `<user_settings>` block in the first message, because a resumed chat keeps its old system prompt.
+- Never open a real Remote Control session in tests (`test/serve.py` starts a stand-in).
+- Never put a real workspace address, warehouse, table name or company figure in the repo. Examples use `adb-1234567890123456.7.azuredatabricks.net` and `main.sales.orders`.
+- The name "Claude x Databricks" is in the registry, in `%LOCALAPPDATA%`, in the setup inside workbooks and in table comments: a new name breaks saved workbooks.
+
+## What real Excel does (found by testing, keep it this way)
+- Automatic calculation recalculates after every write, so loads run with manual calculation (`quiet` in `excel.js`); the user's mode is put back, also at the next start if the pane was closed halfway.
+- While the selected cell is inside a table, writing on that sheet is 20 times slower. Requests that write more than 10,000 cells first move the selection out of the table, and back afterwards (`Steps.Park`).
+- Change the number of rows with `table.resize()` only: deleting all rows of a table crashes Excel. `insert()` below a table silently unmerges wider merged cells, see `withMerged`.
+- Text from a query follows the Excel column: where that holds numbers, '2026' is loaded as a number, otherwise SUMIFS and FILTER miss it (`wantsNumbers`). '007' and numbers of 16 digits or more stay text.
+- `activate()` and `select()` only work in the workbook that is in front (InactiveWorkbook). With a chart selected there are no selected cells (InvalidSelection).
+- A table cannot grow over merged cells, not even empty ones: `setRows` moves them down first, `addColumns` to the right.
+- `CustomXMLParts.SelectByNamespace` keeps following the workbook: a part that is added later is in the list too. `WriteSetup` copies the list first, or it deletes what it has just saved.
+- A wrong formula gives 0x800A03EC in one cell, but OutOfMemoryException in a block of cells.
+- Text that nobody coloured has a colour of the theme. `Font.Color` gives 0 for it, the same as black, but writing 0 back makes a blue table header black (`Look`).
+- Excel remembers the shortcuts of Office.js add-ins in `%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\AggregatedCache`, and they win over the .xll, also when that add-in is gone.
+
+## What others found, and the .xll allows for
+- Excel refuses everything while a cell is edited or a dialog is open: `Bridge` tries again until it is over.
+- After a click in the pane, typing in a cell can end up in the pane, and the pane takes no clicks while a cell is edited (WebView2Feedback issue 951): `Focus` in `Pane.cs`.
+- A block of cells with a text above 8,203 characters is refused, so long texts are written one by one. A cell with the format Text gets its text without an apostrophe in front.
+
+## Databricks and chats
+- Two ways to connect, both in `connection.py`. SSO: OAuth with PKCE in the browser, through the public app `databricks-sql-python` that every Databricks account has; it allows only the ports 8020 to 8024. Directly: an access token. With the scope BI Tools it may only run queries, so any 403 on the list of warehouses means "paste the HTTP path", except when Databricks calls the token itself wrong: that is in the header `WWW-Authenticate`, not in the text (`WRONG_TOKEN`). What the user chose is in `home/databricks.bin`, encrypted by Windows for this user.
+- A third one appears only when a folder above the add-in holds `claude-databricks/_connection/db_connection.py` with `get_connection()`: a team can share a ready-made connection, and with it its plugins and notes. See docs/en/for-it.md.
+- `connection.token()` runs before every query: an error inside the connector's own token call would lose its text. Tokens are renewed 2 minutes before their end, because the connector keeps one until 1 minute before.
+- A connection whose sign-in has ended fails for ever: `Databricks.query` drops all idle ones and tries once more.
+- The form checks a query with `DESCRIBE QUERY` (about 1 s, nothing runs), then loads 5 rows as examples.
+- Queries use `execute_async` + `cancel`, so Stop really ends them in the warehouse; limit 30 minutes, 3 at a time. `Pane.stops` keeps runs, form checks and the sign-in apart.
+- Starting Claude Code takes about 6 s. `Pane.switch` does it in the background; the message loop in `socket` must never wait for it.
+
+## On a developer's computer
+- The Claude desktop app keeps changes to `HKCU\Software` in a private copy, also for an Excel that it starts. So run `Install.cmd` from Explorer, and start Excel from the taskbar to test what a user has.
+- Real-Excel tests of your own run on a copy of a workbook, never on the original.

@@ -1,0 +1,30 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Packages for the tests
+node_modules/
+
+# Made while building the add-in
+bin/
+obj/
+
+# Personal settings, sign-ins, chats and logs
+home/
+*.log
+self-test.txt
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+token_cache*.json
+.credentials.json
+
+# Workbooks and data
+*.xls*
+*.xlt*
+*.csv
+*.parquet
+!Claude x Databricks.xll

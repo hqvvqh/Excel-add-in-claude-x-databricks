@@ -1,0 +1,100 @@
+<div align="center">
+
+<img src="pane/icons/icon-80.png" width="64" alt="">
+
+# Claude x Databricks
+
+**Ask about your workbook in plain words. Let your Databricks reports fill themselves.**
+
+[Download](../../archive/refs/heads/main.zip) · [Install](docs/en/install.md) · [User guide](docs/en/user-guide.md) · [Questions and problems](docs/en/faq.md) · [Tiếng Việt](docs/vi/README.md)
+
+</div>
+
+![Excel with a sales table and a chart. In the pane next to it, someone asks which region missed its budget, and gets the answer.](docs/images/overview.png)
+
+<div align="center"><sub>All names and figures in the pictures are made up.</sub></div>
+
+<br>
+
+Claude x Databricks is a free, open-source add-in for Excel on Windows. It puts Claude next to your sheet, with your own Claude account, and it loads data from Databricks straight into your tables. You don't need SQL, macros or admin rights.
+
+## What it does for you
+
+<table>
+<tr>
+<th width="33%">Ask in plain words</th>
+<th width="33%">Update a report in one click</th>
+<th width="33%">Connect your way</th>
+</tr>
+<tr>
+<td><img src="docs/images/approve.png" alt="A card that asks to overwrite 9 cells, with the old and the new values side by side"></td>
+<td><img src="docs/images/auto-tables.png" alt="A list of tables with a data period and the button Run all 3 tables"></td>
+<td><img src="docs/images/two-ways.png" alt="The choice between Sign in with SSO and Connect directly"></td>
+</tr>
+<tr>
+<td valign="top">Explain a sheet, find an error, build a table or a chart. You see old and new values <b>before</b> anything is overwritten, and you can undo it.</td>
+<td valign="top">Link an Excel table to a Databricks query once. Next month, choose the period and press <b>Run</b>. Your formulas stay.</td>
+<td valign="top">Sign in to Databricks in your browser, or connect directly with an access token. You do this once.</td>
+</tr>
+</table>
+
+Some things to ask:
+
+- *Which region missed its budget, and why?*
+- *Find and fix the formula errors in this sheet*
+- *Build an actual vs budget table from these two sheets, with a chart*
+- *Get last month's sales by region from Databricks and put them in a new sheet*
+
+## What you need
+
+- **Excel for Windows**, installed on your computer (Windows 10 or 11). Not Excel on the web, and not a Mac.
+- **A Claude account with a paid plan**, such as Pro, Max or Team, or an Anthropic Console account. The free plan does not include Claude Code, on which the assistant runs.
+- **Databricks**, only if you want data from it. Everything else works without.
+
+## Install
+
+Three steps, about 10 minutes. [The guide with pictures](docs/en/install.md) shows each click.
+
+1. **Unpack.** [Download the ZIP file](../../archive/refs/heads/main.zip). Right-click it, choose **Properties**, tick **Unblock**, click **OK**. Then right-click it again, choose **Extract All...** and pick a folder where it can stay.
+2. **Install.** Open the new folder and double-click **Install**.
+3. **Add it to Excel.** In Excel, go to **File > Options > Add-ins > Go... > Browse...**, press **Ctrl+V** and **Enter**, then click **OK**. The **Claude x Databricks** button is now on the Home tab.
+
+## Two ways to connect to Databricks
+
+| | Sign in with SSO | Connect directly |
+|---|---|---|
+| **What you do** | Your browser opens and you sign in with your work account, as on the Databricks website | You paste an access token, a key that you create in Databricks |
+| **Choose it when** | You can. It is the easiest and safest way | SSO does not work for you, or your IT gave you a token |
+| **How long it lasts** | It renews itself. After a long break you sign in again | Until the token expires. Then you create a new one |
+
+You choose on the first screen, and you can change it at any time. [How to connect, with pictures](docs/en/connect-databricks.md)
+
+## Is my data safe?
+
+![Databricks sends rows straight into Excel on your computer. Claude gets your question and the cells it needs, and sends answers back.](docs/images/data-flow.en.png)
+
+- **Loading a table does not involve Claude.** The rows go from Databricks straight into Excel. Claude sees them only when you ask about them.
+- **Claude sees what it needs to answer:** your question, the cells it reads for that, and small previews of a query. Use it only with data that you may share with your Claude account. Not sure? Ask your IT.
+- **Databricks is read-only.** The add-in cannot change or delete anything there, and it sees only what your own account may see.
+- **We get nothing.** The add-in has no server of its own and does not track you.
+
+More about this: [what goes where](docs/SECURITY.md).
+
+## Good to know
+
+- Claude can make mistakes. Check important numbers before you share them.
+- It cannot run macros, and it cannot open, save or close workbooks. You save, with Ctrl+S.
+- Claude Code has limits on how much you can use it. They depend on your plan.
+
+## Help
+
+- [Questions and problems](docs/en/faq.md) has an answer to most of them.
+- Something else? [Open an issue](../../issues). Leave out company data, tokens and passwords, also in screenshots.
+
+**More:** [For IT](docs/en/for-it.md) · [What is new](docs/CHANGELOG.md) · [For developers](docs/CONTRIBUTING.md) · [Security](docs/SECURITY.md)
+
+## Licence
+
+[MIT](LICENSE). It uses the [work of others](docs/THIRD-PARTY-NOTICES.md), each under its own licence.
+
+Claude x Databricks is an independent project. It is not made, checked or supported by Anthropic, Microsoft or Databricks. Claude, Excel and Databricks are trademarks of their owners, and so is the Databricks logo in the icon.

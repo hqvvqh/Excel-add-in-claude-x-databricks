@@ -1,0 +1,147 @@
+/* Stand-in for the add-in in tests: a small workbook in memory that carries out the steps of pane/bridge.js, as addin/Steps.cs does in Excel.
+   It does not prove that real Excel behaves the same. */
+const Mock = (() => {
+  const wb = { name: 'Sales pack Nov-26.xlsx', sheets: [], tables: [], active: null, sel: null, setup: null, calc: 'Automatic', locked: false, behind: false };
+  const err = (code, text) => Object.assign(new Error(text), { code });
+  const addSheet = name => { const s = { name, cells: new Map(), charts: [], visibility: 'Visible', locked: false }; wb.sheets.push(s); return s; };
+  const k = (r, c) => r * 20000 + c, at = key => [Math.floor(key / 20000), key % 20000];
+  const cell = (s, r, c) => s.cells.get(k(r, c)) || { x: '', nf: 'General' };
+  const colNo = t => [...t].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+  const colName = i => { let s = ''; for (i++; i; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
+  function parse(a) {
+    const m = a.replace(/\$/g, '').match(/^([A-Z]+)?(\d+)?(?::([A-Z]+)?(\d+)?)?$/i); if (!m || !(m[1] || m[2])) throw err('InvalidArgument', `“${a}” is not a range of cells`);
+    const c = m[1] ? colNo(m[1].toUpperCase()) : 0, r = m[2] ? m[2] - 1 : 0, two = a.includes(':');
+    return { r, c, nr: (m[4] ? m[4] - 1 : m[2] && !two ? r : 9999) - r + 1, nc: (m[3] ? colNo(m[3].toUpperCase()) : m[1] && !two ? c : 199) - c + 1 };
+  }
+  const isF = x => typeof x === 'string' && x[0] === '=';
+  function value(s, r, c, depth = 0) {
+    const { x } = cell(s, r, c); if (!isF(x)) return typeof x === 'string' && x[0] === "'" ? x.slice(1) : x;
+    if (depth > 20) return '#REF!';
+    try {
+      let e = x.slice(1).replace(/SUM\(([A-Z]+\d+):([A-Z]+\d+)\)/g, (_, a, b) => { const p = parse(a + ':' + b); let t = 0; for (let i = 0; i < p.nr; i++) for (let j = 0; j < p.nc; j++) t += Number(value(s, p.r + i, p.c + j, depth + 1)) || 0; return t; });
+      e = e.replace(/[A-Z]+\d+/g, a => { const p = parse(a); return Number(value(s, p.r, p.c, depth + 1)) || 0; });
+      const v = Function(`return (${e})`)(); return Number.isFinite(v) ? v : '#DIV/0!';
+    } catch { return '#NAME?'; }
+  }
+  const toR1C1 = (f, r, c) => isF(f) ? f.replace(/([A-Z]+)(\d+)/g, (_, a, b) => `R[${b - 1 - r}]C[${colNo(a) - c}]`) : f;
+  const fromR1C1 = (f, r, c) => isF(f) ? f.replace(/R\[(-?\d+)\]C\[(-?\d+)\]/g, (_, a, b) => colName(c + +b) + (r + +a + 1)) : f;
+  const put = (s, r, c, o) => { const n = { ...cell(s, r, c), ...o }; n.x === '' && n.nf === 'General' && !n.looks ? s.cells.delete(k(r, c)) : s.cells.set(k(r, c), n); };
+  const store = (s, r, c, v) => {
+    if (v === null) return;
+    if (typeof v === 'string' && cell(s, r, c).nf !== '@' && v !== '' && v[0] !== "'" && !isNaN(v)) v = Number(v);  // Excel turns "0123" into 123
+    put(s, r, c, { x: v });
+  };
+  const inside = (b, r, c) => r >= b.r && r < b.r + b.nr && c >= b.c && c < b.c + b.nc, meet = (a, b) => a.s === b.s && a.r < b.r + b.nr && b.r < a.r + a.nr && a.c < b.c + b.nc && b.c < a.c + a.nc;
+  function used(s, box) {
+    let a = 1e9, b = 1e9, y = -1, x = -1;
+    for (const [key, v] of s.cells) { const [r, c] = at(key); if (v.x === '' || box && !inside(box, r, c)) continue; a = Math.min(a, r); y = Math.max(y, r); b = Math.min(b, c); x = Math.max(x, c); }
+    return y < 0 ? null : { s, r: a, c: b, nr: y - a + 1, nc: x - b + 1 };
+  }
+  const quote = n => /^\w+$/.test(n) ? n : `'${n}'`;
+  const addr = p => `${quote(p.s.name)}!${colName(p.c)}${p.r + 1}` + (p.nr * p.nc > 1 ? `:${colName(p.c + p.nc - 1)}${p.r + p.nr}` : '');
+  const grid = (p, f) => Array.from({ length: p.nr }, (_, i) => Array.from({ length: p.nc }, (_, j) => f(p.s, p.r + i, p.c + j)));
+  const each = (p, f) => { for (let i = 0; i < p.nr; i++) for (let j = 0; j < p.nc; j++) f(p.r + i, p.c + j, i, j); };
+  const part = (o, r, c, nr, nc) => { if (nr < 1 || nc < 1) throw err('InvalidArgument', 'The range has no cells'); return { s: o.s, r: o.r + r, c: o.c + c, nr, nc }; };
+  const find = (list, name, orNull) => list.find(x => x.name.toLowerCase() === String(name).toLowerCase()) || (orNull ? null : (() => { throw err('ItemNotFound', `There is no “${name}”`); })());
+  const free = s => { if (s.locked) throw err('AccessDenied', 'The sheet is protected'); };
+
+  /* what can be read */
+  const book = { name: () => wb.name, protected: () => wb.locked, calculationMode: () => wb.calc };
+  const sheet = { name: s => s.name, visibility: s => s.visibility, protected: s => s.locked };
+  const range = { address: addr, rowIndex: o => o.r, columnIndex: o => o.c, rowCount: o => o.nr, columnCount: o => o.nc, cellCount: o => o.nr * o.nc, columnWidth: () => 12,
+    values: o => grid(o, value), text: o => grid(o, (...a) => { const v = value(...a); return typeof v === 'number' ? v.toLocaleString('en-US') : String(v); }),
+    formulas: o => grid(o, (...a) => isF(cell(...a).x) ? cell(...a).x : value(...a)), formulasR1C1: o => grid(o, (s, r, c) => isF(cell(s, r, c).x) ? toR1C1(cell(s, r, c).x, r, c) : value(s, r, c)), numberFormat: o => grid(o, (...a) => cell(...a).nf) };
+  const table = { name: t => t.name, mark: t => t.mark ?? null, showHeaders: () => true, showTotals: () => false, isDataFiltered: () => false, criteria: () => [] };
+  const list = (items, names, get) => items.map(x => [newId(x), ...names.map(n => get[n](x))]);
+  let newId;
+
+  const STEPS = {
+    'book.get': (_, ...p) => p.map(n => book[n]()), 'book.calculation': (_, v) => { wb.calc = v; },
+    sheets: (_, ...p) => list(wb.sheets, p, sheet), sheet: (_, n, orNull) => n === null ? wb.active : typeof n === 'number' ? wb.sheets[n - 1] : find(wb.sheets, n, orNull),
+    'sheet.add': (_, n) => { if (wb.locked) throw err('AccessDenied', 'The workbook is protected'); return addSheet(n); },
+    tables: (o, ...p) => list(wb.tables.filter(t => !o || (o.cells ? t.s === o : meet(t, o))), p, table), table: (_, n, orNull) => find(wb.tables, n, orNull),
+    names: () => [], 'chart.active': () => null, selection: () => wb.sel, 'cell.active': () => part(wb.sel, 0, 0, 1, 1), 'setup.get': () => wb.setup, 'setup.set': (_, s) => { wb.setup = s; },
+    'sheet.get': (s, ...p) => p.map(n => sheet[n](s)), range: (s, a) => ({ s, ...(a ? parse(a) : { r: 0, c: 0, nr: 10000, nc: 200 }) }), 'range.at': (s, r, c, nr, nc) => part({ s, r: 0, c: 0 }, r, c, nr, nc),
+    used: s => used(s) || { s, r: 0, c: 0, nr: 1, nc: 1 }, filled: o => o.cells ? used(o) : used(o.s, o),
+    find: (s, text) => { const n = text.toLowerCase(); return found(s, (v, x) => String(v).toLowerCase().includes(n) || String(x).toLowerCase().includes(n)); },
+    errors: (s, kind) => found(s, (v, x) => typeof v === 'string' && v[0] === '#' && isF(x) === (kind === 'Formulas')), merged: () => null,
+    charts: (s, ...p) => list(s.charts, p, { name: c => c.name }), chart: (s, n, orNull) => find(s.charts, n, orNull), 'chart.add': (s, type, src) => { const c = { s, name: '', type, series: Array.from({ length: made(src).nc - 1 }, (_, i) => ({ name: 'S' + i })) }; s.charts.push(c); return c; },
+    'table.add': (s, r) => { const o = typeof r === 'string' ? { s, ...parse(r) } : made(r), names = new Set(wb.tables.map(t => t.name)); let i = 1; while (names.has('Table' + i)) i++; const t = { ...o, name: 'Table' + i }; wb.tables.push(t); return t; },
+    freeze() {}, activate: s => { if (wb.behind) throw err('InactiveWorkbook', 'Another workbook is in front'); wb.active = s; }, protect: s => { s.locked = true; }, unprotect: s => { s.locked = false; },
+    'sheet.delete': s => { wb.sheets = wb.sheets.filter(x => x !== s); wb.tables = wb.tables.filter(t => t.s !== s); if (wb.active === s) wb.active = wb.sheets[0]; },
+    'range.get': (o, ...p) => p.map(n => range[n](o)),
+    'range.set': (o, p, v) => {
+      free(o.s);
+      if (Array.isArray(v) && (v.length !== o.nr || v.some(r => r.length !== o.nc))) throw err('InvalidArgument', 'The number of rows or columns does not match the range');
+      each(o, (r, c, i, j) => { const x = Array.isArray(v) ? v[i][j] : v; store(o.s, r, c, p === 'formulasR1C1' ? fromR1C1(x, r, c) : x); });
+    },
+    'range.look': (o, name, v) => { free(o.s); if (name === 'columnWidth') return; if (o.nr > 5000) o = { ...o, nr: 50 }; each(o, (r, c) => put(o.s, r, c, name === 'numberFormat' ? { nf: v } : { looks: { ...cell(o.s, r, c).looks, [name]: v } })); },
+    border: o => free(o.s), autofit() {}, merge() {},
+    'looks.get': (o, ...names) => Object.fromEntries(names.map(n => { const all = []; each(o, (r, c, i, j) => all.push([i, j, 1, 1, n === 'numberFormat' ? cell(o.s, r, c).nf : cell(o.s, r, c).looks?.[n] ?? null])); return [n, all]; })),
+    'looks.set': (o, looks) => { for (const [n, all] of Object.entries(looks)) for (const [i, j, nr, nc, v] of all) STEPS['range.look'](part(o, i, j, nr, nc), n, v); },
+    cell: (o, r, c) => part(o, r, c, 1, 1), row: (o, i) => part(o, i, 0, 1, o.nc), column: (o, i) => part(o, 0, i, o.nr, 1), 'last.row': o => part(o, o.nr - 1, 0, 1, o.nc), offset: (o, r, c) => part(o, r, c, o.nr, o.nc),
+    resized: (o, r, c) => part(o, 0, 0, o.nr + r, o.nc + c), below: (o, n) => part(o, o.nr, 0, n, o.nc), after: (o, n) => part(o, 0, o.nc, o.nr, n), 'entire.column': o => ({ ...o, r: 0, nr: 10000 }),
+    intersection: (o, id) => { const p = made(id), r = Math.max(o.r, p.r), c = Math.max(o.c, p.c); return part({ s: o.s, r: 0, c: 0 }, r, c, Math.min(o.r + o.nr, p.r + p.nr) - r, Math.min(o.c + o.nc, p.c + p.nc) - c); },
+    'sheet.of': o => o.s, select: o => { wb.active = o.s; wb.sel = o; setTimeout(() => say({ event: 'selection' })); }, picture: () => 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    clear: (o, contents) => { free(o.s); each(o, (r, c) => { store(o.s, r, c, ''); if (!contents) o.s.cells.delete(k(r, c)); }); },
+    insert: o => {
+      const hit = t => t.s === o.s && t.r >= o.r && t.c < o.c + o.nc && t.c + t.nc > o.c;
+      if (wb.tables.some(t => hit(t) && (t.c < o.c || t.c + t.nc > o.c + o.nc))) throw err('InsertDeleteConflict', "This won't work because it would move cells in a table on your worksheet.");
+      const moved = [...o.s.cells].filter(([key]) => at(key)[0] >= o.r && at(key)[1] >= o.c && at(key)[1] < o.c + o.nc);
+      for (const [key] of moved) o.s.cells.delete(key);
+      for (const [key, v] of moved) { const [r, c] = at(key); o.s.cells.set(k(r + o.nr, c), { ...v, x: isF(v.x) ? fromR1C1(toR1C1(v.x, r, c), r + o.nr, c) : v.x }); }
+      for (const t of wb.tables) if (hit(t)) t.r += o.nr;
+    },
+    'table.get': (t, ...p) => p.map(n => table[n](t)), 'table.set': (t, p, v) => { if (p === 'name' && wb.tables.some(x => x !== t && x.name === v)) throw err('GeneralException', 'The name is taken'); t[p] = v; },
+    'table.range': t => part(t, 0, 0, t.nr, t.nc), 'table.header': t => part(t, 0, 0, 1, t.nc), 'table.body': t => part(t, 1, 0, t.nr - 1, t.nc),
+    'table.resize': (t, id) => {
+      const o = made(id), end = t.r + t.nr, right = t.c + t.nc;
+      for (let i = end; i < o.r + o.nr; i++) for (let j = t.c; j < right; j++) { const { x } = cell(t.s, end - 1, j); if (isF(x)) store(t.s, i, j, fromR1C1(toR1C1(x, end - 1, j), i, j)); }  // Excel copies formulas down
+      for (let j = right; j < o.c + o.nc; j++) store(t.s, t.r, j, 'Column' + (j - t.c + 1));
+      t.nr = o.nr; t.nc = o.nc;
+    },
+    'table.delete': t => { each(t, (r, c) => t.s.cells.delete(k(r, c))); wb.tables = wb.tables.filter(x => x !== t); }, 'filter.clear'() {},
+    'column.add': t => { store(t.s, t.r, t.c + t.nc, 'Column' + (t.nc + 1)); t.nc++; },
+    'column.delete': (t, n) => {
+      let j = 0; while (j < t.nc && value(t.s, t.r, t.c + j) !== n) j++;
+      for (let i = t.r; i < t.r + t.nr; i++) for (let c = t.c + j; c < t.c + t.nc; c++) { const x = c + 1 < t.c + t.nc && t.s.cells.get(k(i, c + 1)); x ? t.s.cells.set(k(i, c), x) : t.s.cells.delete(k(i, c)); }
+      t.nc--;
+    },
+    'chart.get': (c, ...p) => p.map(n => ({ name: c.name, chartType: c.type })[n]), 'chart.set': (c, p, v) => { c[p === 'chartType' ? 'type' : p] = v; }, 'chart.data'() {}, 'chart.place'() {}, 'chart.delete': c => { c.s.charts = c.s.charts.filter(x => x !== c); },
+    'chart.picture': () => STEPS.picture(), series: (c, ...p) => list(c.series, p, { name: s => s.name }), 'series.set': (s, p, v) => { s[p] = v; },
+  };
+  const found = (s, test) => {
+    const areas = [...s.cells.keys()].filter(key => test(value(s, ...at(key)), cell(s, ...at(key)).x)).sort((a, b) => a - b).map(key => [...at(key), 1, 1]);
+    return areas.length ? { count: areas.length, areas: areas.slice(0, 100) } : null;
+  };
+
+  /* the way messages come and go, see addin/Bridge.cs */
+  const runs = new Map();
+  let hear = () => {}, made;
+  const say = m => hear({ data: JSON.stringify(m) });
+  function carry({ id, run, steps }) {
+    if (!runs.has(run)) runs.set(run, new Map());
+    const mine = runs.get(run), values = [];
+    newId = x => { const n = -1 - mine.size; mine.set(n, x); return n; }; made = n => mine.get(n);
+    try {
+      for (const [name, to, on, ...a] of steps) {
+        let v = null;
+        if (!on || mine.get(on)) v = STEPS[name](on ? mine.get(on) : null, ...a) ?? null; else if (!/get$|^(range|sheet|cell|row|column|filled|used|resized|offset|below|after)/.test(name)) throw err('ItemNotFound', 'Not there');
+        if (to) { mine.set(to, v); v = v !== null; }
+        values.push(v);
+      }
+      say({ id, values, error: null });
+    } catch (e) { say({ id, values, error: { code: e.code || 'GeneralException', text: e.message } }); }
+  }
+  const webview = { addEventListener: (_, f) => { hear = f; }, postMessage: m => { if (m[0] !== '{') return; m = JSON.parse(m); m.end ? runs.delete(m.end) : setTimeout(() => carry(m)); } };
+
+  /* sample workbook */
+  const d = addSheet('Data'), r = addSheet('Report'); wb.active = d;
+  const rows = [['Month', 'Store', 'Net sales', 'Note', 'VAT'], ['2026-10', '0101', 1200, 'ok', '=C2*0.1'], ['2026-10', '0102', 900, '', '=C3*0.1'], ['2026-11', '0101', 5, 'old', '=C4*0.1'], ['2026-11', '0102', 6, '', '=C5*0.1']];
+  rows.forEach((row, i) => row.forEach((v, j) => { if (j < 2) put(d, i, j, { nf: '@' }); store(d, i, j, v); }));
+  store(d, 7, 0, 'Below the table'); store(r, 0, 0, 'Total'); store(r, 0, 1, '=1/0');
+  wb.tables.push({ name: 'tblSales', s: d, r: 0, c: 0, nr: 5, nc: 5 });
+  wb.sel = { s: d, r: 0, c: 0, nr: 3, nc: 3 };
+  return { wb, webview, press: event => say({ event }) };  // press: 'quote', 'tables' or 'settings', as from the ribbon and the right-click menu
+})();
+window.chrome = { webview: Mock.webview };

@@ -1,0 +1,118 @@
+# Questions and problems
+
+[Home](../../README.md) · [Install](install.md) · [Connect to Databricks](connect-databricks.md) · [User guide](user-guide.md) · **Questions and problems** · [Tiếng Việt](../vi/faq.md)
+
+## Questions
+
+**What does it cost?**<br>
+The add-in is free. You need a Claude plan that you pay for, and what you ask counts towards the limits of that plan. With an Anthropic Console account you pay for what you use. For Databricks, each query costs your company what it costs there.
+
+**Can Claude see all my data?**<br>
+No. With each question it gets the name of the workbook and the address of the selected cells. It then reads the cells that it needs to answer. Rows that an auto table loads go straight into Excel. The full list is in [what goes where](../SECURITY.md#what-goes-where).
+
+**Can it break my workbook?**<br>
+It asks before it overwrites cells with data, and most changes can be undone in the chat. It never saves your workbook. So the version on your disk stays as it was until you press **Ctrl+S**.
+
+**Can it change something in Databricks?**<br>
+No. It only reads, and only what your own account may see.
+
+**Do I need to know SQL?**<br>
+No. Claude writes the query for you. Ask it in plain words what a query includes before you use the figures.
+
+**Which languages does it speak?**<br>
+The buttons are in English. You can ask in your own language, and Claude answers in it.
+
+**Does it work in Excel on the web, on a Mac or on a tablet?**<br>
+No, only in Excel that is installed on Windows. You can go on with a chat [from your phone](user-guide.md#from-your-phone), while Excel stays open on your computer.
+
+**Can a colleague without the add-in open my workbook?**<br>
+Yes. It is a normal Excel file. Only running the auto tables again needs the add-in.
+
+**Which version do I have?**<br>
+Open the file `CHANGELOG.md` in the folder `docs` of the add-in, for example with Notepad. The first number is your version. [What is new](../CHANGELOG.md) shows the newest one.
+
+**Is it made by Anthropic, Microsoft or Databricks?**<br>
+No. It is an independent, open-source project. Databricks has an [add-in of its own](https://docs.databricks.com/aws/en/integrations/excel) too.
+
+## Installing
+
+**Windows warns me about the file Install**<br>
+Windows does this for programs from the internet that are not signed. You avoid it with **Unblock**, see [step 1](install.md#1-download-and-unpack). Only go on if you downloaded the file from this page.
+
+**The black window does not open, or says that scripts are not allowed**<br>
+Your company does not allow scripts on this computer. Ask your IT to install the add-in, and send them [For IT](for-it.md).
+
+**"The packages could not be installed"**<br>
+The installer cannot reach the internet. Check your connection. In a company, a firewall may block it: IT finds the addresses in [For IT](for-it.md#addresses-that-must-be-open).
+
+**The installer cannot find or install Python**<br>
+Install Python 3.13 (64-bit) from [python.org](https://www.python.org/downloads/windows/) or from the app store of your company. Then double-click **Install** again.
+
+## The buttons and the pane
+
+**The buttons are not on the Home tab**<br>
+Go to **File > Options > Add-ins > Go...**
+
+- **Claude x Databricks** is not in the list: do [step 3](install.md#3-add-it-to-excel) again.
+- It is in the list without a tick: tick it and click **OK**.
+- It has a tick, but there are no buttons: remove the tick, click **OK**, open the list again and set the tick.
+- Still nothing? In **File > Options > Add-ins**, choose **Disabled Items** next to **Manage** and click **Go...**. If the add-in is there, enable it.
+
+**"The file format and extension don't match", or Excel cannot open the add-in**<br>
+Double-click **Install** again. It unblocks the files and shows the path that fits your Excel: a 32-bit Excel needs another file than a 64-bit one. Use exactly that path in step 3.
+
+**The pane says that the assistant is not installed or was not found**<br>
+The folder of the add-in was moved or deleted. Put it back, or download it again, and double-click **Install**.
+
+**The pane stays on "Starting the assistant…"**<br>
+After you start your computer this can take up to a minute. If it takes longer, close the pane, open **Claude x Databricks** from the Start menu, and try again.
+
+**"Microsoft Edge WebView2 is not on this computer"**<br>
+Windows 11 has it. On Windows 10, install the **Evergreen Bootstrapper** from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2), or ask your IT.
+
+**The pane does nothing, and says that Excel is waiting for you**<br>
+You are still typing in a cell, or a window of Excel is open. Press **Enter** or **Esc**, or close the window.
+
+**Ctrl+Alt+Q does nothing**<br>
+Another program uses this key. Right-click the cells and choose **Quote to Claude x Databricks**.
+
+## Claude
+
+**The browser opens, but I am not signed in to Claude**<br>
+Click **Sign in** once more and watch the black window: it says what is missing. Use an account that has a paid plan. If your company blocks claude.ai, only your IT can help.
+
+**"You have used … of your Claude limit"**<br>
+Every Claude plan has a limit for a few hours and one for a week. The message says when it starts again. What Claude does in other programs counts too. [Claude plans](https://claude.com/pricing)
+
+**The answer is wrong**<br>
+Say what is wrong, and what you expected. Give the definition that you use: *net sales is after returns*. If it matters every time, put it in **Settings > Instructions**.
+
+**The chat is slow or forgets things**<br>
+Start a new chat with **+** for each new subject. A long chat takes more time and uses more of your limit.
+
+## Databricks and auto tables
+
+**It does not connect**<br>
+See [It does not work](connect-databricks.md#it-does-not-work).
+
+**The query has an error**<br>
+The add-in shows the line and says in plain words what is wrong. Click **Ask Claude to fix it**, or correct it yourself.
+
+**"Your Databricks account does not have access to this data"**<br>
+The query is fine, but you may not read this table. Ask the data team of your company.
+
+**It takes long**<br>
+The first query of the day starts the SQL warehouse, which can take half a minute or more. After that it is faster. A query stops after 30 minutes.
+
+**"The query returns more than 200,000 rows"**<br>
+That is the most for one table. Ask Claude to sum up in the query, for example per day or per shop.
+
+**Rows are there twice**<br>
+The table is set to **Add new rows only** and ran twice for the same period. Click **Undo**. Then click **Edit** and choose **Replace the same period**.
+
+**My auto tables are gone**<br>
+Their setup is part of the workbook. Did you save after you made them? A **.csv** file cannot hold them: use **.xlsx**. They also go when someone removes *Custom XML Data* with **Inspect Document**.
+
+## Not here?
+
+[Open an issue](../../../../issues) and say what you did, what you expected and what happened. The file `server.log` in the folder of the add-in can help. Look through it first, and leave out company data, tokens and passwords.

@@ -1,0 +1,142 @@
+# Hướng dẫn sử dụng
+
+[Trang chủ](README.md) · [Cài đặt](install.md) · [Kết nối Databricks](connect-databricks.md) · **Hướng dẫn sử dụng** · [Hỏi đáp và xử lý lỗi](faq.md) · [English](../en/user-guide.md)
+
+- [Hỏi hoặc giao việc](#hỏi-hoặc-giao-việc)
+- [Bạn luôn là người quyết định](#bạn-luôn-là-người-quyết-định)
+- [Hỏi về một vùng ô](#hỏi-về-một-vùng-ô)
+- [Auto tables: báo cáo tự cập nhật](#auto-tables-báo-cáo-tự-cập-nhật)
+- [Skill](#skill)
+- [Tùy chỉnh (Settings)](#tùy-chỉnh-settings)
+- [Phím tắt](#phím-tắt)
+
+## Hỏi hoặc giao việc
+
+Bấm **Claude x Databricks** trên thẻ Home, gõ điều bạn muốn rồi nhấn **Enter**. Cứ viết như đang nhắn cho đồng nghiệp, bằng tiếng Việt. Mũi tên nhỏ trên nút này đi thẳng tới **Auto tables** hoặc **Settings**.
+
+Claude biết file nào đang mở và bạn đang chọn ô nào. Vì vậy chỉ cần nói *bảng này* hay *cột này*. Trong câu trả lời có thể có địa chỉ ô như `Sheet1!B5`. Bấm vào đó, Excel sẽ đi tới ô ấy.
+
+| Bạn muốn | Ví dụ câu hỏi |
+|---|---|
+| Hiểu một file | *Giải thích sheet này đang tính gì* |
+| Tìm lỗi | *Tìm và sửa lỗi công thức trong file này* |
+| Lập bảng | *Lập bảng so sánh thực tế với ngân sách tháng 11 từ hai sheet này* |
+| Vẽ biểu đồ | *Vẽ biểu đồ doanh thu thuần theo vùng, đặt cạnh bảng này* |
+| Làm đẹp | *Định dạng bảng này giống sheet Summary* |
+| Lấy dữ liệu từ Databricks | *Bảng nào chứa doanh thu? Đưa doanh thu thuần tháng trước theo vùng vào sheet mới* |
+
+**Mẹo để có câu trả lời tốt**
+
+- Nói rõ ý nghĩa của con số: *doanh thu thuần, đã trừ hàng trả lại, chưa gồm VAT*.
+- Nói rõ kỳ và đơn vị: *tháng 11/2026, đơn vị triệu đồng*.
+- Chưa đúng ý? Nói chỗ cần khác đi. Bạn không phải làm lại từ đầu.
+- Mỗi chủ đề mới, hãy mở một chat mới (**+**). Các chat cũ nằm ở biểu tượng đồng hồ.
+
+## Bạn luôn là người quyết định
+
+<img src="../images/approve.png" width="406" alt="Câu hỏi Overwrite 9 cells with data, có số cũ, số mới và các nút Overwrite, No, Yes to all for this request.">
+
+- **Trước khi ghi đè ô có dữ liệu**, bạn xem được số cũ và số mới. Bấm **Overwrite** (ghi đè) hoặc **No** (không). Ô trống thì được điền luôn, không hỏi.
+- **Hoàn tác:** mỗi thay đổi là một dòng trong chat, có chữ **Undo**. Với thay đổi do Claude làm, hãy dùng chữ này, đừng dùng Ctrl+Z.
+- **Dừng:** khi Claude đang làm, nút gửi trở thành nút dừng. Phím **Esc** cũng vậy.
+- **Lệnh và file:** có việc cần chạy một đoạn lệnh hay lưu một file. Bạn xem trước nó là gì, rồi quyết định.
+
+> [!TIP]
+> Undo dùng được cho thay đổi tới 500.000 ô. Trước một thay đổi thật lớn, hãy lưu file.
+
+## Hỏi về một vùng ô
+
+Muốn hỏi về đúng những ô nào đó? Hãy đính kèm chúng vào câu hỏi.
+
+![1: chọn các ô. 2: bấm chuột phải, chọn Quote to Claude x Databricks. 3: các ô đã nằm trong câu hỏi.](../images/quote.png)
+
+1. Chọn các ô.
+2. Bấm chuột phải, chọn **Quote to Claude x Databricks**, hoặc nhấn **Ctrl+Alt+Q**.
+3. Gõ câu hỏi. Bạn có thể đính kèm nhiều vùng, kể cả từ nhiều sheet.
+
+## Auto tables: báo cáo tự cập nhật
+
+Auto table là một bảng Excel có gắn câu truy vấn Databricks. Bạn thiết lập một lần. Từ đó về sau chỉ cần chọn kỳ, bấm **Run**, và số mới được tải vào.
+
+Để dùng phần này, bạn cần [kết nối Databricks](connect-databricks.md).
+
+### Thiết lập
+
+Cách dễ nhất là nói trong chat: *Đưa doanh thu thuần theo vùng và theo tháng từ Databricks vào sheet mới. Tháng nào tôi cũng muốn cập nhật.* Claude tìm bảng, viết câu truy vấn và tạo auto table cho bạn.
+
+Bạn đã có sẵn bảng và câu truy vấn?
+
+![1: chọn bảng Excel, đặt tên và dán câu truy vấn. 2: chọn cột nào vào cột nào, và cách xử lý khi chạy lại.](../images/auto-form.png)
+
+1. Trong thẻ **Auto tables**, bấm **Add table**. Chọn bảng Excel, đặt tên và dán câu truy vấn.
+   - Chưa có bảng Excel? Chọn vùng dữ liệu và nhấn **Ctrl+T** trước.
+   - Chưa có câu truy vấn? Bấm **Ask Claude to write it** để nhờ Claude viết.
+   - Trong câu truy vấn có ngày cố định? Add-in sẽ đề nghị thay bằng kỳ dữ liệu (**data period**), để bạn không phải sửa ngày nữa.
+2. Bấm **Check query** để kiểm tra. Chọn cột nào của câu truy vấn vào cột nào của bảng. Các cột công thức được giữ nguyên và tự chép xuống dòng mới.
+3. Chọn cách xử lý khi chạy lại (**When it runs again**):
+
+   | Lựa chọn | Add-in làm gì | Hợp với |
+   |---|---|---|
+   | **Replace the same period**<br>Thay đúng kỳ đó | Thay các dòng của cùng tháng, tuần hoặc ngày. Các kỳ cũ vẫn còn | Báo cáo dài thêm mỗi tháng. Chạy hai lần cũng không sao |
+   | **Replace everything**<br>Thay tất cả | Bỏ hết dòng cũ, chỉ còn dòng mới | Danh sách tại thời điểm hôm nay |
+   | **Add new rows only**<br>Chỉ thêm dòng mới | Thêm dòng mới vào dưới các dòng cũ | Nhật ký. Chạy hai lần thì dòng bị trùng |
+
+4. Bấm **Save and run**, rồi lưu file bằng **Ctrl+S**. Thiết lập nằm ngay trong file Excel.
+
+### Mỗi tháng
+
+<img src="../images/auto-tables.png" width="406" alt="Thẻ Auto tables với kỳ dữ liệu Last month và nút Run all 3 tables.">
+
+1. Mở thẻ **Auto tables** và chọn kỳ dữ liệu (**Data period**), ví dụ **Last month** (tháng trước). Kỳ này áp dụng cho mọi bảng trong file.
+2. Bấm **Run all tables** để chạy tất cả, hoặc **Run** ở từng bảng.
+3. Kiểm tra số liệu và lưu file.
+
+Bạn có thể dừng bất cứ lúc nào. Khi đó mỗi bảng hoặc đã mới hoàn toàn, hoặc vẫn y như cũ.
+
+### Thêm
+
+- **Ask about it**: nhờ Claude giải thích số liệu lấy từ đâu.
+- **Ask Claude to fix it**: hiện ra khi câu truy vấn có lỗi, để nhờ Claude sửa.
+- **Unlink**: gỡ câu truy vấn. Dữ liệu vẫn ở lại trong bảng.
+- **Export setup**: lưu thiết lập ra một file, không kèm dữ liệu. Đồng nghiệp mở cùng file Excel đó, hoặc file có các bảng giống vậy, rồi bấm **Import setup**.
+
+## Skill
+
+Skill là bộ hướng dẫn cho một việc lặp đi lặp lại, ví dụ cách nhóm bạn lập báo cáo tháng. Skill trên máy và skill trong tài khoản Claude của bạn đều dùng được ở đây. Gõ **/** hoặc bấm nút **/**, rồi chọn một skill.
+
+<img src="../images/skills.png" width="406" alt="Danh sách skill hiện ra sau khi gõ dấu gạch chéo.">
+
+Muốn tự tạo skill? [Skill là gì](https://support.claude.com/en/articles/12512176-what-are-skills) (tiếng Anh)
+
+## Tùy chỉnh (Settings)
+
+<img src="../images/settings.png" width="406" alt="Màn hình Settings: Databricks, Instructions, Memory và Thinking.">
+
+| Mục | Dùng để làm gì |
+|---|---|
+| **Databricks** | [Kết nối](connect-databricks.md) của bạn |
+| **Instructions** (chỉ dẫn) | Những điều Claude luôn phải nhớ: đơn vị, định nghĩa, văn phong, ngôn ngữ |
+| **Memory** (ghi nhớ) | Từng điều riêng lẻ. Bạn cũng có thể nói trong chat: *hãy nhớ năm ngân sách của chúng tôi bắt đầu từ tháng 4* |
+| **Thinking** (suy nghĩ) | Suy nghĩ nhiều hơn thì trả lời câu khó tốt hơn, nhưng lâu hơn |
+| **Commands and files** (lệnh và file) | **Ask me every time** là lần nào cũng hỏi bạn. **Let Claude decide** là để Claude tự quyết, cho việc dài |
+| **Connectors** | Cho Claude dùng những gì bạn đã kết nối trong tài khoản Claude, như email hay lịch |
+| **Remote Control** | Tiếp tục chat [trên điện thoại](#tiếp-tục-trên-điện-thoại) |
+| **This chat** (chat này) | Cho biết chat đã dài đến đâu. Chat dài có thể được tóm tắt lại |
+
+Bạn chọn **mô hình** ở cạnh nút gửi. **Default** hợp với hầu hết công việc.
+
+### Tiếp tục trên điện thoại
+
+Bấm **Continue on my phone**, rồi mở ứng dụng Claude và chọn **Claude x Databricks**. Cứ để Excel và khung chat mở trên máy tính, vì công việc chạy ở đó. Xong thì bấm **Bring it back here**.
+
+Tính năng này cần một gói Claude. Tài khoản Anthropic Console không dùng được. Với tài khoản Claude của công ty, có thể người quản lý tài khoản phải bật tính năng này trước.
+
+## Phím tắt
+
+| Phím | Tác dụng |
+|---|---|
+| **Ctrl+Alt+Q** | Đính kèm các ô đang chọn và mở khung chat |
+| **Enter** | Gửi |
+| **Shift+Enter** | Xuống dòng |
+| **/** | Chọn skill |
+| **Esc** | Dừng, hoặc đóng một màn hình trong khung chat |

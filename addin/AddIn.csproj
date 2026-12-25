@@ -1,0 +1,39 @@
+<!-- Builds "Claude x Databricks.xll". Works on Windows and Linux with the .NET SDK: dotnet build -c Release addin/AddIn.csproj
+     The finished files go where the add-in needs them: the 64-bit .xll in the main folder, the rest in x64 and x86. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>ClaudeXDatabricks</AssemblyName>
+    <RootNamespace>ClaudeXDatabricks</RootNamespace>
+    <Version>2.2.0</Version>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DebugType>none</DebugType>
+    <ExcelAddInName>Claude x Databricks</ExcelAddInName>
+    <ExcelAddInFileName>Claude x Databricks</ExcelAddInFileName>
+    <ExcelAddInExplicitExports>true</ExcelAddInExplicitExports>
+    <ExcelAddInInclude>Microsoft.Web.WebView2.Core.dll;Microsoft.Web.WebView2.WinForms.dll</ExcelAddInInclude>
+    <ExcelDnaPackXllSuffix>%none%</ExcelDnaPackXllSuffix>
+    <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <EmbeddedResource Include="Ribbon.xml" LogicalName="Ribbon.xml" />
+    <EmbeddedResource Include="..\pane\icons\icon-64.png" LogicalName="icon-64.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ExcelDna.AddIn" Version="1.9.0" />
+    <PackageReference Include="ExcelDna.Interop" Version="15.0.1" ExcludeAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" GeneratePathProperty="true" />
+    <!-- Excel's own types are built in, so nothing depends on what is installed with Office -->
+    <Reference Include="$(PkgExcelDna_Interop)\lib\net452\Microsoft.Office.Interop.Excel.dll" EmbedInteropTypes="true" />
+    <Reference Include="$(PkgExcelDna_Interop)\lib\net452\Office.dll" EmbedInteropTypes="true" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+  <Target Name="Deliver" AfterTargets="Build">
+    <Copy SourceFiles="$(OutDir)publish/Claude x Databricks64.xll" DestinationFiles="../Claude x Databricks.xll" />
+    <Copy SourceFiles="$(OutDir)publish/Claude x Databricks.xll" DestinationFiles="x86/Claude x Databricks.xll" />
+    <Copy SourceFiles="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" DestinationFolder="x64" />
+    <Copy SourceFiles="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x86/native/WebView2Loader.dll" DestinationFolder="x86" />
+  </Target>
+</Project>

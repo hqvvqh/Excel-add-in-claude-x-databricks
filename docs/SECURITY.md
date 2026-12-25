@@ -1,0 +1,34 @@
+# Security
+
+## You found a weakness?
+
+Please tell us in private. Open the **Security** tab of this repository and click **Report a vulnerability**. Do not write about it in a public issue. Only the latest version gets fixes.
+
+## What goes where
+
+| What | Where it goes |
+|---|---|
+| Rows that an auto table loads | From Databricks into Excel. **Not to Claude**, unless you ask about them later |
+| Your messages, with the name of the workbook and the address of the selected cells. Cells that you quote, and cells that Claude reads or has written. Pictures of a range or chart that it checks | To Claude, with your own account |
+| Results of a query that Claude runs to answer you | To Claude, at most 50 rows each time |
+| Your instructions and memory (Settings) | On your computer, in `home\prefs.json`. To Claude with each new chat |
+| Your sign-in to Databricks | On your computer, in `home\databricks.bin`. Windows encrypts it, so that only your Windows account on this computer can read it. Never to Claude, to the page in the pane, or into a log |
+| Your chats | On your computer, in the folder of Claude Code: `.claude\projects` in your user folder |
+| Error logs | On your computer: `server.log` in the folder of the add-in, and `%LOCALAPPDATA%\Claude x Databricks\addin.log` |
+| Anything to the makers of this add-in | Nothing. It has no server of its own and does not track you |
+
+What Anthropic does with the chats depends on your plan: [Data usage](https://code.claude.com/docs/en/data-usage). In short, chats of Team, Enterprise and Console accounts are not used to train models. With a personal plan (Pro, Max) you choose this yourself in the settings of your Claude account.
+
+## How it protects you
+
+- **Databricks is read-only.** Only statements that read, such as SELECT, are sent, and always with your own rights.
+- **You approve.** Before cells with data are overwritten you see old and new values. Before a command runs or a file is saved you see what it is. In Settings you can let Claude decide about commands and files; cells with data are always shown first.
+- **Some doors stay closed, whatever you allow:** files with sign-in data, the files of the add-in itself, and the settings of Claude Code.
+- **Only the pane can talk to the assistant.** The assistant listens on your own computer only. It refuses every request that does not come from its own page.
+- **Text is not an order.** Claude is told to treat text in cells, files and query results as data. A workbook from someone else can still hold text that tries to mislead it. So read a card before you approve it.
+
+## Limits you should know
+
+- **Do not use it on a computer where several people work at the same time**, such as a terminal server or Citrix. Another person who is signed in there could reach your assistant.
+- The add-in is not signed with a certificate. Your IT may have to allow it first: [For IT](en/for-it.md).
+- Claude can make mistakes. Check important numbers.

@@ -1,0 +1,125 @@
+/* Skills menu, permission cards, settings (model, permissions, instructions, memory) and Remote Control. Uses helpers from app.js. */
+let caps = { skills: [], models: [] }, prefs = null, skill = null;
+const EFFORT = { low: ['Low', 'Quick answers'], medium: ['Medium', 'Balanced'], high: ['High', 'More careful'], xhigh: ['Very high', 'Slower'], max: ['Maximum', 'Slowest, most thorough'] };
+
+/* ---------- skills: type "/" or press the button ---------- */
+const Skills = (() => {
+  const box = $('skills'); let hits = [], at = 0;
+  const query = () => { const m = /^\/([^\s]*)$/.exec(input.value); return m && !skill ? m[1] : null; };
+  function show() {
+    const q = query();
+    if (q === null) { box.hidden = true; return; }
+    const n = XL.norm(q), rank = s => { const l = XL.norm(s.label); return l.startsWith(n) ? 0 : l.includes(n) ? 1 : XL.norm(s.text).includes(n) ? 2 : 9; };
+    hits = caps.skills.map(s => [rank(s), s]).filter(([r]) => r < 9).sort((a, b) => a[0] - b[0]).map(([, s]) => s); at = 0;
+    box.hidden = false; draw();
+  }
+  function draw() {
+    const groups = new Map(); for (const s of hits) groups.set(s.source, [...(groups.get(s.source) || []), s]);
+    hits = [...groups.values()].flat();
+    let i = 0;
+    box.replaceChildren(...(hits.length ? [...groups].flatMap(([name, list]) => [el('small', 'group', name), ...list.map(s => {
+      const n = i++, b = btn('', 'skill', () => choose(s)); b.append(el('b', '', s.label), el('span', '', s.text)); b.role = 'option'; b.ariaSelected = String(n === at); b.tabIndex = -1; b.onmousedown = e => e.preventDefault(); return b;
+    })]) : [el('p', 'none', caps.skills.length ? 'No skill with this name' : 'Loading skills…')]));
+    mark();
+  }
+  const mark = () => box.querySelectorAll('.skill').forEach((b, i) => { b.ariaSelected = String(i === at); if (i === at) b.scrollIntoView({ block: 'nearest' }); });
+  function choose(s) { skill = s; input.value = ''; box.hidden = true; chip(); sync(); input.focus(); }
+  function chip() {
+    const c = $('skill'); c.hidden = !skill; if (!skill) return;
+    const x = btn('', 'icon', () => { skill = null; chip(); sync(); input.focus(); }); x.ariaLabel = `Remove skill ${skill.label}`; x.append(icon('x'));
+    c.replaceChildren(el('b', '', '/' + skill.label), el('span', '', skill.text), x);
+    input.placeholder = 'Add details, or just send…';
+  }
+  function key(e) {
+    if (box.hidden) { if (e.key === 'Backspace' && skill && !input.value) { skill = null; chip(); sync(); showQuotes(); } return false; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { at = (at + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % (hits.length || 1); mark(); }
+    else if ((e.key === 'Enter' || e.key === 'Tab') && hits[at]) choose(hits[at]);
+    else if (e.key === 'Escape') { input.value = ''; box.hidden = true; sync(); }
+    else return false;
+    e.preventDefault(); e.stopPropagation(); return true;
+  }
+  $('btn-skill').onclick = () => { if (!box.hidden) { input.value = ''; box.hidden = true; } else if (!skill) { input.value = '/'; show(); } sync(); input.focus(); };
+  input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) box.hidden = true; }, 150));
+  return { show, key, chip };
+})();
+
+/* ---------- a tool wants to do something on the computer ---------- */
+function permit({ title, note, code, yes, same }) {
+  return new Promise(done => {
+    const close = v => { cards.delete(cancel); card.remove(); done(v); }, cancel = () => close({ allow: false });
+    const card = el('div', 'card', el('b', '', title), note ? el('div', '', note) : null, code ? el('pre', 'code', code) : null,
+      el('div', 'acts', btn(yes, 'btn main', () => close({ allow: true })), btn('No', 'btn', cancel), btn(`Always allow ${same} in this chat`, 'link', () => close({ allow: true, always: true }))));
+    cards.add(cancel); put(card); toBottom(true);
+  });
+}
+on.permit = async m => send({ t: 'answer', id: m.id, value: await permit(m) });
+
+/* ---------- models ---------- */
+function showModels() {
+  const s = $('model'), now = prefs?.model || 'default', list = caps.models.length ? caps.models : [{ value: 'default', name: 'Default', note: '' }];
+  const current = list.length > 7 ? 6 : list.length;  // current models first; older ones below the line, by name only
+  const opts = list.map((m, i) => { const note = m.note.split(' · ')[0], o = el('option', '', el('span', '', m.name.replace(' (recommended)', '')), i < current && note ? el('small', '', m.value === 'default' ? `Recommended, now ${note}` : note) : null); o.value = m.value; return o; });
+  if (current < list.length) opts.splice(current, 0, el('hr'));
+  const face = el('button'); face.type = 'button'; face.append(document.createElement('selectedcontent'));
+  s.replaceChildren(...opts); s.value = list.some(m => m.value === now) ? now : 'default'; s.prepend(face);
+}
+const setPrefs = set => { Object.assign(prefs, set); send({ t: 'prefs', set }); };
+$('model').onchange = e => { setPrefs({ model: e.target.value === 'default' ? null : e.target.value }); if (!$('settings').hidden) Settings.draw(); };
+
+/* ---------- settings ---------- */
+const Settings = (() => {
+  const page = $('settings');
+  let used = null, kept = '';
+  const row = (title, text, ...kids) => el('section', '', el('h2', '', title), text ? el('p', '', text) : null, ...kids);
+  function open() { page.hidden = false; used = null; kept = ''; draw(); send({ t: 'usage' }); page.querySelector('.icon').focus(); }
+  const close = () => { page.hidden = true; $('btn-settings').focus(); };
+  function draw() {
+    if (!prefs) return;
+    const x = btn('', 'icon', close); x.ariaLabel = 'Close'; x.append(icon('x'));
+    const model = caps.models.find(m => m.value === (prefs.model || 'default')), efforts = model?.efforts || [];
+    const say = el('textarea', 'text'); say.rows = 5; say.maxLength = 6000; say.value = prefs.instructions; say.placeholder = 'For example: Show amounts in thousands. Revenue always means net of returns. Answer in Vietnamese.'; say.ariaLabel = 'Instructions';
+    const keep = el('small', '', kept); let timer;
+    const store = () => { clearTimeout(timer); if (say.value !== prefs.instructions) { setPrefs({ instructions: say.value }); keep.textContent = kept = 'Saved. Used from your next message'; } };
+    say.oninput = () => { keep.textContent = kept = ''; clearTimeout(timer); timer = setTimeout(store, 900); }; say.onblur = store;
+    const add = el('input'); add.placeholder = 'Add something to remember'; add.ariaLabel = 'New memory'; add.maxLength = 500;
+    const save = () => { const t = add.value.trim(); if (t) { send({ t: 'remember', text: t }); add.value = ''; } };
+    add.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) save(); };
+    const opt = (title, text, value) => { const b = btn(title, 'opt', () => { setPrefs({ mode: value }); draw(); }); b.ariaPressed = String(prefs.mode === value); b.append(el('small', '', text)); return b; };
+    const connect = el('input'); connect.type = 'checkbox'; connect.checked = prefs.connectors; connect.onchange = () => setPrefs({ connectors: connect.checked });
+    page.replaceChildren(el('div', 'data-head', el('h1', '', 'Settings'), x),
+      row('Databricks', Dbx.ready() ? `Connected: ${Dbx.where()}.` : 'Not connected. Auto tables and questions about your company’s data need it.', btn(Dbx.ready() ? 'Change connection' : 'Connect to Databricks', 'btn', () => Dbx.open(null, 'btn-settings'))),
+      row('Instructions', 'Followed in every chat, in every workbook on this computer.', say, keep),
+      row('Memory', 'Facts Claude keeps between chats. Say “remember that…” in Chat, or add one here.',
+        ...prefs.memory.map(m => { const d = btn('', 'icon', () => send({ t: 'forget', id: m.id })); d.ariaLabel = `Delete: ${m.text}`; d.append(icon('x')); return el('div', 'fact', el('span', '', m.text, m.workbook ? el('small', '', `Only for ${m.workbook}`) : null), d); }),
+        el('div', 'addrow', add, btn('Add', 'btn', save))),
+      efforts.length ? row('Thinking', `How long ${model.value === 'default' ? 'Claude' : model.name} works on an answer.`, Pick.list([['', 'Standard'], ...efforts.map(e => [e, ...(EFFORT[e] || [e])])], prefs.effort || '', v => setPrefs({ effort: v || null }))) : null,
+      row('Commands and files', 'Some skills run scripts or save files. Changes to cells with data are always shown first.',
+        opt('Ask me every time', 'You see each command and file before anything happens.', 'default'),
+        opt('Let Claude decide', 'Claude Code checks each step itself and stops at risky ones. Faster for long skills.', 'auto')),
+      row('Connectors', '', el('label', 'tick', connect, el('span', '', 'Use the connectors of my Claude account', el('small', '', 'Chats start slower. Claude asks before it uses one.')))),
+      row('Remote Control', 'Continue this chat from the Claude app on your phone or from claude.ai/code. Excel and this pane must stay open.', btn('Continue on my phone', 'btn', () => { if (busy) return toast('Wait for the current request to finish first'); send({ t: 'remote', on: true }); close(); tab('chat'); toast('Opening a Claude Code window…'); })),
+      row('This chat', used == null ? '' : `${Math.round(used)}% of the memory of this chat is in use.`, btn('Summarise to free space', 'btn', () => { if (busy || !session) return toast(busy ? 'Wait for the current request to finish first' : 'This chat is still empty'); close(); tab('chat'); compact(); })));
+  }
+  on.usage = m => { used = m.percent; if (!page.hidden && !page.contains(document.activeElement?.closest('textarea, input'))) draw(); };
+  $('btn-settings').onclick = open;
+  return { draw, close, open };
+})();
+function compact() { busy = true; sync(); working('Summarising the chat'); send({ t: 'prompt', text: '/compact', context: null }); }
+
+on.caps = m => { caps = m; showModels(); if (!$('settings').hidden) Settings.draw(); if (!$('skills').hidden) Skills.show(); };
+on.prefs = m => {
+  prefs = m.prefs; showModels();
+  if (m.saved) UI.changed({ text: `Remembered: ${m.saved.text}`, undo: async () => { send({ t: 'forget', id: m.saved.id }); } });
+  if (!$('settings').hidden && document.activeElement?.tagName !== 'TEXTAREA') { Settings.draw(); }
+};
+on.notice = m => put(el('p', 'note', m.text));
+on.limit = m => { const at = m.resets ? new Date(m.resets * 1000).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''; toast(`You have used ${m.used != null ? Math.round(m.used * (m.used <= 1 ? 100 : 1)) + '%' : 'most'} of your Claude limit.${at ? ` It resets ${at}.` : ''}`); };
+
+/* ---------- Remote Control ---------- */
+on.remote = m => {
+  $('composer').hidden = m.on; $('remote').hidden = !m.on; $('btn-new').disabled = $('btn-history').disabled = m.on;
+  if (!m.on) { clearLog(); session = m.session || null; toast('The chat is back in Excel'); showSelection(); }
+};
+$('remote').append(el('b', '', 'This chat is on Remote Control'),
+  el('span', '', 'Open the Claude app on your phone, or claude.ai/code, and choose “Claude x Databricks”. The first time, confirm in the window that opened. Keep Excel and this pane open.'),
+  btn('Bring it back here', 'btn', () => send({ t: 'remote', on: false })));

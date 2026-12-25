@@ -1,0 +1,63 @@
+name: Tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  offline:  # everything that needs no Excel, no Databricks and no Claude account
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, python: '3.11' }
+          - { os: ubuntu-latest, python: '3.13' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '${{ matrix.python }}' }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.x }
+      - run: pip install -r server/requirements.txt
+      - run: npm install --no-save playwright && npx playwright install chromium
+      - run: python test/all.py
+
+  install:  # a new user on Windows, with and without Python: unzip, install, install again as an update, uninstall
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.15', none]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run: { shell: powershell }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        if: matrix.python != 'none'
+        with: { python-version: '${{ matrix.python }}' }
+      - name: Hide the Python of this computer
+        if: matrix.python == 'none'
+        run: |
+          Remove-Item HKLM:\Software\Python, HKCU:\Software\Python -Recurse -ErrorAction SilentlyContinue
+          "PATH=$(($env:PATH -split ';' | Where-Object { $_ -notmatch 'python' }) -join ';')" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Unzip what people download
+        run: |
+          git archive --format=zip -o download.zip HEAD
+          Expand-Archive download.zip "$env:RUNNER_TEMP\Claude x Databricks"
+          Get-ChildItem "$env:RUNNER_TEMP\Claude x Databricks" -Name
+      - name: Install, answer Y when it offers Python
+        run: cmd /c "(echo Y& echo.) | Install.cmd"
+        working-directory: ${{ runner.temp }}/Claude x Databricks
+      - run: .\test\installed.ps1 "$env:RUNNER_TEMP\Claude x Databricks"
+      - name: Install again, as an update
+        run: cmd /c "Install.cmd < nul"
+        working-directory: ${{ runner.temp }}/Claude x Databricks
+      - run: .\test\installed.ps1 "$env:RUNNER_TEMP\Claude x Databricks"
+      - name: Uninstall
+        run: cmd /c "Uninstall.cmd < nul"
+        working-directory: ${{ runner.temp }}/Claude x Databricks
+      - run: .\test\installed.ps1 "$env:RUNNER_TEMP\Claude x Databricks" -Not

@@ -1,0 +1,102 @@
+<div align="center">
+
+<img src="../../pane/icons/icon-80.png" width="64" alt="">
+
+# Claude x Databricks
+
+**Hỏi về file Excel bằng lời bình thường. Để báo cáo từ Databricks tự cập nhật.**
+
+[Tải về](../../../../archive/refs/heads/main.zip) · [Cài đặt](install.md) · [Hướng dẫn sử dụng](user-guide.md) · [Hỏi đáp và xử lý lỗi](faq.md) · [English](../../README.md)
+
+</div>
+
+![Excel với một bảng doanh thu và một biểu đồ. Ở khung bên cạnh, người dùng hỏi vùng nào không đạt ngân sách và nhận được câu trả lời.](../images/overview.png)
+
+<div align="center"><sub>Mọi tên và số liệu trong hình đều là ví dụ.</sub></div>
+
+<br>
+
+Claude x Databricks là add-in miễn phí, mã nguồn mở cho Excel trên Windows. Add-in đặt Claude ngay cạnh bảng tính, dùng tài khoản Claude của chính bạn, và tải dữ liệu từ Databricks thẳng vào bảng. Bạn không cần biết SQL, không cần macro, không cần quyền admin.
+
+Các nút trong add-in bằng tiếng Anh, còn bạn cứ hỏi bằng tiếng Việt.
+
+## Add-in giúp gì cho bạn
+
+<table>
+<tr>
+<th width="33%">Hỏi bằng lời bình thường</th>
+<th width="33%">Cập nhật báo cáo bằng một cú bấm</th>
+<th width="33%">Kết nối theo cách của bạn</th>
+</tr>
+<tr>
+<td><img src="../images/approve.png" alt="Thẻ hỏi có ghi đè 9 ô không, với số cũ và số mới đặt cạnh nhau"></td>
+<td><img src="../images/auto-tables.png" alt="Danh sách bảng với kỳ dữ liệu và nút Run all 3 tables"></td>
+<td><img src="../images/two-ways.png" alt="Lựa chọn giữa Sign in with SSO và Connect directly"></td>
+</tr>
+<tr>
+<td valign="top">Giải thích một sheet, tìm lỗi, lập bảng hay vẽ biểu đồ. Bạn xem số cũ và số mới <b>trước khi</b> ô nào bị ghi đè, và có thể hoàn tác.</td>
+<td valign="top">Gắn một bảng Excel với một câu truy vấn Databricks, chỉ làm một lần. Tháng sau chọn kỳ rồi bấm <b>Run</b>. Công thức của bạn vẫn còn nguyên.</td>
+<td valign="top">Đăng nhập Databricks trong trình duyệt, hoặc kết nối trực tiếp bằng access token. Chỉ làm một lần.</td>
+</tr>
+</table>
+
+Vài câu để thử:
+
+- *Vùng nào không đạt ngân sách, vì sao?*
+- *Tìm và sửa lỗi công thức trong sheet này*
+- *Lập bảng so sánh thực tế với ngân sách từ hai sheet này, kèm biểu đồ*
+- *Lấy doanh thu tháng trước theo vùng từ Databricks và đưa vào sheet mới*
+
+## Bạn cần có gì
+
+- **Excel cho Windows**, cài trên máy tính (Windows 10 hoặc 11). Không dùng được trên Excel web và máy Mac.
+- **Tài khoản Claude gói trả phí**, như Pro, Max hoặc Team, hoặc tài khoản Anthropic Console. Gói miễn phí không có Claude Code, phần mềm mà trợ lý cần để chạy.
+- **Databricks**, chỉ khi bạn muốn lấy dữ liệu từ đó. Không có thì các phần khác vẫn dùng bình thường.
+
+## Cài đặt
+
+Ba bước, khoảng 10 phút. [Hướng dẫn có hình](install.md) chỉ rõ từng cú bấm.
+
+1. **Giải nén.** [Tải file ZIP](../../../../archive/refs/heads/main.zip). Bấm chuột phải vào file, chọn **Properties**, đánh dấu **Unblock**, bấm **OK**. Bấm chuột phải lần nữa, chọn **Extract All...** và chọn một thư mục để lâu dài.
+2. **Cài.** Mở thư mục mới và bấm đúp vào **Install**.
+3. **Thêm vào Excel.** Trong Excel, vào **File > Options > Add-ins > Go... > Browse...**, nhấn **Ctrl+V** và **Enter**, rồi bấm **OK**. Nút **Claude x Databricks** đã có trên thẻ Home.
+
+## Hai cách kết nối Databricks
+
+| | Sign in with SSO<br>(đăng nhập SSO) | Connect directly<br>(kết nối trực tiếp) |
+|---|---|---|
+| **Bạn làm gì** | Trình duyệt mở ra, bạn đăng nhập bằng tài khoản công ty như khi vào trang Databricks | Bạn dán một access token, tức là chìa khóa do bạn tạo trong Databricks |
+| **Chọn khi nào** | Khi dùng được. Đây là cách dễ và an toàn nhất | Khi không dùng được SSO, hoặc IT đã đưa token cho bạn |
+| **Dùng được bao lâu** | Tự gia hạn. Lâu không dùng thì đăng nhập lại | Đến khi token hết hạn. Khi đó bạn tạo token mới |
+
+Bạn chọn ngay ở màn hình đầu tiên, và đổi lúc nào cũng được. [Cách kết nối, có hình](connect-databricks.md)
+
+## Dữ liệu của tôi có an toàn không?
+
+![Databricks gửi dữ liệu thẳng vào Excel trên máy bạn. Claude nhận câu hỏi và những ô cần để trả lời, rồi gửi câu trả lời về.](../images/data-flow.vi.png)
+
+- **Tải dữ liệu vào bảng không đi qua Claude.** Dữ liệu đi thẳng từ Databricks vào Excel. Claude chỉ thấy khi bạn hỏi về nó.
+- **Claude thấy những gì cần để trả lời:** câu hỏi của bạn, các ô nó đọc để trả lời, và vài dòng xem thử của câu truy vấn. Chỉ dùng với dữ liệu mà bạn được phép đưa vào tài khoản Claude của mình. Không chắc thì hỏi IT.
+- **Với Databricks, add-in chỉ đọc.** Add-in không thể sửa hay xóa gì ở đó, và chỉ thấy những gì tài khoản của bạn được xem.
+- **Chúng tôi không nhận gì cả.** Add-in không có máy chủ riêng và không theo dõi bạn.
+
+Xem thêm: [dữ liệu nào đi đâu](../SECURITY.md#what-goes-where) (tiếng Anh).
+
+## Nên biết
+
+- Claude có thể sai. Hãy kiểm tra các số quan trọng trước khi gửi đi.
+- Add-in không chạy macro, và không mở, lưu hay đóng file. Bạn tự lưu bằng Ctrl+S.
+- Claude Code có hạn mức sử dụng, tùy theo gói của bạn.
+
+## Trợ giúp
+
+- [Hỏi đáp và xử lý lỗi](faq.md) có câu trả lời cho phần lớn trường hợp.
+- Chuyện khác? [Mở một issue](../../../../issues). Đừng gửi dữ liệu công ty, token hay mật khẩu, kể cả trong ảnh chụp màn hình.
+
+**Xem thêm (tiếng Anh):** [Dành cho IT](../en/for-it.md) · [Có gì mới](../CHANGELOG.md) · [Dành cho lập trình viên](../CONTRIBUTING.md) · [Bảo mật](../SECURITY.md)
+
+## Giấy phép
+
+[MIT](../../LICENSE). Add-in có dùng [phần mềm của người khác](../THIRD-PARTY-NOTICES.md), mỗi phần theo giấy phép riêng.
+
+Claude x Databricks là dự án độc lập. Anthropic, Microsoft và Databricks không tạo ra, không kiểm duyệt và không hỗ trợ add-in này. Claude, Excel và Databricks là nhãn hiệu của chủ sở hữu tương ứng, và logo Databricks trong biểu tượng cũng vậy.

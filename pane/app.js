@@ -1,0 +1,420 @@
+/* Pane UI: chat, approvals, data tab, setup. Everything that touches the workbook is in excel.js (XL). */
+const $ = id => document.getElementById(id);
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter(k => k != null)); return e; };
+const icon = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.innerHTML = `<use href="#i-${n}"/>`; return s; };
+const btn = (label, cls, fn) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = fn; return b; };
+const vn = n => Number(n).toLocaleString('en-GB');
+
+let ws, busy = false, session = null, selection = null, lastPrompt = '', allowTurn = false, viaRemote = 0, ready = null;  // null: not known yet
+const cards = new Set();  // open approval / question cards; closed when the user stops
+
+function toast(text) { const t = $('toast'); t.textContent = text; t.style.bottom = $('data').hidden ? '' : '16px'; t.classList.add('on'); clearTimeout(t.timer); t.timer = setTimeout(() => t.classList.remove('on'), 2600); }
+const send = m => { if (ws?.readyState !== 1) return false; ws.send(JSON.stringify(m)); return true; };
+
+/* ---------- connection ---------- */
+function connect() {
+  ws = new WebSocket(`${location.origin.replace('http', 'ws')}/ws?token=${document.querySelector('meta[name=token]').content}`);
+  let opened = false;
+  ws.onopen = () => { opened = true; $('offline').hidden = true; send({ t: 'status' }); if (session) send({ t: 'resume', session }); };
+  ws.onmessage = e => { const m = JSON.parse(e.data); on[m.t]?.(m); };
+  ws.onclose = () => {
+    $('offline').hidden = false;
+    if (busy) finish();
+    for (const [, bad] of calls.values()) bad(new Error('The assistant was disconnected'));
+    calls.clear();
+    // After a restart the server has a new token, which only a reload can pick up
+    setTimeout(async () => {
+      if (opened) return connect();
+      try { await fetch('/', { cache: 'no-store' }); location.reload(); } catch { connect(); }
+    }, 2000);
+  };
+}
+
+const calls = new Map(); let lastCall = 0;
+const call = (op, data) => new Promise((ok, bad) => { calls.set(++lastCall, [ok, bad]); if (!send({ t: 'call', rid: lastCall, op, ...data })) bad(new Error('The assistant is not running')); });
+
+/* ---------- messages from the server ---------- */
+const on = {
+  status: m => showSetup(m),
+  databricks: m => Dbx.set(m),
+  block: m => { if (m.kind === 'text') newReply(); },
+  text: m => addText(m.text),
+  tool: m => addStep(m),
+  tool_end: m => { const li = stepItems.get(m.id); if (li && m.error) li.classList.add('bad'); working('Thinking'); },
+  error: m => { working(null); showError(m.text); },
+  done: m => { session = m.session || session; finish(); },
+  excel: async m => {
+    let value;
+    viaRemote += !!m.remote;  // approved in the Remote Control window or on the phone, so no second card here
+    try { value = { ok: true, value: await XL.run(m.op, m.args) }; } catch (e) { value = { ok: false, error: friendly(e) }; }
+    viaRemote -= !!m.remote;
+    send({ t: 'answer', id: m.id, value });
+  },
+  question: async m => send({ t: 'answer', id: m.id, value: await askQuestions(m.questions) }),
+  history: m => showHistory(m.items),
+  transcript: m => { for (const x of m.messages) x.role === 'user' ? addMine(x.text) : (newReply(), addText(x.text), reply = null); toBottom(true); },
+  reply: m => { const c = calls.get(m.rid); calls.delete(m.rid); m.error ? c?.[1](Object.assign(new Error([m.error.title, m.error.text].filter(Boolean).join('. ')), { info: m.error })) : c?.[0](m.value); },
+};
+
+function friendly(e) {
+  const c = e.code || '', t = e.message || String(e);
+  if (/AccessDenied|protect/i.test(c + t)) return 'The sheet is protected. Unprotect it and try again.';
+  if (/InactiveWorkbook/.test(c)) return 'Another workbook is in front. Click a cell in this one, then try again.';
+  if (/ItemNotFound/.test(c)) return 'Not found: check the sheet, table or chart name.';
+  if (/InsertDeleteConflict/.test(c)) return 'There is no room: another table or merged cells are in the way. Move them, or insert empty rows, then try again.';
+  return t;
+}
+function plain(t) {
+  if (/usage limit|rate.?limit|limit reached/i.test(t)) return 'Your Claude account has reached its usage limit for now. Try again later.';
+  if (/log ?in|authenticat|unauthori[sz]ed|401/i.test(t)) return 'Your sign-in has expired. Sign in again, then retry.';
+  if (/INSUFFICIENT_PERMISSIONS|PERMISSION_DENIED/i.test(t)) return 'Your Databricks account does not have access to this data.';
+  if (/ENOTFOUND|getaddrinfo|network|timed? ?out|Max retries/i.test(t)) return 'No connection. Check your internet or VPN, then try again.';
+  return t;
+}
+
+/* ---------- chat log ---------- */
+const log = $('log');
+let reply = null, raw = '', steps = null;
+const stepItems = new Map();
+const nearBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 90;
+const toBottom = force => { if (force || nearBottom()) log.scrollTop = log.scrollHeight; };
+let target = null;  // where cards and results go while the auto tab runs
+const setTarget = t => { target = t; };
+function put(node) {
+  if (target) { target.append(node); node.scrollIntoView({ block: 'nearest' }); return node; }
+  $('empty').hidden = true; const stick = nearBottom(); log.append(node); if (stick) toBottom(true); return node;
+}
+function addMine(text, quotes = []) {
+  put(el('div', 'me', ...quotes.map(q => el('blockquote', '', refLink(q.ref), el('span', '', q.preview || ''))), text));
+}
+
+function newReply() { closeSteps(); reply = put(el('div', 'reply')); raw = ''; }
+function addText(t) {
+  if (!reply) newReply();
+  raw += t;
+  const target = reply, source = raw;
+  cancelAnimationFrame(target.frame);  // of this answer only: the one before it may still wait for its turn
+  target.frame = requestAnimationFrame(() => { const stick = nearBottom(); target.innerHTML = markdown(source); if (stick) toBottom(true); });
+}
+
+const RANGE = /^(?:(?:'[^'!]+'|[^\s'!`]+)!)?\$?[A-Z]{1,3}\$?\d{1,7}(?::\$?[A-Z]{1,3}\$?\d{1,7})?$/;
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function inline(s) {
+  const codes = [];  // out of the way first, so that bold text can hold them
+  return esc(s).replace(/`([^`]+)`/g, (_, code) => `\0${codes.push(RANGE.test(code) ? `<button type="button" class="ref" data-ref="${code}">${code}</button>` : `<code>${code}</code>`) - 1}\0`)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/([(“]?)\0(\d+)\0([)”.,;:]*)/g, (_, open, i, close) => (codes[i][1] === 'b' && open + close ? `<span class="keep">${open}${codes[i]}${close}</span>` : open + codes[i] + close));  // a bracket stays on the line of its cell
+}
+function markdown(src) {
+  const lines = src.split('\n'), out = [];
+  const numeric = c => /^[-−–+(]?[$€£¥₫]?[\d.,]+\s?(%|tỷ|triệu|tr|bn|mn|đ|₫|VND|pp)?\)?$/i.test(c.replace(/\*/g, '').trim());
+  for (let i = 0; i < lines.length;) {
+    const l = lines[i];
+    if (!l.trim()) { i++; continue; }
+    if (l.startsWith('```')) {
+      const code = []; i++;
+      while (i < lines.length && !lines[i].startsWith('```')) code.push(lines[i++]);
+      i++; out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`); continue;
+    }
+    if (/^#{1,6} /.test(l)) { out.push(`<h3>${inline(l.replace(/^#+ /, ''))}</h3>`); i++; continue; }
+    if (l.trim().startsWith('|') && /^\s*\|[\s:|-]+\|?\s*$/.test(lines[i + 1] || '')) {
+      const row = x => x.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      const head = row(l), body = []; i += 2;
+      while (i < lines.length && lines[i].trim().startsWith('|')) body.push(row(lines[i++]));
+      const num = head.map((_, k) => body.length > 0 && body.every(r => !r[k] || numeric(r[k])));
+      const tr = (r, t) => `<tr>${r.map((c, k) => `<${t}${num[k] ? ' class="n"' : ''}>${inline(c)}</${t}>`).join('')}</tr>`;
+      out.push(`<div class="scroll"><table><thead>${tr(head, 'th')}</thead><tbody>${body.map(r => tr(r, 'td')).join('')}</tbody></table></div>`); continue;
+    }
+    const kind = /^\s*[-*] /.test(l) ? 'ul' : /^\s*\d+[.)] /.test(l) ? 'ol' : null;
+    if (kind) {
+      const items = [], start = parseInt(l) || 1;
+      while (i < lines.length && lines[i].trim() && (/^\s*([-*]|\d+[.)]) /.test(lines[i]) || /^\s+\S/.test(lines[i]))) {
+        if (/^\s*([-*]|\d+[.)]) /.test(lines[i])) items.push(inline(lines[i].replace(/^\s*([-*]|\d+[.)]) /, '')));
+        else items[items.length - 1] += '<br>' + inline(lines[i].trim());
+        i++;
+      }
+      out.push(`<${kind}${kind === 'ol' ? ` start="${start}"` : ''}>${items.map(x => `<li>${x}</li>`).join('')}</${kind}>`); continue;
+    }
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !/^(```|#{1,6} |\s*[-*] |\s*\d+[.)] |\s*\|)/.test(lines[i])) para.push(lines[i++]);
+    if (!para.length) para.push(lines[i++]);
+    out.push(`<p>${para.map(inline).join('<br>')}</p>`);
+  }
+  return out.join('');
+}
+document.addEventListener('click', e => {
+  const r = e.target.closest?.('[data-ref]');
+  if (r) XL.go(r.dataset.ref).catch(e => toast(e.code ? 'This range is not in the workbook' : e.message));
+});
+const refLink = ref => { const b = el('button', 'ref', ref); b.type = 'button'; b.dataset.ref = ref; return b; };
+
+/* ---------- progress in plain words ---------- */
+const where = i => (i.sheet ? `${i.sheet}, ` : '') + (i.range || i.cell || '');
+const LABEL = {
+  excel_overview: () => 'Looking through the workbook', excel_read: i => `Reading ${where(i)}`, excel_search: i => `Searching for “${i.text}”`,
+  excel_write: i => `Writing to ${where(i)}`, excel_format: i => `Formatting ${where(i)}`,
+  excel_chart: i => i.delete ? `Deleting chart ${i.name}` : `Drawing chart ${i.title || i.name}`, excel_look: () => 'Checking how it looks',
+  auto_tables_list: () => 'Reading the auto tables', auto_table_save: i => `Setting up auto table “${i.name}”`,
+  auto_tables_run: i => i.names?.length ? `Running ${i.names.join(', ')}` : 'Running all auto tables', auto_table_remove: i => `Unlinking “${i.name}”`,
+  databricks_query: () => 'Querying Databricks', databricks_to_excel: i => `Loading “${i.name}”`,
+  Skill: i => i.skill ? `Using the skill “${i.skill.split(':').pop()}”` : 'Using a skill', Read: i => `Reading ${file(i)}`, Glob: () => 'Looking for files', Grep: () => 'Searching in files',
+  Bash: i => i.description || 'Running a command', PowerShell: i => i.description || 'Running a command', Write: i => `Saving ${file(i)}`, Edit: i => `Changing ${file(i)}`,
+  WebSearch: i => `Searching the web for “${i.query}”`, WebFetch: () => 'Reading a web page', memory_save: () => 'Remembering this', memory_remove: () => 'Forgetting this',
+};
+const file = i => String(i.file_path || 'a file').split(/[\\/]/).pop();
+function working(label) {
+  if (!label || !busy) return;
+  if (!steps) {
+    const s = el('summary', '', el('span', 'dot'), el('span', '', label));
+    steps = put(el('details', 'steps', s, el('ul')));
+    steps.count = 0;
+  }
+  steps.querySelector('summary span:last-of-type').textContent = label + '…';
+}
+function addStep(m) {
+  if (m.name === 'ToolSearch') return;
+  const label = (LABEL[m.name] || (() => `Using ${m.name.replace(/^mcp__/, '').replace(/__/g, ': ').replace(/_/g, ' ')}`))(m.input);
+  reply = null;
+  working(label);
+  const li = el('li', '', label);
+  if (m.input.sql) { const pre = el('pre', '', m.input.sql); pre.hidden = true; li.append(' ', btn('Show query', 'link', () => { pre.hidden = !pre.hidden; }), pre); }
+  steps.querySelector('ul').append(li);
+  steps.count++;
+  stepItems.set(m.id, li);
+  toBottom();
+}
+function closeSteps() {
+  if (!steps) return;
+  if (!steps.count) steps.remove();
+  else steps.querySelector('summary').replaceChildren(`${steps.count} step${steps.count > 1 ? 's' : ''} done`, icon('down'));
+  steps = null;
+}
+function showError(t) {
+  const box = el('div', 'oops', plain(t), ' ');
+  if (/[Ss]ign in/.test(box.textContent)) box.append(btn('Sign in', 'link', () => send({ t: 'login' })), ' ');
+  if (lastPrompt) box.append(btn('Retry', 'link', () => { box.remove(); submit(lastPrompt); }));
+  put(box);
+}
+
+/* ---------- called by excel.js ---------- */
+let undos = [];  // newest first. An undo keeps the old cells in memory: beyond a million cells the oldest ones go
+const UI = {
+  /* Card that shows old and new values before cells with data are overwritten */
+  approve({ title, ref, diff = [], more = 0, yes = 'Overwrite', note }) {
+    if (allowTurn || viaRemote) return Promise.resolve(true);
+    return new Promise(done => {
+      const close = v => { cards.delete(cancel); card.remove(); done(v); };
+      const cancel = () => close(false);
+      const card = el('div', 'card', el('b', '', title), ref && el('div', '', refLink(ref)));
+      if (diff.length) {
+        const cell = v => { const td = el('td', '', v === '' ? '(empty)' : String(v)); td.title = v; return td; };
+        const body = el('tbody', '', ...diff.map(d => el('tr', '', el('td', '', d.cell), cell(d.before), cell(d.after))));
+        card.append(el('table', 'diff', el('thead', '', el('tr', '', el('th', '', 'Cell'), el('th', '', 'Now'), el('th', '', 'Will be'))), body));
+        if (more) card.append(el('small', '', `and ${vn(more)} more cells`));
+      }
+      if (note) card.append(el('div', '', note));
+      const acts = el('div', 'acts', btn(yes, 'btn main', () => close(true)), btn('No', 'btn', cancel));
+      if (busy) acts.append(btn('Yes to all for this request', 'link', () => { allowTurn = true; close(true); }));
+      card.append(acts);
+      cards.add(cancel);
+      put(card); toBottom(true);
+      acts.firstChild.focus({ preventScroll: true });
+    });
+  },
+  /* One line per change, with undo. size: cells that undo keeps; table: loads of one table can only be undone newest first */
+  changed({ text, ref, undo, size = 0, table }) {
+    undos = undos.filter(u => u.b.isConnected);
+    const same = () => undos.filter(u => table && u.table === table);
+    const row = el('div', 'change', icon('check'), el('div', '', text, ref ? ' ' : null, ref ? refLink(ref) : null));
+    if (undo) {
+      const b = btn('Undo', 'link', async () => {
+        b.disabled = true;
+        try {
+          if (await undo() === false) { b.disabled = false; return; }
+          row.classList.add('undone'); b.replaceWith('Undone'); undos = undos.filter(u => u.b !== b); Auto.show();
+          const older = same()[0]; if (older) { older.b.disabled = false; older.b.title = ''; }
+        } catch (e) { b.disabled = false; toast('Could not undo: ' + friendly(e)); }
+      });
+      row.append(b);
+      let sum = size;
+      undos = [{ b, size, table }, ...undos.filter(u => (sum += u.size) <= 1e6 || u.b.remove())];
+      for (const u of same().slice(1)) { u.b.disabled = true; u.b.title = 'This table was updated again since then. Undo that first'; }
+    } else for (const u of same()) { u.b.disabled = true; u.b.title = 'This table was updated again since then'; }
+    closeSteps(); reply = null;
+    put(row);
+  },
+};
+
+function askQuestions(questions) {
+  return new Promise(done => {
+    const answers = {};
+    const close = v => { cards.delete(cancel); card.remove(); done(v); };
+    const cancel = () => close(null);
+    const card = el('div', 'card');
+    const submitBtn = btn('Continue', 'btn main', () => { put(el('div', 'me', Object.values(answers).flat().join(', '))); close(answers); });
+    const check = () => { submitBtn.disabled = questions.some(q => !(answers[q.question]?.length)); };
+    for (const q of questions) {
+      const opts = q.options.map(o => {
+        const b = btn('', 'opt', () => {
+          if (q.multiSelect) { b.ariaPressed = String(b.ariaPressed !== 'true'); answers[q.question] = opts.filter(x => x.ariaPressed === 'true').map(x => x.label); }
+          else { opts.forEach(x => { x.ariaPressed = 'false'; }); b.ariaPressed = 'true'; answers[q.question] = o.label; }
+          other.value = ''; check();
+          if (questions.length === 1 && !q.multiSelect) submitBtn.click();
+        });
+        b.label = o.label; b.ariaPressed = 'false'; b.append(o.label, el('small', '', o.description || ''));
+        return b;
+      });
+      const other = el('input'); other.placeholder = 'Or type another answer'; other.ariaLabel = 'Another answer';
+      other.oninput = () => { opts.forEach(x => { x.ariaPressed = 'false'; }); answers[q.question] = other.value.trim(); check(); };
+      other.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && !submitBtn.disabled) submitBtn.click(); };
+      card.append(el('b', '', q.question), ...opts, other);
+    }
+    card.append(el('div', 'acts', submitBtn, btn('Skip', 'btn', cancel)));
+    check(); cards.add(cancel);
+    put(card); toBottom(true);
+  });
+}
+
+/* ---------- composer ---------- */
+const input = $('input');
+function sync() {
+  input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+  const b = $('send');
+  b.disabled = !ready || (!busy && !input.value.trim() && !skill);
+  b.ariaLabel = busy ? 'Stop' : 'Send';
+  b.querySelector('use').setAttribute('href', busy ? '#i-stop' : '#i-up');
+}
+/* The user can drag the pane to any width: refit the message box and stay at the newest message */
+let atEnd = true;
+log.addEventListener('scroll', () => { atEnd = nearBottom(); });
+addEventListener('resize', () => { const end = atEnd; sync(); toBottom(end); });
+
+async function submit(text) {
+  if (busy || !text && !skill) return;
+  if (!$('remote').hidden) return toast('This chat is on Remote Control. Bring it back first');
+  if (Auto.isRunning()) return toast('Wait for the auto tables to finish first');
+  busy = true; allowTurn = false; lastPrompt = text; reply = null;
+  const sent = quotes, use = skill; quotes = []; skill = null; Skills.chip(); showQuotes();
+  addMine(use ? `/${use.label} ${text}`.trim() : text, sent); input.value = ''; sync(); working('Thinking'); toBottom(true);
+  let context = {};
+  try { context = await XL.context(); } catch (e) { context = { error: friendly(e) }; }
+  if (sent.length) context.quotes = sent.map(({ preview, ...q }) => q);
+  if (!send({ t: 'prompt', text, context, skill: use?.name })) { showError('The message was not sent because the assistant is still starting.'); finish(); }
+}
+function finish() {
+  busy = false; allowTurn = false;
+  for (const c of [...cards]) c();
+  closeSteps(); reply = null; sync(); Auto.show();
+}
+const stop = () => { for (const c of [...cards]) c(); send({ t: 'stop' }); working('Stopping'); };
+$('composer').onsubmit = e => { e.preventDefault(); busy ? stop() : submit(input.value.trim()); };
+input.oninput = () => { sync(); Skills.show(); };
+input.onkeydown = e => { if (Skills.key(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy && ready) submit(input.value.trim()); } };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.cal, select:open')) { if (!$('connect').hidden) Dbx.close(); else if (!$('history').hidden) $('history').hidden = true; else if (!$('settings').hidden) Settings.close(); else if (!$('form').hidden) $('form').hidden = true; else if (busy) stop(); } });
+$('ctx').onclick = () => addQuote();
+
+/* Quote: attach the selected range to the next message (right-click menu, ribbon, Ctrl+Alt+Q, or the chip) */
+let quotes = [];
+async function addQuote() {
+  tab('chat'); $('history').hidden = $('form').hidden = $('settings').hidden = $('connect').hidden = true;
+  const got = await XL.quoteSelection().catch(() => []);
+  for (const q of got) if (!quotes.some(x => x.ref === q.ref)) quotes.push(q);
+  if (!got.length) toast(selection?.chart ? 'Claude already sees the chart you selected' : 'Select a range of cells first');
+  showQuotes(); input.focus();
+}
+function showQuotes() {
+  $('quotes').replaceChildren(...quotes.map(q => {
+    const x = btn('', 'icon', () => { quotes = quotes.filter(y => y !== q); showQuotes(); input.focus(); }); x.ariaLabel = `Remove ${q.ref}`; x.append(icon('x'));
+    return el('div', 'quote', el('div', '', refLink(q.ref), el('span', '', q.preview)), x);
+  }));
+  if (quotes.length) input.placeholder = 'Ask about the quoted range…'; else input.placeholder = 'Ask a question or give a task…';
+}
+
+function showSelection() {
+  const c = $('ctx');
+  c.querySelector('span').textContent = selection?.label || 'Nothing selected';
+  if (!$('empty').hidden) showIdeas();
+}
+function showIdeas() {
+  const has = selection && !selection.sheetEmpty, many = selection && selection.cells > 1;
+  const list = [
+    has && ['text', 'Explain what this sheet calculates'],
+    has && ['find', 'Find and fix formula errors in this sheet'],
+    has && ['chart', many ? 'Draw a chart from my selection' : 'Draw a chart that fits this table'],
+    !has && ['cells', 'Build an actual vs budget table'],
+    XL.store().jobs.length && ['db', 'Where do the auto tables in this file get their data?'],
+    Dbx.ready() ? ['db', 'Which Databricks tables can I use, and what is in them?'] : ['db', 'Connect to Databricks', () => Dbx.open(null, 'tab-chat')],
+  ].filter(Boolean);
+  $('ideas').replaceChildren(...list.map(([i, t, go]) => { const b = btn('', '', go || (() => submit(t))); b.append(icon(i), t); b.disabled = !ready && !go; return b; }));
+}
+
+/* ---------- tabs, data, history ---------- */
+function tab(name) {
+  for (const t of ['chat', 'data']) $('tab-' + t).ariaSelected = String(t === name);
+  $('data').hidden = name !== 'data'; $('chat').hidden = name !== 'chat' || ready === false; $('setup').hidden = name !== 'chat' || ready !== false;
+  $('btn-new').hidden = $('btn-history').hidden = $('btn-settings').hidden = ready === false;
+  if (name === 'data') Auto.show();
+}
+/* From the ribbon: straight to Auto tables or Settings. When the pane has only just opened, this waits until the page knows whether Claude Code is ready */
+let goal = null;
+function goTo(place) {
+  if (ready === null) { goal = place; return; }
+  goal = null; $('history').hidden = true; if (!$('connect').hidden) Dbx.close();
+  if (place === 'data') { $('settings').hidden = true; tab('data'); }
+  else if (!ready) tab('chat');  // first the steps to set it up
+  else if ($('settings').hidden) Settings.open();
+}
+$('tab-chat').onclick = () => tab('chat'); $('tab-data').onclick = () => tab('data');
+$('btn-add').onclick = () => Dbx.ready() ? Auto.edit() : Dbx.open();
+$('btn-export').onclick = () => Auto.exportFile();
+$('btn-import').onclick = () => $('file').click();
+$('file').onchange = async e => { await Auto.importFile(e.target.files[0]); e.target.value = ''; };
+$('btn-history').onclick = () => { $('history-list').replaceChildren(el('p', 'none', 'Loading…')); $('history').hidden = false; send({ t: 'history' }); $('close-history').focus(); };
+$('close-history').onclick = () => { $('history').hidden = true; };
+function showHistory(items) {
+  $('history-list').replaceChildren(...(items.length ? items.map(x => {
+    const b = btn(x.title, 'past', () => { if (busy) return toast('Wait for the current request to finish first'); clearLog(); session = x.id; send({ t: 'open', session: x.id }); $('history').hidden = true; tab('chat'); });
+    b.append(el('small', '', new Date(x.at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }))); return b;
+  }) : [el('p', 'none', 'No chats yet.')]));
+}
+function clearLog() { for (const n of [...log.children]) if (n !== $('empty')) n.remove(); $('empty').hidden = false; reply = steps = null; lastPrompt = ''; stepItems.clear(); }
+$('btn-new').onclick = () => { if (busy) return toast('Stop the current request before starting a new chat'); clearLog(); session = null; send({ t: 'new' }); tab('chat'); showSelection(); input.focus(); };
+
+/* ---------- setup: Claude Code installed and signed in? ---------- */
+let pollTimer;
+function showSetup(s) {
+  ready = s.installed && s.loggedIn;
+  tab($('data').hidden ? 'chat' : 'data');
+  clearTimeout(pollTimer);
+  sync(); showSelection();
+  if (goal) goTo(goal);
+  if (ready) return;
+  const step = (n, state, title, text, action) => {
+    const li = el('li', state, el('span', 'mark', state === 'done' ? icon('check') : String(n)), el('div', '', el('b', '', title), text && el('p', '', text), action));
+    return li;
+  };
+  const act = (label, m, waiting, look = 'btn main') => btn(label, look, e => { send(m); e.target.disabled = true; e.target.textContent = waiting; poll(); });
+  $('setup-steps').replaceChildren(
+    s.installed ? step(1, 'done', 'Claude Code is installed', `Version ${s.version}`)
+      : step(1, '', 'Install Claude Code', 'Downloads the official version from claude.ai. No admin rights needed. A window opens and shows the progress.', act('Install Claude Code', { t: 'install' }, 'Installing…')),
+    step(2, s.installed ? '' : 'wait', 'Sign in to Claude', 'Your browser opens. Sign in with your Claude account, then come back to Excel. You need a paid plan, such as Pro, Max or Team.',
+      s.installed ? el('div', 'acts', act('Sign in', { t: 'login' }, 'Waiting for sign-in…'), act('Use an Anthropic Console account', { t: 'login', console: true }, 'Waiting for sign-in…', 'link')) : null));
+}
+/* Keep the button in its waiting state; redraw only when something changed */
+function poll() {
+  clearTimeout(pollTimer);
+  const before = $('setup-steps').querySelectorAll('.done').length;
+  const original = on.status;
+  on.status = s => { on.status = original; if (s.installed && s.loggedIn || (s.installed ? 1 : 0) !== before) showSetup(s); else pollTimer = setTimeout(poll, 3000); };
+  send({ t: 'status' });
+}
+
+/* ---------- start ---------- */
+$('btn-start').onclick = () => Excel.startServer();
+XL.start({
+  onSelection: s => { selection = s; showSelection(); }, onQuote: addQuote, onGo: goTo, onWorkbook: () => Auto.show(),
+  onBusy: () => { if (busy || Auto.isRunning()) toast('Excel is waiting for you: finish typing in the cell, or close the open window'); },
+}).then(ok => {
+  if (!ok) { $('offline').hidden = false; $('offline').replaceChildren(el('b', '', 'Open this pane in Excel'), el('span', '', 'This page only works inside Excel on your computer.')); return; }
+  showSelection(); Auto.show(); connect();
+});

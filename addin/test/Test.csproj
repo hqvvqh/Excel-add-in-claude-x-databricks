@@ -1,0 +1,14 @@
+<!-- Runs the add-in's code (Bridge.cs, Steps.cs) on a made-up Excel, on any computer: node test/fill_test.js addin -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <NoWarn>CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Json.cs;..\Log.cs;..\Bridge.cs;..\Steps.cs" />
+    <PackageReference Include="ExcelDna.Interop" Version="15.0.1" ExcludeAssets="all" GeneratePathProperty="true" />
+    <Reference Include="$(PkgExcelDna_Interop)\lib\net452\Microsoft.Office.Interop.Excel.dll" />
+    <Reference Include="$(PkgExcelDna_Interop)\lib\net452\Office.dll" />
+  </ItemGroup>
+</Project>

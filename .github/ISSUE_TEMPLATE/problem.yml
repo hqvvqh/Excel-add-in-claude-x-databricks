@@ -1,0 +1,36 @@
+name: Something does not work
+description: Tell us what happened. You need no technical knowledge.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Look in [Questions and problems](../blob/main/docs/en/faq.md) first ([tiếng Việt](../blob/main/docs/vi/faq.md)): most answers are there.
+
+        **Everyone can read what you write here.** Leave out company data, tokens and passwords, also in screenshots.
+  - type: textarea
+    attributes:
+      label: What did you do, and what happened?
+      placeholder: I clicked Run on an auto table. The pane said ...
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version of the add-in
+      description: The first number in the file CHANGELOG.md, in the folder docs of the add-in.
+      placeholder: 2.2.0
+  - type: input
+    attributes:
+      label: Version of Excel
+      description: In Excel, go to File > Account > About Excel and copy the first line.
+  - type: textarea
+    attributes:
+      label: Log
+      description: The last lines of the file server.log in the folder of the add-in. Read them first, and take out what others should not see.
+      render: text
+  - type: checkboxes
+    attributes:
+      label: Private data
+      options:
+        - label: I have left out company data, tokens and passwords.
+          required: true
