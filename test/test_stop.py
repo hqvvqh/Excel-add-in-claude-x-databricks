@@ -36,7 +36,8 @@ async def check():
     except RuntimeError as e:
         assert str(e) == main.STOPPED
     assert time.time() - t < .3
-    await asyncio.sleep(.1)
+    while len(main.warehouse.ended) < 2 and time.time() - t < 5:  # the user no longer waits for them, and on a busy computer they end a little later
+        await asyncio.sleep(.02)
     assert sorted(main.warehouse.ended) == ["DESCRIBE QUERY\nselect form\n", "run"], main.warehouse.ended
     again = asyncio.create_task(pane.query("again", 5))  # a new query after Stop is not stopped too
     await asyncio.sleep(.1)
