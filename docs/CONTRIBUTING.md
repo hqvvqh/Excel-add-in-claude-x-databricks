@@ -59,7 +59,7 @@ runs everything that needs no Excel, no Databricks and no Claude account. It use
 
 A change that users can see also belongs in `docs/en` and `docs/vi`. The two have the same headings and pictures; `test_docs.py` checks that.
 
-The pictures are not screenshots of a real Excel. `node test/pictures/make.js` draws all of them from the real page of the pane and a made-up workbook (`test/demo.js`), so they never show real data. With a name it draws one: `node test/pictures/make.js approve`. Look at the result before you commit it.
+The pictures are not screenshots of a real Excel. `node test/pictures/make.js` draws all of them from the real page of the pane and a made-up workbook (`test/demo.js`), so they never show real data. With a name it draws one: `node test/pictures/make.js approve`. `node test/pictures/gif.js` makes the two films of the README in the same way, and needs ffmpeg. Look at the result before you commit it.
 
 ## Release
 

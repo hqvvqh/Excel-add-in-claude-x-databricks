@@ -10,7 +10,7 @@
 
 </div>
 
-![Excel with a sales table and a chart. In the pane next to it, someone asks which region missed its budget, and gets the answer.](docs/images/overview.png)
+![A short film of the add-in. 1: one click brings the rows of the new month from Databricks into the table, and the chart follows. 2: Claude says which region missed its budget. 3: a card shows old and new values before cells change, and Undo brings them back.](docs/images/demo.en.gif)
 
 <div align="center"><sub>All names and figures in the pictures are made up.</sub></div>
 

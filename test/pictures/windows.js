@@ -47,14 +47,14 @@ const excel = ({ title, name, formula, width, height, tab, body, side = '', over
   <div class="foot"><b>${tab}</b><span>+</span></div><div class="status"><span>Ready</span><span>100%</span></div>${over}</div>`;
 
 /* Columns of two series side by side; the second one is what the first is measured against */
-function columns({ title, names, series, note, width, height, left, top }) {
-  const L = 44, B = height - 26, T = 46, max = 50000, y = v => B - (B - T) * v / max, slot = (width - L - 14) / names.length, W = 24;
+function columns({ title, names, series, note, width, height, left, top, max = 50000 }) {
+  const L = 44, B = height - 26, T = 46, y = v => B - (B - T) * v / max, slot = (width - L - 14) / names.length, W = 24;
   const column = (x, v, fill) => { const t = y(v); return `<path d="M${x} ${B}V${t + 4}q0-4 4-4h${W - 8}q4 0 4 4V${B}z" fill="${fill}"/>`; };
   const FILL = ['#1F4E79', '#B4BDCB'];
   return `<div class="chart" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px">${svg(`${width} ${height}`, `
     <text x="12" y="19" font-size="13.500" font-weight="700" fill="#242424">${esc(title)}</text>
     ${series.map((s, i) => `<rect x="${12 + i * 82}" y="29" width="9" height="9" rx="2" fill="${FILL[i]}"/><text x="${26 + i * 82}" y="37.500" fill="#4D4D4D">${s.name}</text>`).join('')}
-    ${[0, 1, 2, 3, 4].map(i => i * 10000).map(v => `<path d="M${L} ${y(v) + .5}H${width - 14}" stroke="${v ? '#E8E8E8' : '#A9A9A9'}"/><text x="${L - 7}" y="${y(v) + 4}" text-anchor="end" fill="#666">${v ? v / 1000 + 'K' : 0}</text>`).join('')}
+    ${[0, 1, 2, 3, 4].map(i => i * max / 5).map(v => `<path d="M${L} ${y(v) + .5}H${width - 14}" stroke="${v ? '#E8E8E8' : '#A9A9A9'}"/><text x="${L - 7}" y="${y(v) + 4}" text-anchor="end" fill="#666">${v ? v / 1000 + 'K' : 0}</text>`).join('')}
     ${names.map((n, i) => { const m = L + slot * (i + .5); return `${column(m - W - 1, series[0].values[i], FILL[0])}${column(m + 1, series[1].values[i], FILL[1])}<text x="${m}" y="${B + 16}" text-anchor="middle" fill="#4D4D4D">${n}</text>${note[i] ? `<text x="${m}" y="${y(Math.max(series[0].values[i], series[1].values[i])) - 7}" text-anchor="middle" font-weight="700" font-size="12" fill="#A33A2C">${note[i]}</text>` : ''}`; }).join('')}`, `width="${width - 2}" height="${height - 2}"`)}</div>`;
 }
 

@@ -1,4 +1,4 @@
-/* Makes the pictures of the README and the guides again:   node test/pictures/make.js [name ...]
+/* Makes the pictures of the README and the guides again:   node test/pictures/make.js [name ...]      The moving ones: gif.js
    The pane in them is the real page on made-up data. The windows around it are drawn, see windows.js.
    Needs what test/demo.js needs, and sharp:   npm install --no-save playwright sharp */
 const fs = require('fs'), path = require('path'), sharp = require('sharp'), { demo, connect } = require('../demo.js'), W = require('./windows.js');
@@ -7,15 +7,14 @@ const OUT = path.join(__dirname, '../../docs/images'), only = process.argv.slice
 /* ---------- the made-up workbook ---------- */
 const MONTH = [['North', 'Chairs', 14820, 14200], ['North', 'Desks', 12640, 12300], ['North', 'Lamps', 10910, 10700], ['Centre', 'Chairs', 9480, 9300], ['Centre', 'Desks', 8750, 8600],
   ['Centre', 'Lamps', 7330, 7400], ['South', 'Chairs', 15930, 15600], ['South', 'Desks', 13260, 13400], ['South', 'Lamps', 8920, 12500]];
-const REGIONS = ['North', 'Centre', 'South'], total = (i, region) => MONTH.filter(r => !region || r[0] === region).reduce((sum, r) => sum + r[i], 0);
+const total = i => MONTH.reduce((sum, r) => sum + r[i], 0);
 const pct = (a, b) => `${a < b ? '−' : '+'}${(Math.abs(a / b - 1) * 100).toFixed(1)}%`, num = v => v.toLocaleString('en-US');
 const HEADERS = ['Region', 'Category', 'Net sales', 'Budget', 'Difference', '%'], row = r => [...r, r[2] - r[3], pct(r[2], r[3])];
 const cells = { A1: ['Net sales against budget, November 2026', 'title'] };
 [HEADERS, ...MONTH.map(row), ['Total', '', ...row(['', '', total(2), total(3)]).slice(2)]].forEach((r, i) => r.forEach((v, j) => {
   cells['ABCDEF'[j] + (i + 3)] = [typeof v === 'number' && v < 0 ? '−' + num(-v) : v, [i ? i === 10 ? 'sum' : i % 2 ? '' : 'band' : 'h', j > 1 ? 'n' : '', i && j > 3 && String(v)[0] !== '+' && (v < 0 || v[0] === '−') && i !== 10 && r[0] === 'South' && r[1] === 'Lamps' ? 'bad' : ''].join(' ')];
 }));
-const COLS = [82, 92, 84, 84, 88, 68, 98, 98, 98], south = { net: total(2, 'South'), budget: total(3, 'South') }, baby = MONTH[8];
-const chart = (left, top) => W.columns({ title: 'Net sales against budget', names: REGIONS, series: [{ name: 'Net sales', values: REGIONS.map(r => total(2, r)) }, { name: 'Budget', values: REGIONS.map(r => total(3, r)) }], note: ['', '', pct(south.net, south.budget)], width: 498, height: 218, left, top });
+const COLS = [82, 92, 84, 84, 88, 68, 98, 98, 98];
 
 /* ---------- the pane ---------- */
 let browser, url;
@@ -54,13 +53,6 @@ async function pane(width, height, work, { on = true, arg } = {}) {
 const page = (width, height, work, more) => pane(width, height, p => p.evaluate(work, more?.arg), more);
 
 /* ---------- the pictures ---------- */
-const QUESTION = 'Which region missed its budget, and why?';
-const ANSWER = `**South** is the only region below budget: ${num(south.budget - south.net)} short, or ${pct(south.net, south.budget).slice(1)}. The gap is **Lamps**, ${num(baby[3] - baby[2])} under budget (\`November!E12\`).
-
-| Region | Net sales | vs budget |
-|---|---|---|
-${REGIONS.map(r => `| ${r} | ${num(total(2, r))} | ${pct(total(2, r), total(3, r))} |`).join('\n')}`;
-
 const ZIP = 'claude-x-databricks-main';
 const alone = (src, w) => ({ html: W.pane(src, w, 'alone'), bare: true });
 const steps = (list, w) => ({ html: list.map((src, i) => `<div class="step"><span class="no">${i + 1}</span>${W.pane(src, w, 'alone')}</div>`).join('') });
@@ -108,12 +100,6 @@ const flow = t => {
 
 const PICTURES = {
   /* what it does */
-  async overview() {
-    const height = 636, src = await page(372, height - 31, async ({ q, a }) => {
-      talk(['me', q], ['tool', 'excel_overview', {}], ['tool', 'excel_read', { sheet: 'November', range: 'A3:F13' }], ['say', a], ['me', 'Show it in a chart below the table'], ['change', 'Added chart “Net sales against budget”', 'November!A15:F27']); finish(); await frames2();
-    }, { arg: { q: QUESTION, a: ANSWER } });
-    return { html: W.excel({ title: 'Sales report.xlsx', name: 'A4', formula: 'North', width: 1120, height, tab: 'November', body: W.sheet({ cols: COLS, rows: 31, cells, sel: [0, 3, 0, 3], inner: chart(30, 306) }), side: W.pane(src, 372) }) };
-  },
   async approve() {
     return alone(await page(372, 566, async values => {
       talk(['me', 'Raise every budget by 3%'], ['tool', 'excel_read', { sheet: 'November', range: 'D3:D12' }]);

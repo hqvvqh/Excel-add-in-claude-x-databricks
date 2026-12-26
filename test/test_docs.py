@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
+PICTURE = (".png", ".gif")
 bad = []
 
 
@@ -44,7 +45,7 @@ for page in PAGES:
 
 for page in sorted((ROOT / "docs" / "vi").glob("*.md")):
     english = ROOT / "README.md" if page.name == "README.md" else ROOT / "docs" / "en" / page.name
-    pictures, headings = [[[Path(x).name.replace(".vi.", ".en.") for x in links(p) if x.endswith(".png")] for p in (page, english)],
+    pictures, headings = [[[Path(x).name.replace(".vi.", ".en.") for x in links(p) if x.endswith(PICTURE)] for p in (page, english)],
                           [[len(x) for x in re.findall(r"^#+(?= )", p.read_text(encoding="utf-8"), re.M)] for p in (page, english)]]
     check(pictures[0] == pictures[1], f"docs/vi/{page.name}: not the same pictures as the English page")
     check(headings[0] == headings[1], f"docs/vi/{page.name}: not the same headings as the English page")
@@ -52,7 +53,7 @@ for page in sorted((ROOT / "docs" / "vi").glob("*.md")):
 version, newest = re.search(r"<Version>(.+?)</Version>", (ROOT / "addin" / "AddIn.csproj").read_text(encoding="utf-8"))[1], re.search(r"^## (.+)$", (ROOT / "docs" / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)[1]
 check(version == newest, f"docs/CHANGELOG.md starts with {newest}, but the add-in is {version}")
 
-used = {Path(x).name for p in PAGES for x in links(p) if x.endswith(".png")}
+used = {Path(x).name for p in PAGES for x in links(p) if x.endswith(PICTURE)}
 for picture in (ROOT / "docs" / "images").glob("*"):
     check(picture.name in used, f"docs/images/{picture.name} is not used")
 

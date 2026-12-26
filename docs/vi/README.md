@@ -10,7 +10,7 @@
 
 </div>
 
-![Excel với một bảng doanh thu và một biểu đồ. Ở khung bên cạnh, người dùng hỏi vùng nào không đạt ngân sách và nhận được câu trả lời.](../images/overview.png)
+![Phim ngắn về add-in. 1: bấm một nút, các dòng của tháng mới đi từ Databricks vào bảng, và biểu đồ đổi theo. 2: Claude cho biết miền nào không đạt ngân sách. 3: một thẻ hiện số cũ và số mới trước khi ô thay đổi, và Undo trả lại như cũ.](../images/demo.vi.gif)
 
 <div align="center"><sub>Mọi tên và số liệu trong hình đều là ví dụ.</sub></div>
 
