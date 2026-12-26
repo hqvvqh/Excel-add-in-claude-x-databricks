@@ -77,9 +77,11 @@ Bạn đã có sẵn bảng và câu truy vấn?
 
    | Lựa chọn | Add-in làm gì | Hợp với |
    |---|---|---|
-   | **Replace the same period**<br>Thay đúng kỳ đó | Thay các dòng của cùng tháng, tuần hoặc ngày. Các kỳ cũ vẫn còn | Báo cáo dài thêm mỗi tháng. Chạy hai lần cũng không sao |
+   | **Replace the same period**<br>Thay đúng kỳ đó | Thay các dòng có cùng giá trị ở cột khóa (**Key column**), ví dụ cùng một tháng. Các dòng khác vẫn còn | Báo cáo dài thêm mỗi tháng. Chạy hai lần cũng không sao |
    | **Replace everything**<br>Thay tất cả | Bỏ hết dòng cũ, chỉ còn dòng mới | Danh sách tại thời điểm hôm nay |
    | **Add new rows only**<br>Chỉ thêm dòng mới | Thêm dòng mới vào dưới các dòng cũ | Nhật ký. Chạy hai lần thì dòng bị trùng |
+
+   Ngày ở cột khóa phải luôn ghi theo cùng một cách: 31/10 và 01/10 là hai giá trị khác nhau, dù đều là tháng 10. Add-in sẽ báo khi còn dòng cũ của kỳ đó ở lại vì lý do này.
 
 4. Bấm **Save and run**, rồi lưu file bằng **Ctrl+S**. Thiết lập nằm ngay trong file Excel.
 

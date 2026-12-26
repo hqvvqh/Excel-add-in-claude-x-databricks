@@ -61,6 +61,15 @@ globalThis.fillCases = async ({ where, tell }) => {
   await as({ mode: 'replace' }); await run(job(), [['2026-12', '0109', 7]]); is('shrunk', [await size(), await below(), (await sheet())[2].every(v => v === '')], [2, 14, true]);
   await undo(); is('undo of a shrink', await size(), 13); is('undo of a shrink, formulas', (await table()).map(r => r[4])[11], '=C13*0.1');
 
+  // key with dates: rows of the period that is loaded, with another date than the query gives, stay and are told
+  const day = d => Date.parse(d) / 864e5 + 25569, dated = ['date', 'text', 'number'], october = [{ name: 'from_date', type: 'date', value: '2026-10-01' }, { name: 'to_date', type: 'date', value: '2026-10-31' }];
+  const load = async (data, period) => { n++; await XL.run('load_start', { load: n, job: job(), used: period, columns: cols, kinds: dated }); await XL.run('load_rows', { load: n, rows: data }); return XL.run('load_end', { load: n }); };
+  await as({ mode: 'replace' }); await load([[day('2026-09-30'), '1', 1], [day('2026-10-31'), '1', 2], [day('2026-10-31'), '2', 3]], october); await as({ mode: 'key' });
+  is('other date in the same period', [(await load([[day('2026-10-01'), '1', 4]], october)).same_period_rows_kept, await size()], [2, 5]);
+  is('other date is told', /2 old rows of this period stayed: the new data has no row with the same Month\. Check that nothing is counted twice$/.test(changes.at(-1).text), true);
+  await undo(); await load([[day('2026-10-31'), '1', 4]], october); is('same date is not told', [/stayed/.test(changes.at(-1).text), await size()], [false, 3]);
+  await undo(); await load([[day('2026-10-01'), '1', 4]], october.slice(0, 1)); is('a query with only the start', /stayed/.test(changes.at(-1).text), true); await undo(); await undo();
+
   // append, and the question before the same period is added twice
   await as({ mode: 'append', used: [] }); const had = await size(); await run(job(), [['2027-01', '1', 1]]); is('append', [await size(), (await table()).at(-1)], [had + 1, ['2027-01', '1', 1, '', `=C${had + 1}*0.1`]]);
   answer = false; is('append twice asks', (await run(job(), [['2027-01', '1', 1]])).written, false); answer = true;
@@ -108,6 +117,11 @@ globalThis.fillCases = async ({ where, tell }) => {
   await run({ name: 'Top SKU', sql: 'select 1' }, [['2026-11', '007', 1.5]]); is('new table', await dump('Top SKU'), [cols, ['2026-11', '007', 1.5]]);
   is('new table saved', [XL.store().jobs.at(-1).table, await size('Top_SKU')], ['Top_SKU', 2]);
   await undo(); is('new table undone', [await sheets(), XL.store().jobs.length], [['Data', 'Report'], 1]);
+  const made = await run({ name: 'Trend', sql: 'select 1', mode: 'key', keys: ['month'] }, [['2026-10', 'a', 1], ['2026-11', 'a', 2]]), trend = () => XL.store().jobs.at(-1);
+  is('new table keeps history when asked', [made.mode, made.keys, trend().mode, trend().keys], ['key', ['month'], 'key', ['month']]);
+  await run(trend(), [['2026-12', 'a', 3]]); is('the next period leaves the others', (await dump('Trend')).slice(1).map(r => r[0]), ['2026-10', '2026-11', '2026-12']); await undo(); await undo();
+  is('key that is not a column', await run({ name: 'Y', sql: 'select 1', mode: 'key', keys: ['Period'] }, nov).catch(e => e.message), 'To replace the same period, choose key columns that the query returns: month, store, net_sales');
+  is('and no table was made', (await sheets()).includes('Y'), false);
   is('into a table', await run({ name: 'X', sql: 'select 1', sheet: 'Data', cell: 'A1' }, nov).catch(e => e.message), 'There is no room at Data!A1:C4: it would run into table tblSales. Choose another cell or sheet');
   await XL.run('write', { sheet: 'Data', cell: 'H1', values: [['x', 'keep']] }); answer = false; is('area with data asks', (await run({ name: 'X', sql: 'select 1', sheet: 'Data', cell: 'G1' }, nov)).written, false); answer = true;
   await run({ name: 'X', sql: 'select 1', sheet: 'Data', cell: 'G1' }, nov); is('area overwritten', (await sheet())[1].slice(6), nov[0]); await undo(); is('area back', (await sheet())[0].slice(5), ['', '', 'x', 'keep']); await undo();

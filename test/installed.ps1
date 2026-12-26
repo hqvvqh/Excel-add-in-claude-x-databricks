@@ -6,8 +6,10 @@ Is 'Start menu' (Test-Path $link)
 Is 'folder in the registry' ((Get-ItemProperty 'HKCU:\Software\Claude x Databricks' -ErrorAction SilentlyContinue).Folder -eq $root)
 $page = try { (Invoke-WebRequest 'http://localhost:47831/' -UseBasicParsing -TimeoutSec 5).Content } catch { '' }
 Is 'the assistant answers' $page.Contains('Claude x Databricks')
+$who = Get-NetTCPConnection -LocalPort 47831 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object { (Get-CimInstance Win32_Process -Filter "ProcessId = $($_.OwningProcess)").CommandLine }
+Is 'it is the assistant of this folder' "$who".Contains((Join-Path $root 'server\main.py'))
 if (-not $Not) {
-    $to = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
-    Is 'the shortcut starts the assistant' ((Test-Path $to.TargetPath) -and $to.Arguments.Contains((Join-Path $root 'server\main.py')))
+    $to = (New-Object -ComObject Shell.Application).NameSpace((Split-Path $link)).ParseName((Split-Path $link -Leaf)).GetLink
+    Is 'the shortcut starts the assistant' ((Test-Path $to.Path) -and $to.Arguments.Contains((Join-Path $root 'server\main.py')))
 }
 exit [int]($bad -eq $true)

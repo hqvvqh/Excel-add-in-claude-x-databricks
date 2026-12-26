@@ -252,7 +252,11 @@ function askQuestions(questions) {
     const cancel = () => close(null);
     const card = el('div', 'card');
     const submitBtn = btn('Continue', 'btn main', () => { put(el('div', 'me', Object.values(answers).flat().join(', '))); close(answers); });
-    const check = () => { submitBtn.disabled = questions.some(q => !(answers[q.question]?.length)); };
+    const todo = el('small');  // with more questions than fit on the screen: why Continue does not work yet
+    const check = () => {
+      const left = questions.filter(q => !(answers[q.question]?.length)).length;
+      submitBtn.disabled = left > 0; todo.textContent = questions.length > 1 && left ? `${left} question${left === 1 ? '' : 's'} left` : '';
+    };
     for (const q of questions) {
       const opts = q.options.map(o => {
         const b = btn('', 'opt', () => {
@@ -269,9 +273,10 @@ function askQuestions(questions) {
       other.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && !submitBtn.disabled) submitBtn.click(); };
       card.append(el('b', '', q.question), ...opts, other);
     }
-    card.append(el('div', 'acts', submitBtn, btn('Skip', 'btn', cancel)));
+    card.append(el('div', 'acts', submitBtn, btn('Skip', 'btn', cancel), todo));
     check(); cards.add(cancel);
     put(card); toBottom(true);
+    if (card.offsetHeight > log.clientHeight) card.scrollIntoView();  // start at the first question
   });
 }
 

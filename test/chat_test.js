@@ -34,6 +34,17 @@
   is('the whole command is on the card', card.querySelector('.code').innerText === command && getComputedStyle(card.querySelector('.code')).overflowY === 'auto', card.querySelector('.code').innerText.length);
   card.querySelector('.acts .btn:nth-child(2)').click(); is('no means no', (await answer).allow === false, 'allowed'); clearLog();
 
+  // two questions at once: the first one is on the screen, and the card says what is missing
+  for (let i = 0; i < 30; i++) addMine(`line ${i}`);
+  const ask = (n, count) => ({ question: `Question ${n}?`, options: Array.from({ length: count }, (_, i) => ({ label: `${n}-${i}`, description: 'What this choice means, in one or two lines of text for the pane' })) });
+  const both = askQuestions([ask('A', 5), ask('B', 5)]), two = document.querySelector('#log .card'), todo = () => two.querySelector('.acts small').textContent, box = $('log').getBoundingClientRect(), firstTop = () => two.querySelector('b').getBoundingClientRect().top;
+  await frame(); is('the first question is on the screen', firstTop() >= box.top && firstTop() < box.bottom, `${firstTop()} in ${box.top}-${box.bottom}`);
+  is('two questions left', todo() === '2 questions left' && two.querySelector('.btn.main').disabled, todo());
+  two.querySelectorAll('.opt')[6].click(); is('one question left', todo() === '1 question left' && two.querySelector('.btn.main').disabled, todo());
+  two.querySelectorAll('.opt')[0].click(); is('nothing left', todo() === '' && !two.querySelector('.btn.main').disabled, todo());
+  two.querySelector('.btn.main').click(); const chosen = JSON.stringify(await both); is('both answers', chosen === '{"Question B?":"B-1","Question A?":"A-0"}', chosen); clearLog();
+  askQuestions([ask('C', 2)]); is('one question needs no count', !document.querySelector('#log .card .acts small').textContent, 'a count'); [...cards].forEach(c => c()); clearLog();
+
   // Claude Code is there but nobody has signed in: with a Claude plan, or with a Console account
   const sent = [], real = ws.send, setup = document.querySelector('#setup'); ws.send = x => sent.push(JSON.parse(x)); showSetup({ installed: true, version: '2', loggedIn: false });
   for (const b of [...setup.querySelectorAll('button')]) b.click();

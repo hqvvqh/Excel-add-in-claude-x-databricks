@@ -77,9 +77,11 @@ Do you have a table and a query already?
 
    | Choice | What it does | Good for |
    |---|---|---|
-   | **Replace the same period** | Rows of the same month, week or day are replaced. Older ones stay | Reports that grow each month. You can run it twice without harm |
+   | **Replace the same period** | Rows with the same value in the **key column**, for example the same month, are replaced. All others stay | Reports that grow each month. You can run it twice without harm |
    | **Replace everything** | All old rows go, only the new ones are there | A list as it is today |
    | **Add new rows only** | New rows come below the old ones | A log. If you run it twice, you have the rows twice |
+
+   The dates in the key column have to be written in the same way every time: 31/10 and 01/10 are two different values, although both mean October. The add-in tells you when old rows of the period stayed for that reason.
 
 4. Click **Save and run**, then save the workbook with **Ctrl+S**. The setup is kept inside the workbook.
 

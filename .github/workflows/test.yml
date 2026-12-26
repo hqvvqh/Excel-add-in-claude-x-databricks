@@ -34,6 +34,8 @@ jobs:
     timeout-minutes: 15
     defaults:
       run: { shell: powershell }
+    env:
+      FOLDER: Thử nghiệm\Claude x Databricks  # many users have a name with such letters in their path
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -47,17 +49,17 @@ jobs:
       - name: Unzip what people download
         run: |
           git archive --format=zip -o download.zip HEAD
-          Expand-Archive download.zip "$env:RUNNER_TEMP\Claude x Databricks"
-          Get-ChildItem "$env:RUNNER_TEMP\Claude x Databricks" -Name
+          Expand-Archive download.zip "$env:RUNNER_TEMP\$env:FOLDER"
+          Get-ChildItem "$env:RUNNER_TEMP\$env:FOLDER" -Name
       - name: Install, answer Y when it offers Python
         run: cmd /c "(echo Y& echo.) | Install.cmd"
-        working-directory: ${{ runner.temp }}/Claude x Databricks
-      - run: .\test\installed.ps1 "$env:RUNNER_TEMP\Claude x Databricks"
+        working-directory: ${{ runner.temp }}\${{ env.FOLDER }}
+      - run: .\test\installed.ps1 "$env:RUNNER_TEMP\$env:FOLDER"
       - name: Install again, as an update
         run: cmd /c "Install.cmd < nul"
-        working-directory: ${{ runner.temp }}/Claude x Databricks
-      - run: .\test\installed.ps1 "$env:RUNNER_TEMP\Claude x Databricks"
+        working-directory: ${{ runner.temp }}\${{ env.FOLDER }}
+      - run: .\test\installed.ps1 "$env:RUNNER_TEMP\$env:FOLDER"
       - name: Uninstall
         run: cmd /c "Uninstall.cmd < nul"
-        working-directory: ${{ runner.temp }}/Claude x Databricks
-      - run: .\test\installed.ps1 "$env:RUNNER_TEMP\Claude x Databricks" -Not
+        working-directory: ${{ runner.temp }}\${{ env.FOLDER }}
+      - run: .\test\installed.ps1 "$env:RUNNER_TEMP\$env:FOLDER" -Not

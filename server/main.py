@@ -294,6 +294,10 @@ class Pane:
                                 "moves with the calendar: today, yesterday, week_start, prev_week_start, prev_week_end, "
                                 "month_start, prev_month_start, prev_month_end, year_start, mtd_start and ytd_start (start of "
                                 "yesterday's month / year, to pair with yesterday)"}}}}
+        mode = {"type": "string", "enum": ["replace", "append", "key"], "description":
+                "What happens when it runs again. replace: all rows are replaced, so older periods are lost. append: new rows "
+                "are added at the end. key: rows whose key values are in the new data are deleted first, then the new rows are "
+                "added, so older periods stay (safe to run twice)."}
         rng = {"type": "string", "description": "A1 address without the sheet name, e.g. B2:F20"}
 
         async def look(args):
@@ -306,8 +310,10 @@ class Pane:
                          "note": "Dates are Excel serial numbers."})
 
         async def to_excel(args):
+            if args.get("mode") == "key" and not args.get("keys"):
+                raise RuntimeError("Mode 'key' needs 'keys': columns of the query, e.g. the month column.")
             used = await self.excel("params", sql=args["sql"], params=args.get("params", []))
-            return text(await self.load({k: args[k] for k in ("name", "sql", "sheet", "cell") if k in args}, used))
+            return text(await self.load({k: args[k] for k in ("name", "sql", "sheet", "cell", "mode", "keys") if k in args}, used))
 
         async def auto_save(args):
             used = await self.excel("params", sql=args["sql"], params=args.pop("params", []))
@@ -373,7 +379,9 @@ class Pane:
                  "auto table, so the user can run it again later. Default destination is a new sheet.",
                  {"type": "object", "properties": {
                      "sql": S, "name": {"type": "string", "description": "Short name shown to the user"},
-                     "sheet": S, "cell": S, "params": params}, "required": ["sql", "name"]})(guarded(to_excel)),
+                     "sheet": S, "cell": S, "mode": mode,
+                     "keys": {"type": "array", "items": S, "description": "Mode key: columns of the query, e.g. the month column"},
+                     "params": params}, "required": ["sql", "name", "mode"]})(guarded(to_excel)),
             excel_tool("auto_tables_list", "auto_list",
                        "Read the workbook's auto tables: SQL, column map, update mode, keys, last run, and the shared "
                        "parameters with the value they have today. Use it to explain where a table's data comes from.", {}, read=True),
@@ -384,9 +392,7 @@ class Pane:
                  {"type": "object", "properties": {
                      "table": {"type": "string", "description": "Excel table name, from excel_overview"},
                      "name": {"type": "string", "description": "Short name shown to the user"}, "sql": S,
-                     "mode": {"type": "string", "enum": ["replace", "append", "key"], "description":
-                              "replace: all rows are replaced. append: new rows are added at the end. key: rows whose key "
-                              "values are in the new data are deleted first, then the new rows are added (safe to run twice)."},
+                     "mode": mode,
                      "keys": {"type": "array", "items": S, "description": "Mode key: table headers, e.g. the month column"},
                      "map": {"type": "object", "additionalProperties": {"type": ["string", "null"]}, "description":
                              "Query column to table header. Only needed for names that differ."},

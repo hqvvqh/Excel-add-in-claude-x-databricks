@@ -466,13 +466,15 @@ const XL = (() => {
 
   /* "Top SKU 2026" -> Top_SKU_2026: letters, digits and _ only, and not like a cell address */
   const tableName = s => { const n = s.normalize('NFC').replace(/[^\p{L}\p{N}_]+/gu, '_').replace(/^_+|_+$/g, '') || 'Data'; return /^\d/.test(n) || /^[a-z]{1,3}\d+$/i.test(n) || /^[rc]\d*(c\d*)?$/i.test(n) ? `_${n}` : n; };
-  /* New table for a query result, saved as an auto table (mode: replace) */
+  /* New table for a query result, saved as an auto table */
   const placeTable = (l, job) => run(async ctx => {
     if (job.create) {
       const take = l.columns.map((c, i) => [c, i]).filter(([c]) => job.map[c]);
       l = { ...l, columns: take.map(([c]) => c), kinds: take.map(([, i]) => l.kinds[i]), data: l.data.map(r => take.map(([, i]) => r[i])) };
       if (!l.data.length) return { rows: 0, written: false, note: 'The query returned no rows, so the table was not created' };
     }
+    const seen = new Set(), head = l.columns.map(k => { const c = job.map?.[k] || k; let n = c; for (let i = 2; seen.has(n.toLowerCase()); i++) n = `${c}_${i}`; seen.add(n.toLowerCase()); return n; });
+    if (job.mode === 'key' && (!job.keys?.length || job.keys.some(k => !head.includes(k)))) throw new Error(`To replace the same period, choose key columns that the query returns: ${head.join(', ')}`);
     const base = (job.name || 'Data').replace(/[\\/?*[\]:']/g, ' ').trim().slice(0, 28) || 'Data';
     let ws, created = false;
     if (job.sheet) [ws, created] = await sheetOrNew(ctx, job.sheet);
@@ -484,7 +486,6 @@ const XL = (() => {
       for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${base} ${i}`;
       ws = ctx.workbook.worksheets.add(name); created = true;
     }
-    const seen = new Set(), head = l.columns.map(k => { const c = job.map?.[k] || k; let n = c; for (let i = 2; seen.has(n.toLowerCase()); i++) n = `${c}_${i}`; seen.add(n.toLowerCase()); return n; });
     const area = ws.getRange(split(job.cell || 'A1')[1]).getCell(0, 0).getResizedRange(l.data.length, head.length - 1);
     const there = created ? null : area.getUsedRangeOrNullObject(true), tables = area.getTables();
     area.load('address,cellCount'); ws.load('name'); there?.load('address'); tables.load('items/name');
@@ -540,7 +541,7 @@ const XL = (() => {
         await (job.create ? saveJob(job) : forget(saved.key));
       },
     });
-    return { rows: l.data.length, written: true, address: refOf(area.address), table: t.name };
+    return { rows: l.data.length, written: true, address: refOf(area.address), table: t.name, mode: saved.mode, keys: saved.keys };
   });
 
   async function findTable(ctx, job) {
@@ -709,6 +710,11 @@ const XL = (() => {
       const incoming = new Set(l.data.map(r => rowKey(r, keys.map(p => p[0]))));
       now.forEach((r, i) => (incoming.has(rowKey(r, keys.map(p => p[1]))) ? leave : stay).push(i));
     } else if (job.mode === 'append' && !wasEmpty) stay.length = r0; else if (!wasEmpty) leave = old.map((_, i) => i);
+    // rows of the period that is loaded, but with another date: 31/10 in the table and 01/10 in the query are two keys, so October would be there twice
+    const dated = keys.filter(([i]) => l.kinds[i].startsWith('date')).map(p => p[1]);
+    const [day1, day2] = dated.length && l.used.some(p => PERIOD[p.name]) ? await Promise.all(Object.keys(PERIOD).map(n => l.used.find(p => p.name === n) || resolve(store().params.find(p => p.name === n))))
+      .then(d => d.map(p => Date.parse(p.value) / 864e5 + 25569), () => []) : [];
+    const twins = stay.filter(i => dated.some(j => now[i][j] >= day1 && now[i][j] < day2 + 1)).length;
     const from = Math.min(leave[0] ?? stay.length, stay.length), moved = stay.slice(from), count = stay.length;  // rows above "from" are not touched
     const notes = new Map();
     if (typed.length) for (const i of leave) { const k = rowKey(now[i] || [], names.map(p => p[1])); notes.has(k) ? notes.get(k).push(i) : notes.set(k, [i]); }
@@ -766,6 +772,7 @@ const XL = (() => {
     UI.changed({
       text: `${job.name}: ` + (leave.length ? `${say(leave.length, 'old ')} replaced by ${say(l.data.length, 'new ')}` : `${say(l.data.length)} added`)
         + (fresh.length ? `. New in the query and not loaded: ${fresh.join(', ')}` : '') + (unfiltered ? '. The filters on the table were cleared' : '')
+        + (twins ? `. ${say(twins, 'old ')} of this period stayed: the new data has no row with the same ${job.keys.join(' and ')}. Check that nothing is counted twice` : '')
         + (gone ? `. What you typed in ${typed.map(j => headers[j]).join(', ')} was removed for ${say(gone)} that the query no longer returns` : ''),
       ref: refOf(ref.address), size: old ? r0 * headers.length : 0, table: job.key,
       undo: undoable || byKey || !old ? () => run(async c => {
@@ -775,7 +782,7 @@ const XL = (() => {
         await rewind(c); await saveJob({ ...job, table: t.name });
       }) : null,
     });
-    return { rows: l.data.length, total: need, removed: leave.length, written: true, table: t.name, address: refOf(ref.address) };
+    return { rows: l.data.length, total: need, removed: leave.length, same_period_rows_kept: twins || undefined, written: true, table: t.name, address: refOf(ref.address) };
   });
 
   /* ---------- moving around, start ---------- */

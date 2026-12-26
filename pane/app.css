@@ -83,7 +83,7 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .diff th { text-align: left; font-weight: 400; color: var(--slate-3); } .diff th:first-child { width: 52px; }
 .diff td, .diff th { padding: 4px 6px 4px 0; border-bottom: 1px solid var(--oat-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .diff td:nth-child(2) { color: var(--slate-3); text-decoration: line-through; }
-.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; } .acts small { align-self: center; color: var(--slate-3); }
 .btn { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 6px 13px; min-height: 32px; }
 .btn:hover { background: var(--oat); } .btn:active { transform: scale(.98); } .btn:disabled { opacity: .5; cursor: default; }
 .btn.main { background: var(--slate); border-color: var(--slate); color: var(--ivory); } .btn.main:hover { background: #30302E; }

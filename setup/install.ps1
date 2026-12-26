@@ -26,6 +26,11 @@ function Find-Python {
     @($known) + @((Get-Command python.exe -All -ErrorAction SilentlyContinue).Source) | Where-Object { Test-Python $_ } | Select-Object -First 1
 }
 
+function Get-Listener {  # the program that answers on the port of the assistant
+    Get-NetTCPConnection -LocalPort 47831 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1 |
+      ForEach-Object { Get-CimInstance Win32_Process -Filter "ProcessId = $($_.OwningProcess)" }
+}
+
 Write-Host '1/4  Python'
 & (Join-Path $PSScriptRoot 'stop.ps1')  # an assistant that runs keeps its files locked
 if (-not (Test-Python $python)) {
@@ -63,18 +68,26 @@ Get-ChildItem $root, (Join-Path $root 'addin\x64'), (Join-Path $root 'addin\x86'
 $key = 'HKCU:\Software\Claude x Databricks'
 if (-not (Test-Path $key)) { New-Item $key | Out-Null }
 Set-ItemProperty $key -Name Folder -Value $root  # for when Excel copied the .xll to its own folder
-$shell = New-Object -ComObject WScript.Shell
+$shell = New-Object -ComObject Shell.Application  # WScript.Shell refuses a folder with letters that are not in the code page of Windows, e.g. Vietnamese
 # Start menu: the assistant and Excel. Startup folder: only the assistant, without a window
 $links = @(, @([Environment]::GetFolderPath('Programs'), "`"$main`" --open", 'Starts the assistant of Claude x Databricks and opens Excel'))
 if ($StartWithWindows) { $links += , @([Environment]::GetFolderPath('Startup'), "`"$main`"", 'Keeps the assistant of Claude x Databricks ready') }
 foreach ($l in $links) {
-    $link = $shell.CreateShortcut((Join-Path $l[0] 'Claude x Databricks.lnk'))
-    $link.TargetPath = $pythonw; $link.Arguments = $l[1]; $link.WorkingDirectory = $root; $link.Description = $l[2]
-    $link.IconLocation = Join-Path $root 'pane\icons\app.ico'
-    $link.Save()
+    $file = Join-Path $l[0] 'Claude x Databricks.lnk'
+    [IO.File]::WriteAllBytes($file, [byte[]]@())  # it can only change a shortcut that is there
+    $link = $shell.NameSpace($l[0]).ParseName('Claude x Databricks.lnk').GetLink
+    $link.Path = $pythonw; $link.Arguments = $l[1]; $link.WorkingDirectory = $root; $link.Description = $l[2]
+    $link.SetIconLocation((Join-Path $root 'pane\icons\app.ico'), 0)
+    $link.Save($file)
 }
 
 Write-Host '4/4  Starting the assistant'
+$other = Get-Listener  # stop.ps1 only stops the assistant of this folder. One of another folder would go on answering, with its old version
+if ($other) {
+    if ("$($other.CommandLine)" -notlike '*server\main.py*') { Stop-Setup "Another program uses port 47831, which the assistant needs: $($other.Name). Close it, then double-click Install again." }
+    Stop-Process -Id $other.ProcessId -Force
+    Start-Sleep -Seconds 1  # until its port is free
+}
 Start-Process $pythonw -ArgumentList "`"$main`"" -WorkingDirectory $root
 $ok = $false
 foreach ($i in 1..60) {
@@ -84,12 +97,15 @@ foreach ($i in 1..60) {
 }
 if (-not $ok) { Stop-Setup "The assistant did not answer. $why`nThe reason may be in $(Join-Path $root 'server.log')." }
 
+$now = Get-Listener
+if ($now -and -not "$($now.CommandLine)".Contains($main)) { Stop-Setup 'The assistant of another folder started again and answers instead of this one. Close Excel, then double-click Install again.' }
+
 Write-Host ''
 $added = @((Get-ItemProperty 'HKCU:\Software\Microsoft\Office\16.0\Excel\Options' -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { $_.Name -like 'OPEN*' -and "$($_.Value)" -like '*Claude x Databricks.xll*' })
 $others = @($added | Where-Object { -not "$($_.Value)".Contains($xll) })
 if ($added -and -not $others) { Write-Host 'Done. Close Excel if it is open, and open it again: "Claude x Databricks" is on the Home tab.' -ForegroundColor Green; return }
 Write-Host 'Done. Now add it to Excel. You do this only once:' -ForegroundColor Green
-if ($others) { Write-Host '  0. Excel still has this add-in from another folder. Untick that one in the list of step 1 first. If Excel asks to delete it from the list, click Yes.' -ForegroundColor Yellow }
+if ($others) { Write-Host '  0. Excel still has this add-in from another folder. Untick that one in the list of step 1 first. If Excel asks to replace it or to delete it from the list, click Yes.' -ForegroundColor Yellow }
 Write-Host '  1. In Excel: File > Options > Add-ins. At the bottom, next to "Excel Add-ins", click Go...'
 Write-Host '  2. Click Browse..., paste this path and press Enter:'
 Write-Host "     $xll" -ForegroundColor Cyan
