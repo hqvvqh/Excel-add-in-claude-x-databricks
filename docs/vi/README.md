@@ -4,7 +4,8 @@
 
 # Claude x Databricks
 
-**Hỏi về file Excel bằng lời bình thường. Để báo cáo từ Databricks tự cập nhật.**
+**Dành thời gian để phân tích, không phải để chép số.**<br>
+Cập nhật báo cáo Excel từ Databricks bằng một nút, rồi hỏi Claude ngay trong cùng một khung.
 
 [Tải về](../../../../archive/refs/heads/main.zip) · [Cài đặt](install.md) · [Hướng dẫn sử dụng](user-guide.md) · [Hỏi đáp và xử lý lỗi](faq.md) · [English](../../README.md)
 
@@ -16,7 +17,11 @@
 
 <br>
 
-Claude x Databricks là add-in miễn phí, mã nguồn mở cho Excel trên Windows. Add-in đặt Claude ngay cạnh bảng tính, dùng tài khoản Claude của chính bạn, và tải dữ liệu từ Databricks thẳng vào bảng. Bạn không cần biết SQL, không cần macro, không cần quyền admin.
+Tuần nào, tháng nào cũng vậy: chạy từng câu truy vấn trong Databricks, chép kết quả vào từng sheet, rồi mới bắt đầu xem được con số.
+
+Claude x Databricks lo phần đầu đó cho bạn. Bạn liên kết mỗi bảng Excel với câu truy vấn của nó một lần. Từ đó chỉ cần mở file và bấm **Run**: dòng mới đi thẳng vào bảng, công thức vẫn còn nguyên. Claude ở ngay bên cạnh, sẵn sàng giải thích con số, vẽ biểu đồ hoặc tìm lỗi công thức.
+
+Đây là add-in miễn phí, mã nguồn mở cho Excel trên Windows, dùng tài khoản Claude của chính bạn. Bạn không cần biết SQL, không cần macro, không cần quyền admin.
 
 Các nút trong add-in bằng tiếng Anh, còn bạn cứ hỏi bằng tiếng Việt.
 

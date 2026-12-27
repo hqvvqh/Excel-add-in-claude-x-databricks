@@ -4,7 +4,8 @@
 
 # Claude x Databricks
 
-**Ask about your workbook in plain words. Let your Databricks reports fill themselves.**
+**Spend your time on the analysis, not on copying data.**<br>
+Update your Excel reports from Databricks in one click, then ask Claude about them in the same pane.
 
 [Download](../../archive/refs/heads/main.zip) · [Install](docs/en/install.md) · [User guide](docs/en/user-guide.md) · [Questions and problems](docs/en/faq.md) · [Tiếng Việt](docs/vi/README.md)
 
@@ -16,7 +17,11 @@
 
 <br>
 
-Claude x Databricks is a free, open-source add-in for Excel on Windows. It puts Claude next to your sheet, with your own Claude account, and it loads data from Databricks straight into your tables. You don't need SQL, macros or admin rights.
+Every week or month it is the same: run the queries in Databricks, copy the results into sheet after sheet, and only then start to look at the numbers.
+
+Claude x Databricks takes that first part away. Link each Excel table to its query once. From then on, open the file and press **Run**: the new rows go straight into your tables, and your formulas stay. Claude sits next to them, ready to explain a number, build a chart or find a formula error.
+
+It is a free, open-source add-in for Excel on Windows, and it uses your own Claude account. You don't need SQL, macros or admin rights.
 
 ## What it does for you
 
