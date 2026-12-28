@@ -65,13 +65,13 @@ The pictures are not screenshots of a real Excel. `node test/pictures/make.js` d
 
 ## Release
 
-1. Raise `VERSION` in `server/update.py` and write what changed in [CHANGELOG.md](CHANGELOG.md). Only when something in `addin/` changed: raise `<Version>` in `addin/AddIn.csproj` too, and build. An update with another .xll has to wait until Excel is closed, so do not build without a reason.
+1. Raise `VERSION` in `server/update.py` and write what is new in [CHANGELOG.md](CHANGELOG.md): users read this text in the pane. Only when something in `addin/` changed: raise `<Version>` in `addin/AddIn.csproj` too, and build. An update with another .xll has to wait until Excel is closed, so do not build without a reason.
 2. Run `python test/all.py`, and `python test/self_test.py` on a computer with Excel.
 3. Commit and merge into `main`.
-4. On GitHub: **Releases > Draft a new release**. The tag is `v` and the version, for example `v2.3.0`, on `main`. Write what is new for users: they read this text in the pane. Click **Publish release**.
+4. Push a tag on `main`, with `v` and the version: `git tag v2.4.0`, then `git push origin v2.4.0`.
 
-Then `.github/workflows/release.yml` tests that version, and adds two files to the release: `Claude-x-Databricks.zip`, which the download link in the guides gives (`.gitattributes` keeps the tests and the C# code out of it), and `latest.json`, in which every add-in reads what is new. That takes a few minutes, in which the download link gives an error. When a test fails, there are no files, and nobody gets the new version.
+Then `.github/workflows/release.yml` tests that version and publishes the release, in about 5 minutes. It has the text from CHANGELOG.md and two files: `Claude-x-Databricks.zip`, which the download link in the guides gives (`.gitattributes` keeps the tests and the C# code out of it), and `latest.json`, in which every add-in reads what is new. When a test fails, nothing is published.
 
-**From then on it reaches every user by itself**, so be careful with who can publish a release: two-factor sign-in for everyone with write access. To try a version yourself first, tick **Set as a pre-release**: no add-in looks at those. A version that turns out to be bad cannot be called back. Publish a higher one with the fix.
+**From then on it reaches every user by itself**, so be careful with who can push a tag: two-factor sign-in for everyone with write access. To try a version yourself first, make the release by hand (**Releases > Draft a new release** on GitHub, with a new tag) and tick **Set as a pre-release**: no add-in looks at those. A version that turns out to be bad cannot be called back. Publish a higher one with the fix.
 
 A folder with a `.git` folder in it is never updated: there the pane says that you use `git pull`.

@@ -1,9 +1,8 @@
-# After "Publish release" on GitHub: test that version, then add the ZIP file and latest.json to the release.
-# Until both are there, no add-in offers the new version. See "Release" in docs/CONTRIBUTING.md
+# A tag such as v2.4.0 makes a release: test that version, then publish it with the ZIP file, latest.json and what CHANGELOG.md says is new.
+# When a test fails, nothing is published. See "Release" in docs/CONTRIBUTING.md
 name: Release
 on:
-  release:
-    types: [published]
+  push: { tags: ['v*'] }
 permissions:
   contents: read
 
@@ -11,7 +10,7 @@ jobs:
   test:
     uses: ./.github/workflows/test.yml
 
-  files:
+  publish:
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -20,9 +19,8 @@ jobs:
       - uses: actions/checkout@v7
       - run: |
           python3 .github/release.py
-          gh release upload "$TAG" Claude-x-Databricks.zip latest.json --clobber
+          gh release create "$TAG" Claude-x-Databricks.zip latest.json --verify-tag --title "${TAG#v}" --notes-file notes.md ||
+            gh release upload "$TAG" Claude-x-Databricks.zip latest.json --clobber  # somebody made the release by hand: it only needs the files
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-          DATE: ${{ github.event.release.published_at }}
-          NOTES: ${{ github.event.release.body }}
+          TAG: ${{ github.ref_name }}
