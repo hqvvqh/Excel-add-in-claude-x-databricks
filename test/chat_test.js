@@ -20,6 +20,15 @@
   is('text of an answer is never code', !r.querySelector('img'), r.innerHTML);
   clearLog();
 
+  // code in an answer has a Copy button, as soon as it is complete. It stays the same button while the rest of the answer comes in
+  const copied = [], write = navigator.clipboard.writeText, sql = "SELECT a.ITEMID,\n  '<b>' AS x\nFROM main.sales.orders", copyBtn = () => document.querySelector('#log .copy'); navigator.clipboard.writeText = async t => { copied.push(t); };
+  on.text({ text: 'Here it is:\n```sql\n' + sql }); await frame(); is('no Copy before the end', !copyBtn() && document.querySelector('#log pre').textContent === sql, document.querySelector('#log .reply').innerHTML);
+  on.text({ text: '\n```\nIt gives' }); await frame(); const first = copyBtn(); on.text({ text: ' all orders.' }); await frame();
+  is('the same button while the answer goes on', first && first === copyBtn() && document.querySelector('#log .reply').innerText.endsWith('It gives all orders.'), document.querySelector('#log .reply').innerHTML);
+  first.click(); await wait(20); is('Copy', copied.join() === sql && !!first.querySelector('[href="#i-check"]'), JSON.stringify(copied));
+  navigator.clipboard.writeText = () => Promise.reject(new Error('no')); $('toast').textContent = ''; first.click(); await wait(20); is('Copy fails', $('toast').textContent.startsWith('Could not copy'), $('toast').textContent);
+  navigator.clipboard.writeText = write; clearLog();
+
   on.text({ text: 'The gap is **Lamps**, far under budget (`November!E12`). See also `Data!B2`, and `sum(x)`.' }); await frame();
   const text = document.querySelector('#log .reply'), ref = text.querySelector('.ref'), top = n => { const range = document.createRange(); range.selectNodeContents(n); return Math.round(range.getBoundingClientRect().top); };
   const torn = []; for (let w = 160; w < 420; w += 4) { text.style.width = w + 'px'; if (new Set([ref.previousSibling, ref.firstChild, ref.nextSibling].map(top)).size > 1) torn.push(w); }

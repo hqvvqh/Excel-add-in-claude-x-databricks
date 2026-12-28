@@ -1,5 +1,12 @@
 # What is new
 
+## 2.3.0
+
+- **Updates by itself:** a new version is downloaded in the background and installs when you close Excel. If it does not work, the old one comes back. Claude Code is kept up to date too, so you always have the newest models.
+- **Copy** a query or other code from an answer with one click.
+- **Install Claude Code and sign in** without leaving the pane.
+- **The setup** shows how far it is.
+
 ## 2.2.0
 
 The first public version.

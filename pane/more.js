@@ -87,6 +87,7 @@ const Settings = (() => {
     const opt = (title, text, value) => { const b = btn(title, 'opt', () => { setPrefs({ mode: value }); draw(); }); b.ariaPressed = String(prefs.mode === value); b.append(el('small', '', text)); return b; };
     const connect = el('input'); connect.type = 'checkbox'; connect.checked = prefs.connectors; connect.onchange = () => setPrefs({ connectors: connect.checked });
     page.replaceChildren(el('div', 'data-head', el('h1', '', 'Settings'), x),
+      row('Version', ...Update.row()),
       row('Databricks', Dbx.ready() ? `Connected: ${Dbx.where()}.` : 'Not connected. Auto tables and questions about your company’s data need it.', btn(Dbx.ready() ? 'Change connection' : 'Connect to Databricks', 'btn', () => Dbx.open(null, 'btn-settings'))),
       row('Instructions', 'Followed in every chat, in every workbook on this computer.', say, keep),
       row('Memory', 'Facts Claude keeps between chats. Say “remember that…” in Chat, or add one here.',
@@ -108,7 +109,7 @@ function compact() { busy = true; sync(); working('Summarising the chat'); send(
 
 on.caps = m => { caps = m; showModels(); if (!$('settings').hidden) Settings.draw(); if (!$('skills').hidden) Skills.show(); };
 on.prefs = m => {
-  prefs = m.prefs; showModels();
+  prefs = m.prefs; showModels(); Update.hint();
   if (m.saved) UI.changed({ text: `Remembered: ${m.saved.text}`, undo: async () => { send({ t: 'forget', id: m.saved.id }); } });
   if (!$('settings').hidden && document.activeElement?.tagName !== 'TEXTAREA') { Settings.draw(); }
 };

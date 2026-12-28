@@ -15,7 +15,7 @@ Mất khoảng 10 phút và chỉ làm một lần. Bạn không cần quyền a
 
 ## 1. Tải về và giải nén
 
-1. [Tải file ZIP](../../../../archive/refs/heads/main.zip). Bạn dùng Git? Vậy hãy clone repo này, rồi làm tiếp từ bước 2, **Cài**.
+1. [Tải file ZIP](../../../../releases/latest/download/Claude-x-Databricks.zip). Bạn dùng Git? Vậy hãy clone repo này, rồi làm tiếp từ bước 2, **Cài**.
 2. Tìm file trong thư mục **Downloads**. Bấm chuột phải vào file, chọn **Properties**. Đánh dấu **Unblock** ở phía dưới, rồi bấm **OK**.<br>
    Windows chặn file tải từ internet cho đến khi bạn làm bước này. Không thấy **Unblock**? Cứ làm tiếp.
 
@@ -66,9 +66,22 @@ Một nút mới nằm bên phải thẻ **Home**. Hôm sau mở lại Excel, n�
 
 ## Cập nhật bản mới
 
+Bạn không cần làm gì cả. Add-in tự tải bản mới và cài khi bạn đóng Excel. Các chat, cài đặt và auto table giữ nguyên. Một dòng phía trên ô chat sẽ báo cho bạn biết.
+
+<img src="../images/update.png" width="700" alt="Trái: một dòng phía trên ô chat báo bản 2.4.0 sẽ được cài khi bạn đóng Excel. Giữa: có gì mới, với nút Update now. Phải: tiến độ cập nhật.">
+
+Không muốn chờ? Bấm **What is new**, rồi bấm **Update now**. Mất khoảng nửa phút, và bạn vẫn làm việc trong Excel được.
+
+- Không thấy nút **Update now** nghĩa là phần nằm trong Excel cũng có bản mới. Phần này chỉ thay được khi Excel đã đóng.
+- Nếu có lỗi, bạn vẫn giữ nguyên bản đang dùng, và khung chat cho biết lý do.
+- Claude Code cũng được cập nhật mỗi ngày một lần, nhờ vậy bạn có các mô hình Claude mới nhất. Chúng xuất hiện từ chat tiếp theo.
+- Muốn tự quyết định? Bỏ dấu ở **Settings > Version > Update automatically**.
+
+**Cập nhật bằng tay**, dành cho bản 2.2.0 hoặc khi khung chat không tự làm được:
+
 1. Đóng Excel.
-2. Tải file ZIP mới và **Unblock** như trên. Giải nén **vào đúng chỗ cũ** và cho Windows thay thế các file. Cài đặt của bạn vẫn còn nguyên. Nếu dùng Git: `git pull`.
-3. Bấm đúp vào **Install**.
+2. Tải file ZIP mới, **Unblock** và giải nén như trên. Chép mọi thứ trong thư mục mới **Claude x Databricks** vào thư mục add-in của bạn và cho Windows thay thế các file. Cài đặt của bạn vẫn còn nguyên. Nếu dùng Git: `git pull`.
+3. Bấm đúp vào **Install** trong thư mục add-in của bạn.
 
 ## Gỡ bỏ
 

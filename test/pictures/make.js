@@ -53,7 +53,6 @@ async function pane(width, height, work, { on = true, arg } = {}) {
 const page = (width, height, work, more) => pane(width, height, p => p.evaluate(work, more?.arg), more);
 
 /* ---------- the pictures ---------- */
-const ZIP = 'claude-x-databricks-main';
 const alone = (src, w) => ({ html: W.pane(src, w, 'alone'), bare: true });
 const steps = (list, w) => ({ html: list.map((src, i) => `<div class="step"><span class="no">${i + 1}</span>${W.pane(src, w, 'alone')}</div>`).join('') });
 const jobs = async run => {  // three auto tables, in the page
@@ -114,12 +113,12 @@ const PICTURES = {
   /* installing */
   async unblock() {
     const f = (k, v) => `<span>${k}</span><div>${v}</div>`;
-    return { html: W.dialog(`${ZIP}.zip Properties`, 372, `<div class="body" style="background:#fff;margin:10px 12px 0;border:1px solid #DDD"><div class="field">${f('Type of file:', 'Compressed (zipped) Folder')}${f('Location:', 'C:\\Users\\you\\Downloads')}</div><div class="line"></div>
+    return { html: W.dialog('Claude-x-Databricks.zip Properties', 372, `<div class="body" style="background:#fff;margin:10px 12px 0;border:1px solid #DDD"><div class="field">${f('Type of file:', 'Compressed (zipped) Folder')}${f('Location:', 'C:\\Users\\you\\Downloads')}</div><div class="line"></div>
       <div class="field">${f('Security:', `This file came from another computer and might be blocked to help protect this computer.<div style="margin-top:9px">${mark(1, `<span style="display:flex;gap:7px;align-items:center;padding:0 3px">${W.TICK}Unblock</span>`)}</div>`)}</div></div><div class="btns">${mark(2, W.button('OK', 'main'))}${W.button('Cancel')}${W.button('Apply')}</div>`) };
   },
   async install() {
     const list = [...['addin', 'docs', 'pane', 'server', 'setup'].map(n => [W.FOLDER, n, 'File folder']), [W.ICON, 'Claude x Databricks', 'Microsoft Excel XLL Add-In'], [W.SCRIPT, 'Install', 'Windows Command Script'], [W.FILE, 'LICENSE', 'File'], [W.FILE, 'README.md', 'MD File'], [W.SCRIPT, 'Uninstall', 'Windows Command Script']];
-    return { html: `<div class="win" style="width:440px;background:#fff">${W.bar(ZIP, W.CTL, W.FOLDER)}<div style="border-top:1px solid #E3E3E3;padding-bottom:6px">${W.files(list, 'Install')}</div></div>
+    return { html: `<div class="win" style="width:440px;background:#fff">${W.bar('Claude x Databricks', W.CTL, W.FOLDER)}<div style="border-top:1px solid #E3E3E3;padding-bottom:6px">${W.files(list, 'Install')}</div></div>
       <div class="win setup" style="width:540px">${W.bar('Excel Add-in: Claude x Databricks', W.CTL, W.ICON)}<div>
         <h1>Setting up Excel Add-in: Claude x Databricks</h1><p>This usually takes 1 to 3 minutes. You can go on working: this window tells you when it is ready.</p>
         <ul><li class="done">✓<span>Check this computer</span></li><li class="now">●<span>Download the parts it needs</span></li><li>○<span>Set it up for Excel</span></li><li>○<span>Start the assistant</span></li></ul>
@@ -141,6 +140,17 @@ const PICTURES = {
     return { html: `<div class="win" style="width:1000px;height:164px">${W.top('Sales report.xlsx', W.OURS)}</div>` };
   },
   setup: async () => alone(await page(372, 530, async () => { showSetup({ installed: false, loggedIn: false }); await frames2(); }), 372),
+
+  async update() {
+    const shot = state => page(336, 520, async state => {
+      const real = ws.send; ws.send = x => { if (!/"version"|"update/.test(x)) real.call(ws, x); };  // nothing is really updated
+      const now = { version: '2.3.0', to: '2.4.0', got: 0, latest: { version: '2.4.0', date: '2026-12-01T08:00:00Z', size: 3.9e6, notes: '- **Pivot tables** from an auto table\n- Charts keep their colours\n- Faster loading of large tables' } };
+      clearLog(); on.version({ ...now, state: 'waiting' }); if (state !== 'line') document.querySelector('#news .link').click();
+      if (state === 'going') on.version({ ...now, state: 'installing' });
+      await frames2();
+    }, { arg: state });
+    return steps([await shot('line'), await shot('sheet'), await shot('going')], 336);
+  },
 
   /* connecting to Databricks */
   async 'connect-sso'() {

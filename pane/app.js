@@ -15,10 +15,10 @@ const send = m => { if (ws?.readyState !== 1) return false; ws.send(JSON.stringi
 function connect() {
   ws = new WebSocket(`${location.origin.replace('http', 'ws')}/ws?token=${document.querySelector('meta[name=token]').content}`);
   let opened = false;
-  ws.onopen = () => { opened = true; $('offline').hidden = true; send({ t: 'status' }); if (session) send({ t: 'resume', session }); };
+  ws.onopen = () => { opened = true; $('offline').hidden = true; send({ t: 'status' }); if (session) send({ t: 'resume', session }); Update.hello(); };
   ws.onmessage = e => { const m = JSON.parse(e.data); on[m.t]?.(m); };
   ws.onclose = () => {
-    $('offline').hidden = false;
+    $('offline').hidden = Update.running();
     if (busy) finish();
     for (const [, bad] of calls.values()) bad(new Error('The assistant was disconnected'));
     calls.clear();
@@ -94,7 +94,14 @@ function addText(t) {
   raw += t;
   const target = reply, source = raw;
   cancelAnimationFrame(target.frame);  // of this answer only: the one before it may still wait for its turn
-  target.frame = requestAnimationFrame(() => { const stick = nearBottom(); target.innerHTML = markdown(source); if (stick) toBottom(true); });
+  target.frame = requestAnimationFrame(() => { const stick = nearBottom(); draw(target, source); if (stick) toBottom(true); });
+}
+/* Only the parts that changed are drawn again. A click on a finished part counts, also while the rest is still coming in */
+function draw(target, source) {
+  const next = el('div'); next.innerHTML = markdown(source);
+  const parts = [...next.children];
+  parts.forEach((p, i) => { const old = target.children[i]; p.source = p.outerHTML; if (!old) target.append(p); else if (old.source !== p.source) old.replaceWith(p); });
+  while (target.children.length > parts.length) target.lastChild.remove();
 }
 
 const RANGE = /^(?:(?:'[^'!]+'|[^\s'!`]+)!)?\$?[A-Z]{1,3}\$?\d{1,7}(?::\$?[A-Z]{1,3}\$?\d{1,7})?$/;
@@ -114,7 +121,8 @@ function markdown(src) {
     if (l.startsWith('```')) {
       const code = []; i++;
       while (i < lines.length && !lines[i].startsWith('```')) code.push(lines[i++]);
-      i++; out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`); continue;
+      const copy = i < lines.length ? '<button type="button" class="icon copy" title="Copy" aria-label="Copy"><svg><use href="#i-copy"/></svg></button>' : '';  // once the code is complete
+      i++; out.push(`<div class="codebox">${copy}<pre><code>${esc(code.join('\n'))}</code></pre></div>`); continue;
     }
     if (/^#{1,6} /.test(l)) { out.push(`<h3>${inline(l.replace(/^#+ /, ''))}</h3>`); i++; continue; }
     if (l.trim().startsWith('|') && /^\s*\|[\s:|-]+\|?\s*$/.test(lines[i + 1] || '')) {
@@ -145,6 +153,10 @@ function markdown(src) {
 document.addEventListener('click', e => {
   const r = e.target.closest?.('[data-ref]');
   if (r) XL.go(r.dataset.ref).catch(e => toast(e.code ? 'This range is not in the workbook' : e.message));
+  const copy = e.target.closest?.('.copy');
+  if (copy) navigator.clipboard.writeText(copy.nextElementSibling.textContent).then(() => {
+    copy.replaceChildren(icon('check')); setTimeout(() => copy.replaceChildren(icon('copy')), 1500);
+  }, () => toast('Could not copy. Select the text and press Ctrl+C.'));
 });
 const refLink = ref => { const b = el('button', 'ref', ref); b.type = 'button'; b.dataset.ref = ref; return b; };
 
@@ -315,7 +327,7 @@ const stop = () => { for (const c of [...cards]) c(); send({ t: 'stop' }); worki
 $('composer').onsubmit = e => { e.preventDefault(); busy ? stop() : submit(input.value.trim()); };
 input.oninput = () => { sync(); Skills.show(); };
 input.onkeydown = e => { if (Skills.key(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy && ready) submit(input.value.trim()); } };
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.cal, select:open')) { if (!$('connect').hidden) Dbx.close(); else if (!$('history').hidden) $('history').hidden = true; else if (!$('settings').hidden) Settings.close(); else if (!$('form').hidden) $('form').hidden = true; else if (busy) stop(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.cal, select:open')) { if (!$('update').hidden) { if (!Update.running()) Update.close(); } else if (!$('connect').hidden) Dbx.close(); else if (!$('history').hidden) $('history').hidden = true; else if (!$('settings').hidden) Settings.close(); else if (!$('form').hidden) $('form').hidden = true; else if (busy) stop(); } });
 $('ctx').onclick = () => addQuote();
 
 /* Quote: attach the selected range to the next message (right-click menu, ribbon, Ctrl+Alt+Q, or the chip) */
@@ -428,5 +440,6 @@ XL.start({
   onBusy: () => { if (busy || Auto.isRunning()) toast('Excel is waiting for you: finish typing in the cell, or close the open window'); },
 }).then(ok => {
   if (!ok) { $('offline').hidden = false; $('offline').replaceChildren(el('b', '', 'Open this pane in Excel'), el('span', '', 'This page only works inside Excel on your computer.')); return; }
-  showSelection(); Auto.show(); connect();
+  showSelection(); Auto.show();
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', connect); else connect();  // the scripts below this one take messages too
 });

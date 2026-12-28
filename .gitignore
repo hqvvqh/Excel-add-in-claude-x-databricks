@@ -28,3 +28,6 @@ token_cache*.json
 *.csv
 *.parquet
 !Claude x Databricks.xll
+
+# A new version on its way in: server/update.py
+.update/

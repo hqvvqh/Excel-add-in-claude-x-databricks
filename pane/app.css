@@ -51,6 +51,8 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .reply ul, .reply ol { padding-left: 20px; } .reply li + li { margin-top: 4px; }
 .reply code { font: 12px/1.5 Consolas, monospace; background: var(--oat); border-radius: 4px; padding: 1px 4px; }
 .reply pre { background: var(--oat); border-radius: 8px; padding: 10px; overflow-x: auto; } .reply pre code { background: none; padding: 0; }
+.codebox { display: grid; grid-template-columns: minmax(0, 1fr); } .codebox > * { grid-area: 1 / 1; margin: 0; } .codebox pre { padding-right: 40px; }
+.copy { justify-self: end; align-self: start; position: sticky; top: 4px; z-index: 1; margin: 4px; width: 28px; height: 28px; background: var(--oat); } .copy:hover { background: var(--line); } .copy svg { width: 16px; height: 16px; }  /* stays in view next to long code */
 .scroll { overflow-x: auto; }
 .reply table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
 .reply th { text-align: left; font-weight: 600; } .reply th, .reply td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -249,4 +251,11 @@ blockquote { margin: 0 0 6px; padding: 0 0 0 9px; border-left: 2px solid var(--c
 .fact { display: flex; align-items: flex-start; gap: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 7px 4px 7px 12px; } .fact span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .fact small { display: block; } .fact .icon { width: 26px; height: 26px; } .fact .icon svg { width: 14px; height: 14px; }
 .addrow { display: flex; gap: 8px; } .tick { display: flex; gap: 10px; align-items: flex-start; } .tick input { accent-color: var(--clay); margin: 4px 0 0; } .tick small { display: block; }
 #remote { margin: 0 max(12px, (100% - 728px) / 2) 14px; } #remote .btn { align-self: flex-start; }
+/* a new version of the add-in */
+#news { display: flex; align-items: center; gap: 10px; background: var(--clay-soft); border-radius: 10px; padding: 7px 6px 7px 12px; margin: 0 max(12px, (100% - 728px) / 2) 10px; } #news span { flex: 1; } #news b { font-weight: 600; } #news .icon { width: 26px; height: 26px; } #news .icon svg { width: 14px; height: 14px; }
+#btn-settings { position: relative; } #btn-settings.new::after { content: ''; position: absolute; top: 5px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--clay); }
+#update { position: fixed; inset: 0; background: var(--ivory); z-index: 6; overflow: auto; padding: 8px max(16px, (100% - 720px) / 2) 28px; display: flex; flex-direction: column; gap: 14px; animation: rise .22s var(--ease); }
+#update > * { flex: none; } #update .data-head { margin: 0; min-height: 32px; } #update p { color: var(--slate-2); } #update .oops { color: var(--bad); } #update small { color: var(--slate-3); font-size: 12px; } #update .setup { margin: 0; }
+#update pre { margin: 8px 0 0; font: 11px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; } #update summary { color: var(--slate-2); cursor: pointer; }
+.track { height: 6px; border-radius: 6px; background: var(--oat-2); overflow: hidden; } .track i { display: block; height: 100%; background: var(--clay); border-radius: 6px; transition: width .4s; }
 ::picker(select), #skills { scrollbar-width: thin; scrollbar-color: #D9D6CC transparent; }

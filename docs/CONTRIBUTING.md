@@ -14,16 +14,16 @@ Everything runs on the user's computer. The assistant is a local server on `http
 | Folder | What is in it |
 |---|---|
 | `addin/` | The .xll, in C# (Excel-DNA, .NET Framework 4.8). `AddIn.cs`: buttons, Ctrl+Alt+Q and one pane per Excel window. `Pane.cs`: the web page in the pane (WebView2) and the keyboard fixes. `Server.cs`: starts the assistant. `Bridge.cs`: carries out what the page asks for, on Excel's own thread, and waits while Excel is busy. `Steps.cs`: every step there is. |
-| `pane/` | The page, without a framework. `bridge.js` gives the steps of the .xll the shape of Office.js (`Excel.run`, `load`, `sync`). `excel.js`: everything that touches the workbook. `auto.js`: Auto tables. `connect.js`: the two ways to connect to Databricks. `app.js`: the chat. `more.js`: skills menu, settings, permission cards, Remote Control. `pick.js`: dropdowns and calendars. |
-| `server/` | The assistant. `main.py`: FastAPI, one Claude Code session per pane over `/ws`, the tools, and the permission rules in `Pane.gate`. `connection.py`: the sign-in to Databricks. `db.py`: read-only queries. `explain.py`: SQL errors in plain words. `prefs.py`: model, permissions, instructions, memory. `prompt.md`: the system prompt. |
-| `setup/` | `Install.cmd` and `Uninstall.cmd` start the scripts in here. `install.ps1` does the work. `window.ps1` is the window around it: it reads the output of `install.ps1 -Window`, so a new step or text there needs a look here too. |
+| `pane/` | The page, without a framework. `bridge.js` gives the steps of the .xll the shape of Office.js (`Excel.run`, `load`, `sync`). `excel.js`: everything that touches the workbook. `auto.js`: Auto tables. `connect.js`: the two ways to connect to Databricks. `app.js`: the chat. `more.js`: skills menu, settings, permission cards, Remote Control. `update.js`: new versions. `pick.js`: dropdowns and calendars. |
+| `server/` | The assistant. `main.py`: FastAPI, one Claude Code session per pane over `/ws`, the tools, and the permission rules in `Pane.gate`. `connection.py`: the sign-in to Databricks. `db.py`: read-only queries. `update.py`: the version, and getting a newer one. `explain.py`: SQL errors in plain words. `prefs.py`: model, permissions, instructions, memory. `prompt.md`: the system prompt. |
+| `setup/` | `Install.cmd` and `Uninstall.cmd` start the scripts in here. `install.ps1` does the work. `window.ps1` is the window around it: it reads the output of `install.ps1 -Window`, so a new step or text there needs a look here too. `update.ps1` puts a new version in place, or the old one back. |
 | `docs/` | The guides, in English (`en`) and Vietnamese (`vi`), and their pictures. |
 | `test/` | See below. |
 | `home/` | Made on each computer, never in git: settings, the encrypted Databricks connection, the working folder of the chats. |
 
 The setup of the Auto tables lives in the workbook (custom XML part `urn:claude-x-databricks`). A mark in the comment of the Excel table finds it again after a rename.
 
-Errors that nobody expected are in `server.log` (the assistant) and in `%LOCALAPPDATA%\Claude x Databricks`: `addin.log` (the .xll) and `setup.log` (the installer).
+Errors that nobody expected are in `server.log` (the assistant) and in `%LOCALAPPDATA%\Claude x Databricks`: `addin.log` (the .xll) and `setup.log` (the installer). `update.log` in the folder of the add-in is about the last update.
 
 ## Build
 
@@ -45,9 +45,9 @@ runs everything that needs no Excel, no Databricks and no Claude account. It use
 
 | | |
 |---|---|
-| `test_*.py` | The assistant: SQL guard, error texts, permission rules, who may connect, Stop, going from chat to chat, what the tools pass on, installing Claude Code and signing in to Claude, both ways to connect to Databricks. `test_docs.py`: the links and pictures of the guides |
+| `test_*.py` | The assistant: SQL guard, error texts, permission rules, who may connect, Stop, going from chat to chat, what the tools pass on, installing Claude Code and signing in to Claude, both ways to connect to Databricks, updating (with `update.ps1`, on Windows). `test_docs.py`: the links and pictures of the guides |
 | `fill_test.js` | Loading data into tables, on a stand-in for Excel (`mock-excel.js`). With `addin`: through the C# code, on the made-up Excel in `addin/test` |
-| `pane_test.js` | The page in a browser: `chat_test.js`, `connect_test.js`, `form_test.js`, `run_test.js` |
+| `pane_test.js` | The page in a browser: `chat_test.js`, `connect_test.js`, `form_test.js`, `run_test.js`, `update_test.js` |
 
 **Look at the page without Excel:** `python test/serve.py --demo`, then open http://localhost:47831/mock. It comes with a made-up workbook and a made-up Databricks (any workspace address, token `dapi-good`). Without `--demo` it uses your own Claude Code and Databricks.
 
@@ -63,7 +63,13 @@ The pictures are not screenshots of a real Excel. `node test/pictures/make.js` d
 
 ## Release
 
-1. Raise `<Version>` in `addin/AddIn.csproj` and write what changed in [CHANGELOG.md](CHANGELOG.md).
-2. Build, run `python test/all.py`, and `python test/self_test.py` on a computer with Excel.
-3. Commit and merge into `main`. The download link in the guides gives the ZIP file of that branch, and `.gitattributes` keeps the tests and the C# code out of it.
-4. Make a release on GitHub, so that people can still find the older versions.
+1. Raise `VERSION` in `server/update.py` and write what changed in [CHANGELOG.md](CHANGELOG.md). Only when something in `addin/` changed: raise `<Version>` in `addin/AddIn.csproj` too, and build. An update with another .xll has to wait until Excel is closed, so do not build without a reason.
+2. Run `python test/all.py`, and `python test/self_test.py` on a computer with Excel.
+3. Commit and merge into `main`.
+4. On GitHub: **Releases > Draft a new release**. The tag is `v` and the version, for example `v2.3.0`, on `main`. Write what is new for users: they read this text in the pane. Click **Publish release**.
+
+Then `.github/workflows/release.yml` tests that version, and adds two files to the release: `Claude-x-Databricks.zip`, which the download link in the guides gives (`.gitattributes` keeps the tests and the C# code out of it), and `latest.json`, in which every add-in reads what is new. That takes a few minutes, in which the download link gives an error. When a test fails, there are no files, and nobody gets the new version.
+
+**From then on it reaches every user by itself**, so be careful with who can publish a release: two-factor sign-in for everyone with write access. To try a version yourself first, tick **Set as a pre-release**: no add-in looks at those. A version that turns out to be bad cannot be called back. Publish a higher one with the fix.
+
+A folder with a `.git` folder in it is never updated: there the pane says that you use `git pull`.

@@ -16,6 +16,7 @@ import socket as net
 import subprocess
 import sys
 import threading
+import time
 import uuid
 import warnings
 from pathlib import Path
@@ -23,6 +24,11 @@ from pathlib import Path
 if os.environ.get("CLAUDECODE"):  # started from inside a Claude Code session: do not inherit it
     for k in [k for k in os.environ if k.startswith(("CLAUDE", "ANTHROPIC"))]:
         del os.environ[k]
+
+import update
+
+if __name__ == "__main__":
+    update.hold()
 
 import uvicorn
 from claude_agent_sdk import (
@@ -121,6 +127,59 @@ DOWNLOADS = Path.home() / ".claude" / "downloads"  # where that script keeps the
 helper = None  # the installation or the sign-in that runs now. It has no window: the pane shows how it goes
 
 
+upgrading = None    # the task that gets a new version of the add-in
+one_upgrade = asyncio.Lock()
+left_over = False   # a new version is ready since before this assistant started
+
+
+async def upgrade(later=False):
+    """Get the new version. After that update.ps1 stops this assistant and starts the new one, so nothing else may be going on.
+    later: nobody asked for it, so it says nothing and installs when Excel is closed."""
+    async def show(**more):
+        for p in list(PANES):
+            with contextlib.suppress(Exception):  # closed at this moment
+                await p.send(t="version", **update.view(), **more)
+
+    def busy():
+        return bool(Pane.on_remote or any(p.jobs or p.turn and not p.turn.done() for p in PANES))
+    async with one_upgrade:
+        if not later and busy():
+            return await show(busy="Claude or an auto table is still working, here or in another Excel window. Try again when it is done.")
+        try:
+            if update.state().get("state") == "waiting":
+                if not later and not update.state()["excel"]:
+                    update.hurry()
+            else:
+                job = asyncio.create_task(asyncio.to_thread(update.download, later))
+                while not job.done():
+                    await asyncio.wait({job}, timeout=0.3)
+                    if not later:
+                        await show()
+                update.install(*job.result(), later=later or busy())
+        except Exception as e:
+            if not later:
+                update.failed(e)
+        await show()
+
+
+claude_asked = 0
+
+
+def newest_claude():
+    """Claude Code brings the models, and it does not update itself when only the add-in uses it. The next chat starts with the new one.
+    Once a day; `claude update` follows the settings that a company has for versions."""
+    global claude_asked
+    exe = Path.home() / ".local" / "bin" / "claude.exe"  # from its own installer. Others (WinGet, npm) are updated where they came from
+    if time.time() - claude_asked < 24 * 3600 or helper or not exe.exists() or "DISABLE_AUTOUPDATER" in os.environ:
+        return
+    with contextlib.suppress(OSError):
+        if "DISABLE_AUTOUPDATER" in (Path.home() / ".claude" / "settings.json").read_text(encoding="utf-8"):
+            return
+    claude_asked = time.time()
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        subprocess.run([str(exe), "update"], cwd=HOME, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
+
+
 def end_helper():
     global helper
     old, helper = helper, None
@@ -161,6 +220,7 @@ class Pane:
         self.sent_brief = ""     # instructions and memory this chat already knows
         self.remote = None       # the Claude Code window while the chat is on Remote Control
         self.sign_in = None      # the sign-in to Claude that this pane waits for
+        self.jobs = 0            # what the auto tables tab is waiting for
 
     async def send(self, **msg):
         async with self.send_lock:
@@ -766,6 +826,7 @@ async def socket(ws: WebSocket):
     await ws.accept()
     pane = Pane(ws)
     PANES.add(pane)
+    held = (ROOT / "addin" / "x64" / "WebView2Loader.dll").open("rb")  # update.ps1 waits for this file. Excel holds it too, unless its .xll is a copy in another folder
     jobs = set()
 
     def start(coro):
@@ -812,6 +873,7 @@ async def socket(ws: WebSocket):
 
     async def call(m):
         """The auto tables tab: try a query, or run a saved one. And the connection screen."""
+        pane.jobs += 1
         try:
             if m["op"] == "run":
                 r = await pane.run_job(m["job"])
@@ -828,9 +890,34 @@ async def socket(ws: WebSocket):
             sql = m.get("sql") or (m.get("job") or {}).get("sql") or ""
             wrapped = db.wrap(sql, "")[1] if m["op"] in ("columns", "examples") and not isinstance(e, db.SqlRejected) else 0
             await pane.send(t="reply", rid=m["rid"], error=explain(e, sql, wrapped) | {"stopped": str(e) == STOPPED})
+        finally:
+            pane.jobs -= 1
+
+    async def news(again):
+        """Which version is this, and is there a newer one? Without an answer from GitHub, only a user who asked hears about it."""
+        global upgrading, left_over
+        said, p, now = None, prefs.load(), update.state().get("state")
+        if left_over:
+            left_over = False
+            upgrading = asyncio.create_task(upgrade())
+            return
+        if again or p["updates"]:
+            asyncio.get_running_loop().run_in_executor(None, newest_claude)
+        if now == "failed" or not now and (again or p["updates"]):
+            await pane.send(t="version", **update.view())
+            try:
+                await asyncio.to_thread(update.check, again)
+            except Exception:
+                said = "GitHub could not be reached. Check the internet connection."
+            else:
+                said = None if update.latest else "This is the newest version."
+                if update.latest and p["updates"] and not now and not update.view()["clone"] and update.latest["version"] != p["update_failed"]:
+                    upgrading = asyncio.create_task(upgrade(later=True))
+                    await asyncio.shield(upgrading)
+        await pane.send(t="version", **update.view(), said=said if again else None)
 
     async def handle(m):
-        global signed_in, helper
+        global signed_in, helper, upgrading
         t = m["t"]
         if t == "answer":
             fut, _ = pane.waiting.get(m["id"], (None, None))
@@ -861,6 +948,16 @@ async def socket(ws: WebSocket):
             start(status())
         elif t == "call":
             start(call(m))
+        elif t == "version":
+            start(news(m.get("again")))
+        elif t == "update" and update.latest and update.state().get("state") in (None, "failed", "waiting"):
+            upgrading = asyncio.create_task(upgrade())  # goes on when this pane is closed
+        elif t == "update_end":
+            now = update.state()
+            if now.get("state") == "failed" and now.get("to"):  # it was installed and did not work: not again, unless the user wants it
+                prefs.save(update_failed=now["to"])
+            update.clear()
+            start(news(False))
         elif t in ("new", "open", "resume"):
             if t == "open":  # show the messages at once; restarting Claude Code takes a few seconds
                 await pane.send(t="transcript", messages=await asyncio.to_thread(transcript, m["session"]))
@@ -900,6 +997,7 @@ async def socket(ws: WebSocket):
         for f, _ in pane.waiting.values():
             f.cancel()
         PANES.discard(pane)
+        held.close()
         pane.end_queries("run", "form", "sign_in")
         if helper and helper is pane.sign_in:
             end_helper()
@@ -922,4 +1020,5 @@ if __name__ == "__main__":
         sys.exit()
     if sys.stdout is None:  # pythonw has no console
         sys.stdout = sys.stderr = open(ROOT / "server.log", "w", encoding="utf-8", buffering=1)
+    left_over = update.resume()
     uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=listen)

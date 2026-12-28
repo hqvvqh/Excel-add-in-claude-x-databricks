@@ -36,13 +36,22 @@ Also needed: Windows 10 (1809 or later) or 11, Excel for Windows, .NET Framework
 - **PowerShell:** `Install.cmd` runs `setup\window.ps1`, the window with the progress, and that runs `setup\install.ps1`. Both with `-ExecutionPolicy Bypass`. A policy that you set through Group Policy goes before that.
 - **AppLocker or App Control:** the assistant is `.venv\Scripts\pythonw.exe` in the folder of the add-in, and Claude Code is `claude.exe` in the user's folder. The installer downloads the packages with `.venv\Scripts\uv.exe`. If that is blocked it uses pip, which takes longer.
 
+## New versions
+
+The add-in updates itself. At most twice a day the assistant reads which version is the latest [release](../../../../releases) on GitHub. It downloads that ZIP file into the folder `.update`, compares its checksum with the one in the release, and installs it when Excel is closed. If the new version does not start, the old one comes back. What happened is in `update.log`.
+
+Once a day it also runs `claude update`, because Claude Code brings the models. That follows your own settings for Claude Code, such as `autoUpdatesChannel`, `minimumVersion` and `DISABLE_UPDATES`.
+
+You want to check each version first? Put a file `home\prefs.json` with the text `{"updates": false}` in the folder that you give to your users. Then the add-in only looks for a new version when a user clicks **Look for a new version**. A user can change this in Settings; to rule that out, block the GitHub addresses below.
+
 ## Addresses that must be open
 
 | For | Address |
 |---|---|
 | Claude Code | `api.anthropic.com`, `claude.ai`, `claude.com`, `platform.claude.com`, `downloads.claude.ai`. The [full list](https://code.claude.com/docs/en/network-config#network-access-requirements) of Anthropic is longer, for example for single sign-on |
 | Databricks | Your workspace, for example `adb-1234567890123456.7.azuredatabricks.net`, port 443 |
-| Only while installing | `pypi.org`, `files.pythonhosted.org`. If Python is missing also `www.python.org` and `cdn.winget.microsoft.com` |
+| New versions of the add-in | `github.com`, `release-assets.githubusercontent.com` |
+| While installing and updating | `pypi.org`, `files.pythonhosted.org`. If Python is missing also `www.python.org` and `cdn.winget.microsoft.com` |
 
 The assistant itself listens on `localhost`, port 47831. During a sign-in with SSO it also listens on one of the ports 8020 to 8024, for at most 5 minutes. Neither can be reached from another computer.
 

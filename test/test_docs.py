@@ -37,7 +37,7 @@ for page in PAGES:
         path, _, anchor = link.partition("#")
         target = (page.parent / path).resolve() if path else page
         if path and ROOT not in target.parents:  # a page of GitHub itself, such as the issues: two folders above the root
-            check(re.fullmatch(r"issues|archive/refs/heads/main\.zip", target.relative_to(ROOT.parent.parent).as_posix()), f"{name}: {link}")
+            check(re.fullmatch(r"issues|releases|releases/latest/download/Claude-x-Databricks\.zip", target.relative_to(ROOT.parent.parent).as_posix()), f"{name}: {link}")
             continue
         check(target.exists(), f"{name}: {link} does not exist")
         if anchor and target.exists():
@@ -50,7 +50,7 @@ for page in sorted((ROOT / "docs" / "vi").glob("*.md")):
     check(pictures[0] == pictures[1], f"docs/vi/{page.name}: not the same pictures as the English page")
     check(headings[0] == headings[1], f"docs/vi/{page.name}: not the same headings as the English page")
 
-version, newest = re.search(r"<Version>(.+?)</Version>", (ROOT / "addin" / "AddIn.csproj").read_text(encoding="utf-8"))[1], re.search(r"^## (.+)$", (ROOT / "docs" / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)[1]
+version, newest = re.search(r'^VERSION = "(.+)"', (ROOT / "server" / "update.py").read_text(encoding="utf-8"), re.M)[1], re.search(r"^## (.+)$", (ROOT / "docs" / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)[1]
 check(version == newest, f"docs/CHANGELOG.md starts with {newest}, but the add-in is {version}")
 
 used = {Path(x).name for p in PAGES for x in links(p) if x.endswith(PICTURE)}

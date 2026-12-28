@@ -1,5 +1,9 @@
 name: Tests
-on: [push, pull_request, workflow_dispatch]
+on:
+  push: { branches: ['**'] }  # not for a tag: release.yml tests that
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 

@@ -13,6 +13,7 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 - Instructions and memory travel in a `<user_settings>` block in the first message, because a resumed chat keeps its old system prompt.
 - Never open a real Remote Control session in tests (`test/serve.py` starts a stand-in).
 - Never put a real workspace address, warehouse, table name or company figure in the repo. Examples use `adb-1234567890123456.7.azuredatabricks.net` and `main.sales.orders`.
+- Updates install by themselves (`server/update.py`, `setup/update.ps1`). The new version runs its own `update.ps1`, with the `home` of the old one: settings and saved setups of older versions must keep working. `.xll` and `addin/` only change with a reason, because then an update has to wait for Excel.
 - The name "Claude x Databricks" is in the registry, in `%LOCALAPPDATA%`, in the setup inside workbooks and in table comments: a new name breaks saved workbooks.
 
 ## What real Excel does (found by testing, keep it this way)

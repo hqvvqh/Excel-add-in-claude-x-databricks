@@ -14,7 +14,7 @@
 
 Bấm **Claude x Databricks** trên thẻ Home, gõ điều bạn muốn rồi nhấn **Enter**. Cứ viết như đang nhắn cho đồng nghiệp, bằng tiếng Việt. Mũi tên nhỏ trên nút này đi thẳng tới **Auto tables** hoặc **Settings**.
 
-Claude biết file nào đang mở và bạn đang chọn ô nào. Vì vậy chỉ cần nói *bảng này* hay *cột này*. Trong câu trả lời có thể có địa chỉ ô như `Sheet1!B5`. Bấm vào đó, Excel sẽ đi tới ô ấy.
+Claude biết file nào đang mở và bạn đang chọn ô nào. Vì vậy chỉ cần nói *bảng này* hay *cột này*. Trong câu trả lời có thể có địa chỉ ô như `Sheet1!B5`. Bấm vào đó, Excel sẽ đi tới ô ấy. Câu query hay đoạn code có biểu tượng ở góc để sao chép.
 
 | Bạn muốn | Ví dụ câu hỏi |
 |---|---|
@@ -112,10 +112,11 @@ Muốn tự tạo skill? [Skill là gì](https://support.claude.com/en/articles/
 
 ## Tùy chỉnh (Settings)
 
-<img src="../images/settings.png" width="406" alt="Màn hình Settings: Databricks, Instructions, Memory và Thinking.">
+<img src="../images/settings.png" width="406" alt="Màn hình Settings: Version, Databricks, Instructions, Memory và Thinking.">
 
 | Mục | Dùng để làm gì |
 |---|---|
+| **Version** (phiên bản) | Bạn đang dùng bản nào. Bản mới [tự được cài](install.md#cập-nhật-bản-mới) |
 | **Databricks** | [Kết nối](connect-databricks.md) của bạn |
 | **Instructions** (chỉ dẫn) | Những điều Claude luôn phải nhớ: đơn vị, định nghĩa, văn phong, ngôn ngữ |
 | **Memory** (ghi nhớ) | Từng điều riêng lẻ. Bạn cũng có thể nói trong chat: *hãy nhớ năm ngân sách của chúng tôi bắt đầu từ tháng 4* |
@@ -125,7 +126,7 @@ Muốn tự tạo skill? [Skill là gì](https://support.claude.com/en/articles/
 | **Remote Control** | Tiếp tục chat [trên điện thoại](#tiếp-tục-trên-điện-thoại) |
 | **This chat** (chat này) | Cho biết chat đã dài đến đâu. Chat dài có thể được tóm tắt lại |
 
-Bạn chọn **mô hình** ở cạnh nút gửi. **Default** hợp với hầu hết công việc.
+Bạn chọn **mô hình** ở cạnh nút gửi. **Default** hợp với hầu hết công việc. Chưa thấy mô hình mới? Hãy mở một chat mới: danh sách này lấy từ Claude Code, được cập nhật mỗi ngày một lần.
 
 ### Tiếp tục trên điện thoại
 

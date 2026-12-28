@@ -15,7 +15,7 @@ It takes about 10 minutes, and you do it once. You don't need admin rights.
 
 ## 1. Download and unpack
 
-1. [Download the ZIP file](../../../../archive/refs/heads/main.zip). Do you use Git? Then clone this repository instead, and go on with step 2, **Install**.
+1. [Download the ZIP file](../../../../releases/latest/download/Claude-x-Databricks.zip). Do you use Git? Then clone this repository instead, and go on with step 2, **Install**.
 2. Find it in your **Downloads** folder. Right-click it and choose **Properties**. Tick **Unblock** at the bottom, then click **OK**.<br>
    Windows blocks files from the internet until you do this. There is no **Unblock**? Then just go on.
 
@@ -66,9 +66,22 @@ A new button is on the right of the **Home** tab. It stays there, also when you 
 
 ## Update to a new version
 
+You do not have to do anything. The add-in downloads a new version by itself and installs it when you close Excel. Your chats, settings and auto tables stay as they are. A line above the message box tells you about it.
+
+<img src="../images/update.png" width="700" alt="Left: a line above the message box says that version 2.4.0 installs when you close Excel. Middle: what is new, with the button Update now. Right: the progress of the update.">
+
+You do not want to wait? Click **What is new**, then **Update now**. It takes about half a minute, and you can go on working in Excel.
+
+- Without the button **Update now**, the part inside Excel is new too. It can only be replaced when Excel is closed.
+- Does something go wrong? Then you keep the version that you had, and the pane tells you why.
+- Claude Code is updated too, once a day. It brings the newest Claude models. You find them in your next chat.
+- You want to decide yourself? Remove the tick at **Settings > Version > Update automatically**.
+
+**By hand**, for version 2.2.0 or when the pane cannot do it:
+
 1. Close Excel.
-2. Download the new ZIP file and **Unblock** it, as above. Extract it **to the same place** as before and let Windows replace the files. Your settings stay. With Git: `git pull`.
-3. Double-click **Install**.
+2. Download the new ZIP file, **Unblock** and extract it, as above. Copy everything from the new folder **Claude x Databricks** into the folder of your add-in, and let Windows replace the files. Your settings stay. With Git: `git pull`.
+3. Double-click **Install** in the folder of your add-in.
 
 ## Remove it
 

@@ -7,7 +7,7 @@
 **Dành thời gian để phân tích, không phải để chép số.**<br>
 Cập nhật báo cáo Excel từ Databricks bằng một nút, rồi hỏi Claude ngay trong cùng một khung.
 
-[Tải về](../../../../archive/refs/heads/main.zip) · [Cài đặt](install.md) · [Hướng dẫn sử dụng](user-guide.md) · [Hỏi đáp và xử lý lỗi](faq.md) · [English](../../README.md)
+[Tải về](../../../../releases/latest/download/Claude-x-Databricks.zip) · [Cài đặt](install.md) · [Hướng dẫn sử dụng](user-guide.md) · [Hỏi đáp và xử lý lỗi](faq.md) · [English](../../README.md)
 
 </div>
 
@@ -62,7 +62,7 @@ Vài câu để thử:
 
 Ba bước, khoảng 10 phút. [Hướng dẫn có hình](install.md) chỉ rõ từng cú bấm.
 
-1. **Giải nén.** [Tải file ZIP](../../../../archive/refs/heads/main.zip). Bấm chuột phải vào file, chọn **Properties**, đánh dấu **Unblock**, bấm **OK**. Bấm chuột phải lần nữa, chọn **Extract All...** và chọn một thư mục để lâu dài.
+1. **Giải nén.** [Tải file ZIP](../../../../releases/latest/download/Claude-x-Databricks.zip). Bấm chuột phải vào file, chọn **Properties**, đánh dấu **Unblock**, bấm **OK**. Bấm chuột phải lần nữa, chọn **Extract All...** và chọn một thư mục để lâu dài.
 2. **Cài.** Mở thư mục mới và bấm đúp vào **Install**.
 3. **Thêm vào Excel.** Trong Excel, vào **File > Options > Add-ins > Go... > Browse...**, nhấn **Ctrl+V** và **Enter**, rồi bấm **OK**. Nút **Claude x Databricks** đã có trên thẻ Home.
 

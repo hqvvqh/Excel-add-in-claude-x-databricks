@@ -1,0 +1,28 @@
+# After "Publish release" on GitHub: test that version, then add the ZIP file and latest.json to the release.
+# Until both are there, no add-in offers the new version. See "Release" in docs/CONTRIBUTING.md
+name: Release
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  files:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          python3 .github/release.py
+          gh release upload "$TAG" Claude-x-Databricks.zip latest.json --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          DATE: ${{ github.event.release.published_at }}
+          NOTES: ${{ github.event.release.body }}

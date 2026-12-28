@@ -7,7 +7,7 @@
 **Spend your time on the analysis, not on copying data.**<br>
 Update your Excel reports from Databricks in one click, then ask Claude about them in the same pane.
 
-[Download](../../archive/refs/heads/main.zip) · [Install](docs/en/install.md) · [User guide](docs/en/user-guide.md) · [Questions and problems](docs/en/faq.md) · [Tiếng Việt](docs/vi/README.md)
+[Download](../../releases/latest/download/Claude-x-Databricks.zip) · [Install](docs/en/install.md) · [User guide](docs/en/user-guide.md) · [Questions and problems](docs/en/faq.md) · [Tiếng Việt](docs/vi/README.md)
 
 </div>
 
@@ -60,7 +60,7 @@ Some things to ask:
 
 Three steps, about 10 minutes. [The guide with pictures](docs/en/install.md) shows each click.
 
-1. **Unpack.** [Download the ZIP file](../../archive/refs/heads/main.zip). Right-click it, choose **Properties**, tick **Unblock**, click **OK**. Then right-click it again, choose **Extract All...** and pick a folder where it can stay.
+1. **Unpack.** [Download the ZIP file](../../releases/latest/download/Claude-x-Databricks.zip). Right-click it, choose **Properties**, tick **Unblock**, click **OK**. Then right-click it again, choose **Extract All...** and pick a folder where it can stay.
 2. **Install.** Open the new folder and double-click **Install**.
 3. **Add it to Excel.** In Excel, go to **File > Options > Add-ins > Go... > Browse...**, press **Ctrl+V** and **Enter**, then click **OK**. The **Claude x Databricks** button is now on the Home tab.
 

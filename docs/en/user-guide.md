@@ -14,7 +14,7 @@
 
 Click **Claude x Databricks** on the Home tab, type what you want and press **Enter**. Write as you would to a colleague, in your own language. The small arrow on that button goes straight to **Auto tables** or **Settings**.
 
-Claude knows which workbook is open and which cells you have selected. So *this table* or *this column* is enough. An answer can hold addresses such as `Sheet1!B5`. Click one, and Excel goes there.
+Claude knows which workbook is open and which cells you have selected. So *this table* or *this column* is enough. An answer can hold addresses such as `Sheet1!B5`. Click one, and Excel goes there. A query or other code has an icon in its corner that copies it.
 
 | You want to | Say for example |
 |---|---|
@@ -112,10 +112,11 @@ You want to make your own? [What are skills](https://support.claude.com/en/artic
 
 ## Settings
 
-<img src="../images/settings.png" width="406" alt="The settings: Databricks, Instructions, Memory and Thinking.">
+<img src="../images/settings.png" width="406" alt="The settings: Version, Databricks, Instructions, Memory and Thinking.">
 
 | Setting | What it is for |
 |---|---|
+| **Version** | Which version you have. New ones [install by themselves](install.md#update-to-a-new-version) |
 | **Databricks** | Your [connection](connect-databricks.md) |
 | **Instructions** | What Claude should always keep in mind: units, definitions, style, language |
 | **Memory** | Single facts. In the chat you can also say *remember that our budget year starts in April* |
@@ -125,7 +126,7 @@ You want to make your own? [What are skills](https://support.claude.com/en/artic
 | **Remote Control** | Go on with the chat [from your phone](#from-your-phone) |
 | **This chat** | How full this chat is. Long chats can be summarised |
 
-You choose the **model** next to the send button. **Default** is right for most work.
+You choose the **model** next to the send button. **Default** is right for most work. A new model is missing? Start a new chat: the list comes from Claude Code, which is updated once a day.
 
 ### From your phone
 
