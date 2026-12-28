@@ -14,7 +14,7 @@ globalThis.fillCases = async ({ where, tell }) => {
 
   async function cases() {
   const cols = ['month', 'store', 'net_sales'], kinds = ['text', 'text', 'number'], used = [{ name: 'from_date', type: 'date', value: '2026-11-01' }];
-  const run = async (job, data, c = cols, k = kinds) => { n++; await XL.run('load_start', { load: n, job, used, columns: c, kinds: k }); await XL.run('load_rows', { load: n, rows: JSON.parse(JSON.stringify(data)) }); return XL.run('load_end', { load: n }); };
+  const run = async (job, data, c = cols, k = kinds) => { n++; await XL.run('load_start', { load: n, job, used, columns: c, kinds: k, by: 'Lan' }); await XL.run('load_rows', { load: n, rows: JSON.parse(JSON.stringify(data)) }); return XL.run('load_end', { load: n }); };
   const job = () => XL.store().jobs.find(j => j.table === 'tblSales'), as = o => XL.saveJob({ ...job(), at: 1, ...o });
   const undo = () => changes.at(-1).undo().then(() => changes.pop());
 
@@ -134,11 +134,21 @@ globalThis.fillCases = async ({ where, tell }) => {
   is('a copy has the same mark', [XL.tableOf(copy, job()).name, XL.tableOf(copy.slice(0, 1), job()).name, XL.tableOf(copy.slice(2), job()) ?? 'none'], ['tblSales', 'tblSales2', 'none']);
   is('a mark of a job that is gone', XL.tableOf([{ name: 'tblSales', mark: 'old1' }], job())?.name, 'tblSales');
 
-  // export, import, create from an import
-  const f = JSON.parse(JSON.stringify((await XL.exportSetup()).data)); await XL.forget(job().key); f.tables.push({ ...f.tables[0], table: 'tblNew', name: 'New' });
-  is('import', await XL.importSetup(JSON.stringify(f)), { linked: 1, missing: 1, same: 0 }); await run(XL.store().jobs.find(j => j.create), [['2026-11', '009', 2]]); is('imported table created', await size('tblNew'), 2);
-  is('import, the same file again', await XL.importSetup(JSON.stringify({ ...f, type: 'older-auto-tables' })), { linked: 0, missing: 0, same: 2 });
-  is('bad file', await XL.importSetup('{}').catch(e => e.message), 'This is not an auto tables setup file');
+  // several people have the file open: a run or a change here leaves alone what a colleague changed meanwhile
+  const other = edit => Excel.run(async c => { const x = c.workbook.ask('setup.get'); await c.sync(); const s = JSON.parse(x.value); edit(s); c.workbook.do('setup.set', JSON.stringify(s)); });
+  const theirs = s => { const j = s.jobs.find(j => j.table === 'tblSales'); Object.assign(j, { sql: 'select 2', name: 'New name' }); s.params.find(p => p.name === 'to_date').value = 'yesterday'; }, now = () => { const { sql, name, by } = job(); return [sql, name, by, XL.store().params.map(p => p.value)]; };
+  await as({ by: 'Minh' }); const mine = job(), period = XL.store().params.map(p => p.name); await other(theirs); is('a colleague changed it, this page does not know yet', job().sql, mine.sql);
+  await run(mine, nov); is('run keeps their query', now(), ['select 2', 'New name', 'Lan', ['prev_month_start', 'yesterday']]); is('run is saved', [job().rows, job().at > 1], [3, true]);
+  await undo(); is('undo of the run too', now(), ['select 2', 'New name', 'Minh', ['prev_month_start', 'yesterday']]);
+  await other(s => { s.jobs[0].sql = 'select 3'; }); await XL.saveParam({ name: 'from_date', type: 'date', value: 'month_start' }); is('so does a new period', now(), ['select 3', 'New name', 'Minh', ['month_start', 'yesterday']]); is('parameters stay in their order', XL.store().params.map(p => p.name), period);
+  await other(s => { s.jobs[0].mode = 'append'; }); await Promise.all([XL.saveJob({ key: mine.key, name: 'A' }), XL.saveJob({ key: mine.key, keys: ['Store'] }), XL.saveParam({ name: 'x', type: 'text', value: '1' })]); is('changes at the same moment', [job().name, job().keys, job().mode, XL.store().params.length], ['A', ['Store'], 'append', 3]);
+  await other(s => { s.jobs = []; }); await run({ ...mine, mode: 'replace' }, nov); is('unlinked by them stays unlinked', XL.store().jobs.length, 0); await undo(); is('also after undo', XL.store().jobs.length, 0);
+  await XL.saveJob(mine);
+
+  // its table is not in this workbook: setups that were imported with version 2.4 or older
+  await XL.saveJob({ key: 'old', name: 'New', table: 'tblNew', create: true, sql: 'select 1', map: { month: 'Month', store: 'Store', net_sales: 'Net sales' }, mode: 'replace', keys: [] }); const made2 = () => XL.store().jobs.find(j => j.key === 'old');
+  await run(made2(), [['2026-11', '009', 2]]); is('its table is created', [await size('tblNew'), 'create' in made2(), made2().rows], [2, false, 1]);
+  await undo(); is('created, undo', [(await XL.listTables()).some(t => t.name === 'tblNew'), made2().create, 'at' in made2()], [false, true, false]); await XL.forget('old');
 
   // reading
   await XL.run('write', { sheet: 'Report', cell: 'A5', values: [['Grand total', '=SUM(Nowhere)', 5]] });

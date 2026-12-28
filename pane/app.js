@@ -375,7 +375,7 @@ function tab(name) {
   for (const t of ['chat', 'data']) $('tab-' + t).ariaSelected = String(t === name);
   $('data').hidden = name !== 'data'; $('chat').hidden = name !== 'chat' || ready === false; $('setup').hidden = name !== 'chat' || ready !== false;
   $('btn-new').hidden = $('btn-history').hidden = $('btn-settings').hidden = ready === false;
-  if (name === 'data') Auto.show();
+  if (name === 'data') { Auto.show(); Auto.look().catch(() => {}); }
 }
 /* From the ribbon: straight to Auto tables or Settings. When the pane has only just opened, this waits until the page knows whether Claude Code is ready */
 let goal = null;
@@ -388,9 +388,6 @@ function goTo(place) {
 }
 $('tab-chat').onclick = () => tab('chat'); $('tab-data').onclick = () => tab('data');
 $('btn-add').onclick = () => Dbx.ready() ? Auto.edit() : Dbx.open();
-$('btn-export').onclick = () => Auto.exportFile();
-$('btn-import').onclick = () => $('file').click();
-$('file').onchange = async e => { await Auto.importFile(e.target.files[0]); e.target.value = ''; };
 $('btn-history').onclick = () => { $('history-list').replaceChildren(el('p', 'none', 'Loading…')); $('history').hidden = false; send({ t: 'history' }); $('close-history').focus(); };
 $('close-history').onclick = () => { $('history').hidden = true; };
 function showHistory(items) {
@@ -441,7 +438,7 @@ function showSetup(s, problem) {
 /* ---------- start ---------- */
 $('btn-start').onclick = () => Excel.startServer();
 XL.start({
-  onSelection: s => { selection = s; showSelection(); }, onQuote: addQuote, onGo: goTo, onWorkbook: () => Auto.show(),
+  onSelection: s => { selection = s; showSelection(); Auto.look().catch(() => {}); }, onQuote: addQuote, onGo: goTo, onWorkbook: () => Auto.show(),
   onBusy: () => { if (busy || Auto.isRunning()) toast('Excel is waiting for you: finish typing in the cell, or close the open window'); },
 }).then(ok => {
   if (!ok) { $('offline').hidden = false; $('offline').replaceChildren(el('b', '', 'Open this pane in Excel'), el('span', '', 'This page only works inside Excel on your computer.')); return; }

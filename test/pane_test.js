@@ -1,6 +1,6 @@
 /* The tests of the pane, in a browser without a window: node test/pane_test.js [file ...] */
 const fs = require('fs'), path = require('path'), { demo, connect } = require('./demo.js');
-const files = process.argv.slice(2), all = ['chat_test.js', 'attach_test.js', 'connect_test.js', 'form_test.js', 'run_test.js', 'update_test.js'];
+const files = process.argv.slice(2), all = ['chat_test.js', 'attach_test.js', 'connect_test.js', 'form_test.js', 'run_test.js', 'team_test.js', 'update_test.js'];
 demo(async (browser, url) => {
   let failed = 0;
   for (const f of files.length ? files : all) {

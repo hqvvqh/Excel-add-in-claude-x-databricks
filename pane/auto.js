@@ -65,17 +65,24 @@ const Auto = (() => {
   }
 
   async function setPeriod(a, b, keep = null) {
-    await XL.saveParam({ name: FROM, type: 'date', value: a });
-    await XL.saveParam({ name: TO, type: 'date', value: b });
+    await XL.saveParam({ name: FROM, type: 'date', value: a }, { name: TO, type: 'date', value: b });
     choice = keep; show();
   }
   const span = (a, b) => Promise.all([a, b].map(v => XL.resolveDate(v))).then(d => d.map(dmy).join(' to '));
   const periodSaved = () => XL.store().params.some(p => p.name === FROM) && XL.store().params.some(p => p.name === TO);
 
   /* ---------- list ---------- */
-  let turn = 0;
+  let turn = 0, seen = '';  // seen: the setup that the list shows now
+  const setup = () => { const { jobs, params } = XL.store(); return JSON.stringify([jobs.map(XL.setupOf), params]); };
+  /* Did a colleague who has the same file open change something, or run a table? Excel does not tell, so this looks when the user comes to the list, and at each click in the workbook */
+  async function look() {
+    if (running || $('data').hidden) return;
+    const was = JSON.stringify(XL.store());
+    await XL.readSetup();
+    if (JSON.stringify(XL.store()) !== was) show();
+  }
   async function show() {
-    const mine = ++turn, { jobs, params } = XL.store();
+    const mine = ++turn, shows = setup(), { jobs, params } = XL.store();
     $('data-count').hidden = !jobs.length; $('data-count').textContent = jobs.length;
     if ($('data').hidden) return;
     const val = n => params.find(p => p.name === n)?.value;
@@ -84,7 +91,7 @@ const Auto = (() => {
       const a = val(FROM), b = val(TO);
       const kind = choice || Object.keys(PERIODS).find(k => PERIODS[k][1] === a && PERIODS[k][2] === b)
         || (/-01$/.test(a) && lastDay(a.slice(0, 7)) === b ? 'month' : 'custom');
-      const now = await XL.resolveFor(`:${FROM} :${TO}`).catch(() => []), at = i => now[i]?.value;
+      const days = await XL.resolveFor(`:${FROM} :${TO}`).catch(() => []), at = i => days[i]?.value;
       const card = el('section', 'period', field('Data period', pick(await Promise.all(Object.entries(PERIODS).map(async ([k, v]) => [k, v[0], v[1] && await span(v[1], v[2])])), kind, k => {
         if (PERIODS[k][1]) return setPeriod(PERIODS[k][1], PERIODS[k][2]);
         const ym = (at(0) || Pick.iso(new Date())).slice(0, 7);  // start from the period shown now, never from an empty field
@@ -103,9 +110,9 @@ const Auto = (() => {
       const s = state.get(j.key) || {};
       const now = await XL.resolveFor(j.sql).catch(e => e);
       const stale = now instanceof Error ? now.message : j.at && now.length && JSON.stringify(now) !== JSON.stringify(j.used) ? 'Not run for this period yet' : null;
-      const when = j.at ? `${vn(j.rows)} rows, last run ${new Date(j.at).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}` : 'Never run';
+      const when = j.at ? `${vn(j.rows)} rows, last run ${new Date(j.at).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}${j.by ? ` by ${j.by}` : ''}` : 'Never run';
       const still = b => { b.disabled = !!s.busy; return b; };
-      const go = s.busy ? btn('Stop', 'btn', stopRun) : btn('Run', 'btn', () => run([j])); go.disabled = running && !s.busy || halted && running;
+      const go = s.busy ? btn('Stop', 'btn', stopRun) : btn('Run', 'btn', () => run([j], seen)); go.disabled = running && !s.busy || halted && running;
       rows.push(el('div', 'item', el('div', 'top', el('b', '', j.name), go),
         s.busy ? el('small', 'going', s.busy) : s.error ? el('small', 'bad', s.error) : s.note ? el('small', 'warn', s.note) : j.create ? el('small', 'warn', `Table ${j.table} is not in this workbook. Run creates it, or press Edit to use another table.`) : el('small', stale ? 'warn' : '', stale || when),
         el('div', 'acts', j.create ? null : btn('Open table', 'link', () => XL.goTable(j).catch(e => toast(friendly(e)))),
@@ -114,13 +121,13 @@ const Auto = (() => {
           still(btn('Unlink', 'link', () => unlink(j))))));
     }
     if (mine !== turn) return;  // a newer redraw has started
+    seen = shows;
     if (!jobs.length) rows.push(el('div', 'none', el('p', '', 'Link an Excel table to a Databricks query. Every week or month, pick the period and press Run.')));
     $('auto-top').replaceChildren(...box);
     $('auto-list').replaceChildren(...rows);
-    $('btn-export').hidden = !jobs.length;
     $('run-all').hidden = jobs.length < 2; $('run-all').disabled = halted && running;
     $('run-all').textContent = running ? (halted ? 'Stopping…' : 'Stop') : `Run all ${jobs.length} tables`;
-    $('run-all').onclick = () => running ? stopRun() : run(jobs);
+    $('run-all').onclick = () => running ? stopRun() : run(jobs, seen);
   }
 
   async function unlink(j) {
@@ -131,19 +138,25 @@ const Auto = (() => {
     show();
   }
 
-  /* Up to 3 queries at a time; the tables are written one after the other */
-  async function run(jobs) {
+  /* Up to 3 queries at a time; the tables are written one after the other. shown: the setup that the user saw when pressing Run */
+  async function run(jobs, shown) {
     if (busy) return toast('Wait for the current request in Chat to finish first');
     if (!$('remote').hidden) return toast('This workbook is on Remote Control. Bring the chat back first');
     if (running) return;
-    running = true; halted = false; setTarget($('auto-log')); $('auto-log').replaceChildren();
+    running = true; halted = false;
+    if (shown) {
+      await XL.readSetup().catch(() => {});
+      if (setup() !== shown) { running = false; show(); return toast('Someone else changed the auto tables just now. Check them, then run again'); }
+    }
+    setTarget($('auto-log')); $('auto-log').replaceChildren();
+    const { params } = XL.store();  // one period for all tables, also when a colleague changes it meanwhile
     let ok = 0;
     const waiting = [...jobs], lane = async () => {
       for (let j; !halted && (j = waiting.shift());) {
         const job = XL.store().jobs.find(x => x.key === j.key); if (!job) continue;  // unlinked while it was waiting
         state.set(j.key, { busy: 'Waiting for Databricks…' }); show();
         try {
-          const r = await call('run', { job });
+          const r = await call('run', { job, used: await XL.resolveFor(job.sql, params) });
           state.set(j.key, r.written ? {} : { note: r.note || r.reason }); ok += r.written ? 1 : 0;
         } catch (e) { state.set(j.key, e.info?.stopped ? { note: 'Stopped, the table was left as it was' } : { error: e.message, ...e.info }); }
         show();
@@ -192,11 +205,14 @@ const Auto = (() => {
   /* ---------- add / edit ---------- */
   async function edit(job) {
     let tables = await XL.listTables();
+    await XL.readSetup();
+    if (job && !(job = XL.store().jobs.find(j => j.key === job.key))) { show(); return toast('Someone else unlinked this auto table'); }
     const f = { key: null, name: '', sql: '', map: null, mode: 'key', keys: [], ...job };
     f.table = (job && XL.tableOf(tables, job) || tables.find(t => t.selected) || tables[0])?.name;
     let fills = [];  // parts of the screen that wait for the example values
     let sample = null, note = null, fail = null, modeSet = false, showSpare = false, held = {}, kept = new Map(), guessed = new Set();  // held: what the Excel table contains now
-    const extra = Object.fromEntries(XL.store().params.map(p => [p.name, p]));
+    const extra = Object.fromEntries(XL.store().params.map(p => [p.name, p])), given = { ...extra };
+    let before = job && JSON.stringify(XL.setupOf(job));  // to see whether a colleague changes it meanwhile
     const page = $('form');
     const close = () => { send({ t: 'stop_check' }); page.hidden = true; $('btn-add').focus(); };
     const table = () => tables.find(t => t.name === f.table);
@@ -214,7 +230,8 @@ const Auto = (() => {
       for (const n of names) if (!extra[n]) extra[n] = { name: n, type: [FROM, TO].includes(n) ? 'date' : 'text', value: n === FROM ? 'prev_month_start' : n === TO ? 'prev_month_end' : '' };
       const empty = names.find(n => String(extra[n].value ?? '').replace(/^cell:/, '') === '');
       if (empty) throw new Error(`Parameter “${empty}” has no value. Fill it in below the query`);
-      for (const n of names) await XL.saveParam(extra[n]);
+      const mine = names.filter(n => extra[n] !== given[n]);  // the others can have been changed by a colleague meanwhile
+      if (mine.length) await XL.saveParam(...mine.map(n => given[n] = extra[n]));
       const params = await XL.resolveFor(f.sql), [got, now] = await Promise.all([call('columns', { sql: f.sql, params }), XL.tableSample(f.table)]);
       const twice = got.columns.find((c, i) => got.columns.indexOf(c) !== i);
       if (twice) throw Object.assign(new Error(), { info: { title: `Two columns are both named “${twice}”`, text: `Give one of them another name, for example: b.${twice} AS ${twice}_2` } });
@@ -245,11 +262,14 @@ const Auto = (() => {
       await refresh();
       const lost = Object.values(f.map).find(h => h && h !== NEW && !table().headers.includes(h));
       if (lost) { sample = null; throw new Error(`The table no longer has the column “${lost}”. Check the query again to match the columns`); }
+      await XL.readSetup();
+      const now = job && XL.store().jobs.find(j => j.key === job.key), text = now && JSON.stringify(XL.setupOf(now));
+      if (text !== before) { before = text; throw new Error('Someone else changed this auto table while this screen was open. Close the screen to keep that version, or save again to replace it with yours'); }
       const add = sample.columns.filter(c => f.map[c] === NEW), taken = new Set(table().headers.map(h => h.toLowerCase()));
       const names = add.map(c => { let n = c; for (let i = 2; taken.has(n.toLowerCase()); i++) n = `${c} ${i}`; taken.add(n.toLowerCase()); return n; });
       if (add.length) await XL.addColumns(f.table, names);
       add.forEach((c, i) => { f.map[c] = names[i]; });  // not before: when there is no room for them, the user makes room and saves again
-      const j = await XL.saveJob({ ...f, create: false, key: f.key || XL.newKey(), name: f.name.trim() || f.table });
+      const j = await XL.saveJob({ ...XL.setupOf(f), create: false, key: f.key || XL.newKey(), name: f.name.trim() || f.table });
       close(); show();
       if (andRun) run([j]); else toast('Saved in this workbook. Press Ctrl+S to keep it');
     }
@@ -381,17 +401,5 @@ const Auto = (() => {
     page.querySelector('select, button')?.focus();
   }
 
-  async function exportFile() {
-    try { const r = await call('export', await XL.exportSetup()); toast(`Saved to Downloads: ${r}`); } catch (e) { toast(e.message); }
-  }
-  async function importFile(file) {
-    if (!file) return;
-    try {
-      const r = await XL.importSetup(await file.text());
-      toast([r.linked && `${r.linked} linked`, r.missing && `${r.missing} need a table`, r.same && `${r.same} already here`].filter(Boolean).join(', ') || 'The file has no auto tables');
-      show();
-    } catch (e) { toast(e.message); }
-  }
-
-  return { show, writing, edit, exportFile, importFile, periodize, isRunning: () => running };
+  return { show, look, writing, edit, periodize, isRunning: () => running };
 })();

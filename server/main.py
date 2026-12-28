@@ -7,6 +7,8 @@ websocket and wait for the pane's answer.
 import asyncio
 import base64
 import contextlib
+import functools
+import getpass
 import itertools
 import json
 import os
@@ -268,7 +270,7 @@ class Pane:
             raise RuntimeError(f"The query returns more than {db.MAX_ROWS:,} rows. Aggregate or filter it first.")
         n = next(self.ids)
         try:
-            await self.excel("load_start", load=n, job=job, used=used, columns=cols, kinds=kinds)
+            await self.excel("load_start", load=n, job=job, used=used, columns=cols, kinds=kinds, by=await asyncio.to_thread(user_name))
             for i in range(0, len(rows), CHUNK):
                 await self.excel("load_rows", load=n, rows=rows[i:i + CHUNK])
             return await self.excel("load_end", load=n)
@@ -761,24 +763,14 @@ def caps(info):
                                          "efforts": m.get("supportedEffortLevels") or []} for m in info.get("models") or []]}
 
 
-def downloads():
-    """The user's Downloads folder, also when it was moved to another drive."""
-    with contextlib.suppress(ImportError, OSError):
-        import winreg
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
-            return Path(os.path.expandvars(winreg.QueryValueEx(key, "{374DE290-123F-4565-9164-39C4925E467B}")[0]))
-    return Path.home() / "Downloads"
-
-
-def save_setup(name, data):
-    """Write an exported setup to Downloads and show it in Explorer. Returns the file name."""
-    folder = downloads()
-    folder.mkdir(parents=True, exist_ok=True)
-    stem = (re.sub(r'[\\/:*?"<>|]', " ", name).strip() or "Workbook") + " - auto tables"
-    path = next(p for p in (folder / f"{stem}{f' ({i})' if i else ''}.json" for i in itertools.count()) if not p.exists())
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    subprocess.Popen(f'explorer /select,"{path}"')
-    return path.name
+@functools.cache
+def user_name():
+    """Who works on this computer, as Windows shows it. The workbook keeps it with each run of an auto table."""
+    with contextlib.suppress(Exception):  # an account of this computer only, or the company network is out of reach
+        import win32api
+        if name := win32api.GetUserNameEx(3):  # NameDisplay
+            return name
+    return getpass.getuser()
 
 
 # ---------- files in the chat ----------
@@ -966,11 +958,9 @@ async def socket(ws: WebSocket):
         pane.jobs += 1
         try:
             if m["op"] == "run":
-                r = await pane.run_job(m["job"])
+                r = await pane.load(m["job"], m["used"])
             elif m["op"] == "databricks":
                 r = await pane.databricks(**m["with"])
-            elif m["op"] == "export":
-                r = await asyncio.to_thread(save_setup, m["name"], m["data"])
             elif m["op"] == "columns":
                 r = await pane.columns(m["sql"], m["params"], "form")
             else:

@@ -206,7 +206,7 @@ blockquote { margin: 0 0 6px; padding: 0 0 0 9px; border-left: 2px solid var(--c
 .hint { background: var(--clay-soft); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; margin-top: -6px; }
 #form section { display: flex; flex-direction: column; gap: 8px; } h2 { font: 600 13px/1.5 var(--sans); margin: 0; }
 .map { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; } .map > span { min-width: 0; overflow-wrap: anywhere; } .map > span small { display: block; color: var(--slate-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.share { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); color: var(--slate-3); font-size: 12px; } .share .acts { gap: 16px; margin-top: 4px; }
+.share { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); color: var(--slate-3); font-size: 12px; }
 #auto-list { margin-bottom: 14px; } #data .data-head { flex: none; }
 
 /* pane dragged wide / narrow */

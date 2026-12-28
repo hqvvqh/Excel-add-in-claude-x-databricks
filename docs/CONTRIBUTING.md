@@ -47,7 +47,7 @@ runs everything that needs no Excel, no Databricks and no Claude account. It use
 |---|---|
 | `test_*.py` | The assistant: SQL guard, error texts, permission rules, who may connect, Stop, going from chat to chat, what the tools pass on, installing Claude Code and signing in to Claude, both ways to connect to Databricks, updating (with `update.ps1`, on Windows). `test_docs.py`: the links and pictures of the guides |
 | `fill_test.js` | Loading data into tables (`fill_cases.js`) and what Claude can change (`edit_cases.js`), on a stand-in for Excel (`mock-excel.js`). With `addin`: loading data through the C# code, on the made-up Excel in `addin/test` |
-| `pane_test.js` | The page in a browser: `chat_test.js`, `attach_test.js`, `connect_test.js`, `form_test.js`, `run_test.js`, `update_test.js` |
+| `pane_test.js` | The page in a browser: `chat_test.js`, `attach_test.js`, `connect_test.js`, `form_test.js`, `run_test.js`, `team_test.js`, `update_test.js` |
 
 **Look at the page without Excel:** `python test/serve.py --demo`, then open http://localhost:47831/mock. It comes with a made-up workbook and a made-up Databricks (any workspace address, token `dapi-good`). Without `--demo` it uses your own Claude Code and Databricks.
 

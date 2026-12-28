@@ -217,9 +217,10 @@ const Excel = (() => {
   props(Series, '', 'name');
   props(Name, '', 'name,formula,visible');
 
-  /* What the page keeps inside the workbook: read at the start, so that get() needs no waiting */
+  /* What the page keeps inside the workbook. get() gives what was read last and needs no waiting. A colleague who has the same file open can have changed it since: read() looks again */
   const readSetup = () => run(async ctx => { const s = ctx.workbook.ask('setup.get'); await ctx.sync(); setup = s.value || '{}'; });
   const settings = {
+    read: readSetup,
     get: () => JSON.parse(setup),
     set: value => run(async ctx => { const s = JSON.stringify(value); ctx.workbook.do('setup.set', s); await ctx.sync(); setup = s; }),
   };

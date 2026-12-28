@@ -116,12 +116,20 @@ Do you have a table and a query already?
 
 You can stop a run at any time. A table is then either completely new or exactly as it was.
 
+### In one file with your team
+
+The queries and settings of the auto tables are saved in the workbook, not on your computer. So colleagues who open the same file, for example on SharePoint, find them there and can run them too. Each of them needs this add-in and their own [connection to Databricks](connect-databricks.md), with access to the data. They do not need a Claude plan for this.
+
+- Below each table you see who ran it last, and when. The new data is in the file, so one person has to run it. With AutoSave on, the others see it at once. Otherwise, save the file.
+- The **data period** holds for everyone who has the file open.
+- A colleague changed a query or the period? The pane shows it when you click in the workbook, and it does not run before you have seen it.
+- Do not run the same table at the same moment.
+
 ### More
 
 - **Ask about it** lets Claude explain where the figures come from.
 - **Ask Claude to fix it** appears when a query has an error.
 - **Unlink** takes the query away. The data stays in the table.
-- **Export setup** saves the setup in a file, without data. A colleague opens the same workbook, or one with the same tables, and clicks **Import setup**.
 
 ## Skills
 

@@ -16,6 +16,7 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 - Never put a real workspace address, warehouse, table name or company figure in the repo. Examples use `adb-1234567890123456.7.azuredatabricks.net` and `main.sales.orders`.
 - Updates install by themselves (`server/update.py`, `setup/update.ps1`). The new version runs its own `update.ps1`, with the `home` of the old one: settings and saved setups of older versions must keep working. `.xll` and `addin/` only change with a reason, because then an update has to wait for Excel.
 - The name "Claude x Databricks" is in the registry, in `%LOCALAPPDATA%`, in the setup inside workbooks and in table comments: a new name breaks saved workbooks.
+- Several people can have the workbook open, and Excel does not tell the pane what a colleague changed in the setup. So change it only through `change` in `excel.js`, which reads it again first, and give `saveJob` only what is new: a run saves its result, never the query.
 
 ## What real Excel does (found by testing, keep it this way)
 - Automatic calculation recalculates after every write, so loads run with manual calculation (`quiet` in `excel.js`); the user's mode is put back, also at the next start if the pane was closed halfway.

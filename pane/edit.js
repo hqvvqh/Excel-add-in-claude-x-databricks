@@ -421,8 +421,8 @@
     if (!done.length) throw new Error('Nothing to change: give new_name, style, range, show_totals or totals.');
     await ctx.sync();
     const now = a.new_name || old;
-    if (a.new_name && job) await XL.saveJob({ ...job, table: now });
-    UI.changed({ text: `Table ${old}: ${done.join(', ')}`, undo: () => run(async c => { const x = c.workbook.tables.getItem(now); for (const f of back.reverse()) { f(x, c); await c.sync(); } if (a.new_name && job) await XL.saveJob({ ...job, table: old }); }) });
+    if (a.new_name && job) await XL.saveJob({ key: job.key, table: now });
+    UI.changed({ text: `Table ${old}: ${done.join(', ')}`, undo: () => run(async c => { const x = c.workbook.tables.getItem(now); for (const f of back.reverse()) { f(x, c); await c.sync(); } if (a.new_name && job) await XL.saveJob({ key: job.key, table: old }); }) });
     return { done: true, table: now };
   });
 

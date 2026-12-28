@@ -28,7 +28,8 @@ async def check():
     job = {"sql": "select month, net", "name": "Net sales", "mode": "key", "keys": ["month"]}
     r = await tool.handler(dict(job))
     assert not r.get("is_error") and json.loads(r["content"][0]["text"]) == {"written": True}, r
-    assert next(a["job"] for op, a in got if op == "load_start") == job, got
+    start = next(a for op, a in got if op == "load_start")
+    assert start["job"] == job and start["by"] == main.user_name() != "", got
     got.clear()
     r = await tool.handler({**job, "keys": []})
     assert r.get("is_error") and "needs 'keys'" in r["content"][0]["text"] and not got, r

@@ -12,6 +12,7 @@ Please tell us in private. Open the **Security** tab of this repository and clic
 | Your messages, with the name of the workbook and the address of the selected cells. Cells that you quote, and cells that Claude reads or has written. Pictures of a range or chart that it checks | To Claude, with your own account |
 | Pictures and files that you attach to a message | To Claude, with your message. A copy stays on your computer for 60 days, in `home\attachments` |
 | Results of a query that Claude runs to answer you | To Claude, at most 50 rows each time |
+| Your name in Windows, when you run an auto table | Into the workbook, so that colleagues who open it see who ran the table last |
 | Your instructions and memory (Settings) | On your computer, in `home\prefs.json`. To Claude with each new chat |
 | Your sign-in to Databricks | On your computer, in `home\databricks.bin`. Windows encrypts it, so that only your Windows account on this computer can read it. Never to Claude, to the page in the pane, or into a log |
 | Your chats | On your computer, in the folder of Claude Code: `.claude\projects` in your user folder |

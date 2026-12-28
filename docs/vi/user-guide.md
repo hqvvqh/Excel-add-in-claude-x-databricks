@@ -116,12 +116,20 @@ Bạn đã có sẵn bảng và câu truy vấn?
 
 Bạn có thể dừng bất cứ lúc nào. Khi đó mỗi bảng hoặc đã mới hoàn toàn, hoặc vẫn y như cũ.
 
+### Cả nhóm dùng chung một file
+
+Câu truy vấn và thiết lập của auto table được lưu trong file Excel, không phải trên máy của bạn. Vì vậy đồng nghiệp mở cùng file đó, ví dụ trên SharePoint, là thấy ngay và cũng chạy được. Mỗi người cần có add-in này và [kết nối Databricks](connect-databricks.md) của riêng mình, với quyền xem dữ liệu. Việc này không cần gói Claude.
+
+- Dưới mỗi bảng có ghi ai chạy lần cuối và lúc nào. Dữ liệu mới nằm trong file, nên chỉ cần một người chạy. Nếu bật AutoSave, những người khác thấy ngay. Nếu không, hãy lưu file.
+- Kỳ dữ liệu (**Data period**) dùng chung cho tất cả những ai đang mở file.
+- Đồng nghiệp đổi câu truy vấn hoặc kỳ dữ liệu? Add-in hiện thay đổi đó khi bạn bấm vào một ô trong file, và không chạy trước khi bạn thấy nó.
+- Đừng chạy cùng một bảng vào cùng một lúc.
+
 ### Thêm
 
 - **Ask about it**: nhờ Claude giải thích số liệu lấy từ đâu.
 - **Ask Claude to fix it**: hiện ra khi câu truy vấn có lỗi, để nhờ Claude sửa.
 - **Unlink**: gỡ câu truy vấn. Dữ liệu vẫn ở lại trong bảng.
-- **Export setup**: lưu thiết lập ra một file, không kèm dữ liệu. Đồng nghiệp mở cùng file Excel đó, hoặc file có các bảng giống vậy, rồi bấm **Import setup**.
 
 ## Skill
 
