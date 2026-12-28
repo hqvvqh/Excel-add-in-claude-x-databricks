@@ -1,5 +1,9 @@
 # What is new
 
+## 2.5.1
+
+- **More room for the chat:** the line of text below the message box is gone.
+
 ## 2.5.0
 
 - **One file for the whole team:** the auto tables are saved in the workbook, so colleagues who open the same file can run them too. What a colleague changes in a query or the data period meanwhile is no longer overwritten, and the pane shows it before it runs.
