@@ -26,7 +26,7 @@ def popen(args, **kw):
 main.subprocess.Popen = popen
 if DEMO:
     main.prefs.FILE = DEMO / "prefs.json"
-    main.signed_in = {"installed": True, "version": "0", "loggedIn": True}
+    main.claude_status = lambda: {"installed": True, "version": "0", "loggedIn": True}  # also where the real one is signed out
 
     async def warm(pane):
         await pane.send(t="caps", skills=[], models=[])
