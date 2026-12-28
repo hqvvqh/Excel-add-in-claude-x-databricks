@@ -5,6 +5,7 @@
 - [Hỏi hoặc giao việc](#hỏi-hoặc-giao-việc)
 - [Bạn luôn là người quyết định](#bạn-luôn-là-người-quyết-định)
 - [Hỏi về một vùng ô](#hỏi-về-một-vùng-ô)
+- [Dùng số từ một file khác đang mở](#dùng-số-từ-một-file-khác-đang-mở)
 - [Auto tables: báo cáo tự cập nhật](#auto-tables-báo-cáo-tự-cập-nhật)
 - [Auto ranges: báo cáo theo mẫu riêng của bạn](#auto-ranges-báo-cáo-theo-mẫu-riêng-của-bạn)
 - [Skill](#skill)
@@ -75,6 +76,28 @@ Muốn hỏi về đúng những ô nào đó? Hãy đính kèm chúng vào câu
 1. Chọn các ô.
 2. Bấm chuột phải, chọn **Quote to Claude x Databricks**, hoặc nhấn **Ctrl+Alt+Q**.
 3. Gõ câu hỏi. Bạn có thể đính kèm nhiều vùng, kể cả từ nhiều sheet.
+
+## Dùng số từ một file khác đang mở
+
+Ngân sách nằm ở một file, báo cáo ở file khác? Claude đọc được cả hai, trong lúc bạn vẫn ở báo cáo của mình.
+
+![Hai file đang mở. Trong Sales report.xlsx, Claude so ngân sách với file Budget 2026.xlsx và tìm ra một số khác nhau. Nút hình mắt xích trong ô nhập cho biết Claude đọc được một file khác.](../images/other-files.png)
+
+1. Mở thêm file kia trong Excel, và bấm **Claude x Databricks** trong file đó một lần. File nào cũng phải mở khung chat.
+2. Quay lại báo cáo. Trong ô nhập có thêm nút hình mắt xích, kèm số file khác mà Claude đọc được.
+3. Hỏi điều bạn cần, nhớ nêu tên file:
+   - *So ngân sách ở đây với file Budget 2026.xlsx*
+   - *Lấy số nhân viên từng cửa hàng ở file nhân sự và đưa vào cột F*
+   - *Cửa hàng nào có trong file tháng trước mà không có ở đây?*
+
+**File kia có bị thay đổi không?** Không. Claude chỉ đọc. Mọi thay đổi đều nằm trong file mà bạn đang hỏi, vẫn hỏi trước và vẫn có **Undo** như thường lệ. Muốn sửa file kia? Hãy hỏi trong khung chat của chính file đó.
+
+**Ô được chép sang là giá trị.** Chúng không đổi theo khi file kia đổi. Nếu muốn chúng đổi theo, hãy nhờ Claude dùng công thức liên kết. Khi đó Excel sẽ cảnh báo về liên kết lúc bạn mở báo cáo, và liên kết bị hỏng nếu file kia bị chuyển chỗ hoặc đổi tên. Mỗi lần chép được tối đa 50.000 ô.
+
+### Chọn file mà Claude được đọc
+
+- **Không cho đọc một file:** bấm nút hình mắt xích và bỏ dấu ở file đó. Từ các file khác, Claude sẽ không đọc file này cho đến khi bạn đánh dấu lại. Chỉ đóng khung chat trong file đó là chưa đủ.
+- **Không cho đọc file nào khác:** tắt **Let Claude read my other open workbooks** (cho Claude đọc các file khác đang mở) trong **Settings**.
 
 ## Auto tables: báo cáo tự cập nhật
 
@@ -207,6 +230,7 @@ Muốn tự tạo skill? [Skill là gì](https://support.claude.com/en/articles/
 | **Instructions** (chỉ dẫn) | Những điều Claude luôn phải nhớ: đơn vị, định nghĩa, văn phong, ngôn ngữ |
 | **Memory** (ghi nhớ) | Từng điều riêng lẻ. Bạn cũng có thể nói trong chat: *hãy nhớ năm ngân sách của chúng tôi bắt đầu từ tháng 4* |
 | **Commands and files** (lệnh và file) | **Ask me every time** là lần nào cũng hỏi bạn. **Let Claude decide** là để Claude tự quyết, cho việc dài |
+| **Other open workbooks** (các file khác đang mở) | Claude có được đọc [các file khác đang mở](#dùng-số-từ-một-file-khác-đang-mở) không |
 | **Connectors** | Cho Claude dùng những gì bạn đã kết nối trong tài khoản Claude, như email hay lịch |
 | **Remote Control** | Tiếp tục chat [trên điện thoại](#tiếp-tục-trên-điện-thoại) |
 | **This chat** (chat này) | Cho biết chat đã dài đến đâu. Chat dài có thể được tóm tắt lại |

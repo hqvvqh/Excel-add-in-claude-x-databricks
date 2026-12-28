@@ -5,6 +5,7 @@
 - [Ask a question or give a task](#ask-a-question-or-give-a-task)
 - [You stay in control](#you-stay-in-control)
 - [Quote cells](#quote-cells)
+- [Use another open file](#use-another-open-file)
 - [Auto tables: reports that fill themselves](#auto-tables-reports-that-fill-themselves)
 - [Auto ranges: a report in your own layout](#auto-ranges-a-report-in-your-own-layout)
 - [Skills](#skills)
@@ -75,6 +76,28 @@ Do you want to ask about certain cells? Attach them to your question.
 1. Select the cells.
 2. Right-click and choose **Quote to Claude x Databricks**, or press **Ctrl+Alt+Q**.
 3. Type your question. You can quote more than one range, also from different sheets.
+
+## Use another open file
+
+The budget is in one file and your report in another? Claude can read both, while you stay in your report.
+
+![Two workbooks are open. In Sales report.xlsx, Claude compares the budgets with those in Budget 2026.xlsx and finds one that differs. A button with a link in the message box shows that it can read one other file.](../images/other-files.png)
+
+1. Open the other file in Excel too, and click **Claude x Databricks** there once. The pane has to be open in each file.
+2. Go back to your report. The message box now has a button with a link and the number of other files that Claude can read.
+3. Ask for what you need, and name the file:
+   - *Compare the budgets with Budget 2026.xlsx*
+   - *Get the headcount per store from the HR file and put it in column F*
+   - *Which stores are in the file of last month, but not here?*
+
+**What happens to the other file?** Nothing. Claude only reads it. All changes go into the file in which you ask, with the same questions and the same **Undo** as always. Do you want a change in the other file? Ask in the pane of that file.
+
+**Copied cells are values.** They do not change when the other file changes. If you want them to follow that file, ask for formulas with a link. Excel then warns about links when you open your report, and they break when the other file is moved or gets another name. One copy can hold 50,000 cells.
+
+### Choose what Claude may read
+
+- **Not this file:** click the button with the link and remove its tick. Claude does not read it from any other file until you tick it again. Closing the pane in that file is not enough.
+- **No other files at all:** switch off **Let Claude read my other open workbooks** in **Settings**.
 
 ## Auto tables: reports that fill themselves
 
@@ -207,6 +230,7 @@ You want to make your own? [What are skills](https://support.claude.com/en/artic
 | **Instructions** | What Claude should always keep in mind: units, definitions, style, language |
 | **Memory** | Single facts. In the chat you can also say *remember that our budget year starts in April* |
 | **Commands and files** | **Ask me every time**, or **Let Claude decide** for long tasks |
+| **Other open workbooks** | Whether Claude may read your [other open files](#use-another-open-file) |
 | **Connectors** | Lets Claude use what you have connected in your Claude account, such as mail or calendar |
 | **Remote Control** | Go on with the chat [from your phone](#from-your-phone) |
 | **This chat** | How full this chat is. Long chats can be summarised |

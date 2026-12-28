@@ -6,6 +6,7 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 
 ## Rules
 - Only the pane touches Excel. Query rows go server → pane, never through Claude.
+- Another open workbook is only read, never changed. Its own pane reads it (`Pane.excel_in` in `main.py`), and only the requests that `across` allows go there. That page is mostly hidden, so nothing on this path may wait for a timer in the page. It needs no .xll of its own: `Bridge` only brings a window to the front when a request writes.
 - An auto range (`ranges.js`) never guesses: a name without a row, a heading that is gone or a name that comes twice stops that range before anything is written. A new month column always asks. The sheet is read again after the answer, because others go on meanwhile.
 - The page gets no general access to Excel: something new needs its own step in `Steps.cs` or `Objects.cs`, a method in `bridge.js` and the same step in `test/mock-excel.js`.
 - What Undo cannot bring back (a sheet with data, columns that other formulas use, ...) always asks, also with "Accept all edits": `safe` in `app.js`.

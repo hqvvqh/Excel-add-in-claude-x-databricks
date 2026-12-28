@@ -46,6 +46,9 @@ const excel = ({ title, name, formula, width, height, tab, body, side = '', over
   <div class="middle" style="height:${height}px">${body}${side}</div>
   <div class="foot"><b>${tab}</b><span>+</span></div><div class="status"><span>Ready</span><span>100%</span></div>${over}</div>`;
 
+/* A second workbook that is open next to it: only the cells */
+const second = ({ title, tab, width, height, style, ...cells }) => `<div class="win" style="position:absolute;width:${width}px;${style}">${bar(`${esc(title)}&nbsp; - &nbsp;Excel`, CTL, GRID)}<div class="middle" style="height:${height}px">${sheet(cells)}</div><div class="foot"><b>${tab}</b><span>+</span></div></div>`;
+
 /* Columns of two series side by side; the second one is what the first is measured against */
 function columns({ title, names, series, note, width, height, left, top, max = 50000 }) {
   const L = 44, B = height - 26, T = 46, y = v => B - (B - T) * v / max, slot = (width - L - 14) / names.length, W = 24;
@@ -65,4 +68,4 @@ const files = (rows, on) => `<table class="files"><tr><th>Name</th><th>Type</th>
 const dialog = (title, width, body, style = '') => `<div class="win dialog" style="width:${width}px;${style}">${bar(title, X)}${body}</div>`;
 const button = (t, main = '') => `<span class="button ${main}">${t}</span>`;
 
-module.exports = { esc, mark, sheet, pane, excel, columns, top, bar, files, dialog, button, svg, FOLDER, FILE, SCRIPT, ICON, TICK, EMPTY, CTL, X, OURS, RIBBON };
+module.exports = { esc, mark, sheet, pane, excel, second, columns, top, bar, files, dialog, button, svg, FOLDER, FILE, SCRIPT, ICON, TICK, EMPTY, CTL, X, OURS, RIBBON };

@@ -11,7 +11,7 @@ Cập nhật báo cáo Excel từ Databricks bằng một nút, rồi hỏi Clau
 
 </div>
 
-![Phim ngắn về add-in. 1: bấm một nút, các dòng của tháng mới đi từ Databricks vào bảng, và biểu đồ đổi theo. 2: báo cáo mỗi tháng một cột có thêm cột mới, và các ô tổng cộng thêm tháng đó. 3: Claude cho biết miền nào không đạt ngân sách. 4: một thẻ hiện số cũ và số mới trước khi ô thay đổi, và Undo trả lại như cũ.](../images/demo.vi.gif)
+![Phim ngắn về add-in. 1: bấm một nút, các dòng của tháng mới đi từ Databricks vào bảng, và biểu đồ đổi theo. 2: báo cáo mỗi tháng một cột có thêm cột mới, và các ô tổng cộng thêm tháng đó. 3: Claude cho biết miền nào không đạt ngân sách. 4: Claude tìm thấy ngân sách mới hơn trong một file khác đang mở. 5: một thẻ hiện số cũ và số mới trước khi ô thay đổi, và Undo trả lại như cũ.](../images/demo.vi.gif)
 
 <div align="center"><sub>Mọi tên và số liệu trong hình đều là ví dụ.</sub></div>
 
@@ -49,11 +49,16 @@ Cả nhóm đều bấm **Run** được: thiết lập nằm trong file, nên �
 
 ![Một thẻ hỏi có thêm cột cho 2026-11 trước cột Total không. Thẻ cho thấy công thức nào được chép và tổng nào sẽ gồm cả tháng mới.](../images/range-month.png)
 
+**Số nằm ở file khác?** Mở thêm file đó, và mở khung chat trong đó. Claude đọc được file ấy trong lúc bạn vẫn ở báo cáo của mình, và mang về những gì bạn cần. Claude chỉ sửa file mà bạn đang hỏi, và file nào không muốn cho đọc thì bạn tắt đi.
+
+![Hai file đang mở. Trong Sales report.xlsx, Claude so ngân sách với file Budget 2026.xlsx và tìm ra một số khác nhau. Nút hình mắt xích trong ô nhập cho biết Claude đọc được một file khác.](../images/other-files.png)
+
 Vài câu để thử:
 
 - *Vùng nào không đạt ngân sách, vì sao?*
 - *Tìm và sửa lỗi công thức trong sheet này*
 - *Lập bảng so sánh thực tế với ngân sách từ hai sheet này, kèm biểu đồ*
+- *So ngân sách ở đây với file Budget 2026.xlsx* (khi file đó cũng đang mở)
 - *Lấy doanh thu tháng trước theo vùng từ Databricks và đưa vào sheet mới*
 - *Thiết lập các ô này thành auto range, để tháng nào tôi cũng cập nhật được*
 - *Chuyển script Python này sang auto ranges* (kèm file script)
@@ -89,7 +94,7 @@ Bạn chọn ngay ở màn hình đầu tiên, và đổi lúc nào cũng đư�
 ![Databricks gửi dữ liệu thẳng vào Excel trên máy bạn. Claude nhận câu hỏi và những ô cần để trả lời, rồi gửi câu trả lời về.](../images/data-flow.vi.png)
 
 - **Tải dữ liệu vào bảng hay range không đi qua Claude.** Dữ liệu đi thẳng từ Databricks vào Excel. Claude chỉ thấy khi bạn hỏi về nó.
-- **Claude thấy những gì cần để trả lời:** câu hỏi của bạn, các ô nó đọc để trả lời, và vài dòng xem thử của câu truy vấn. Chỉ dùng với dữ liệu mà bạn được phép đưa vào tài khoản Claude của mình. Không chắc thì hỏi IT.
+- **Claude thấy những gì cần để trả lời:** câu hỏi của bạn, các ô nó đọc để trả lời, kể cả trong các file khác có mở khung chat này, và vài dòng xem thử của câu truy vấn. Chỉ dùng với dữ liệu mà bạn được phép đưa vào tài khoản Claude của mình. Không chắc thì hỏi IT.
 - **Với Databricks, add-in chỉ đọc.** Add-in không thể sửa hay xóa gì ở đó, và chỉ thấy những gì tài khoản của bạn được xem.
 - **Chúng tôi không nhận gì cả.** Add-in không có máy chủ riêng và không theo dõi bạn.
 

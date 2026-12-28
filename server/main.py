@@ -92,6 +92,7 @@ warnings.filterwarnings("ignore", message="can_use_tool will not be invoked")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 warehouse = db.Databricks()
 PANES = set()    # one per Excel window
+OTHER_WAIT = 30  # seconds to wait for cells of another workbook
 CLOSING = set()  # Claude Code processes on their way out
 
 
@@ -207,10 +208,11 @@ class Stop:
 
 
 class Pane:
+    ids = itertools.count(1)     # of all panes together, because one can ask another for the cells of its workbook
+
     def __init__(self, ws):
         self.ws = ws
-        self.ids = itertools.count(1)
-        self.waiting = {}        # id -> (future, operation)
+        self.waiting = {}        # id -> (future, operation, the pane that has to answer)
         self.stops = {}          # "run": tables and chat, "form": checking a query, "sign_in": the browser
         self.draft = {}          # a connection to Databricks that waits for the choice of a warehouse
         self.client = None
@@ -220,7 +222,7 @@ class Pane:
         self.connect_lock = asyncio.Lock()
         self.mode = prefs.load()["mode"]
         self.allowed = set()     # what the user allowed for this chat
-        self.workbook = None
+        self.workbook = None     # its name, which the page tells when it starts and when it changes
         self.stale = False       # settings changed during an answer: restart before the next one
         self.sent_brief = ""     # instructions and memory this chat already knows
         self.remote = None       # the Claude Code window while the chat is on Remote Control
@@ -231,12 +233,12 @@ class Pane:
         async with self.send_lock:
             await self.ws.send_text(json.dumps(msg, ensure_ascii=False))
 
-    async def ask(self, t, **msg):
-        """Send a request to the pane and wait for its answer (the user may take their time)."""
-        i, fut = next(self.ids), asyncio.get_running_loop().create_future()
-        self.waiting[i] = fut, msg.get("op")
+    async def ask(self, t, via=None, **msg):
+        """Send a request to the pane and wait for its answer (the user may take their time). via: the pane of another workbook. Stop here ends the wait too"""
+        i, fut, via = next(self.ids), asyncio.get_running_loop().create_future(), via or self
+        self.waiting[i] = fut, msg.get("op"), via
         try:
-            await self.send(t=t, id=i, **msg)
+            await via.send(t=t, id=i, **msg)
             return await fut
         finally:
             self.waiting.pop(i, None)
@@ -246,6 +248,41 @@ class Pane:
         if not r.get("ok"):
             raise RuntimeError(r.get("error") or "Excel did not complete the operation")
         return r.get("value")
+
+    # ---------- the other open workbooks: Claude can read them, and nothing else ----------
+
+    def others(self):
+        """Workbooks with this pane open in another Excel window, by name. A second window of this workbook is not one."""
+        if not self.workbook or not prefs.load()["files"]:
+            return {}
+        return {p.workbook: p for p in list(PANES) if p.workbook and p.workbook != self.workbook}
+
+    def readable(self):
+        off = prefs.load()["files_off"]
+        return {name: p for name, p in sorted(self.others().items()) if name not in off}
+
+    async def excel_in(self, workbook, op, **args):
+        """Read in another workbook. Its own page does that, so this workbook stays in front."""
+        def find(names):
+            want = workbook.strip().strip("[]").lower()
+            hits = [n for n in names if n.lower() == want] or [n for n in names if n.rpartition(".")[0].lower() == want]
+            return hits[0] if len(hits) == 1 else None
+        if self.workbook and find([self.workbook]):
+            return {"workbook": self.workbook} | await self.excel(op, **args)
+        files = self.readable()
+        name = find(files)
+        if not name:
+            if find(self.others()):
+                raise RuntimeError(f"The user does not let Claude read {workbook}. They can change that with the link button in the message box.")
+            raise RuntimeError(f"{workbook} cannot be read. " + (f"These can: {', '.join(files)}. " if files else "") + "For another one, the user has to open it in Excel, open this pane there "
+                               "too, and let Claude read other open workbooks in Settings.")
+        try:
+            r = await asyncio.wait_for(self.ask("excel", files[name], op=op, args=args, other=True), OTHER_WAIT)
+        except asyncio.TimeoutError:
+            raise RuntimeError(f"{name} does not answer. Excel is busy there: a cell is being edited, a window is open, or data is loading. Ask the user to finish that, then try again.") from None
+        if not r.get("ok"):
+            raise RuntimeError(r.get("error") or f"{name} could not be read")
+        return {"workbook": name} | r["value"]
 
     async def query(self, sql, limit, used=(), group="run"):
         stop = self.stops.get(group)
@@ -344,11 +381,16 @@ class Pane:
                     return text(f"Error: {e}") | {"is_error": True}
             return run
 
-        def excel_tool(name, op, desc, props, required=(), read=False):
-            schema = {"type": "object", "properties": props, "required": list(required)}
+        def excel_tool(name, op, desc, props, required=(), read=False, across=False):
+            """across: also for the other open workbooks"""
+            schema = {"type": "object", "properties": {"workbook": workbook, **props} if across else props, "required": list(required)}
 
             async def run(args):
-                return text(await self.excel(op, **args))
+                other = args.pop("workbook", None) if across else None
+                r = await (self.excel_in(other, op, **args) if other else self.excel(op, **args))
+                if op == "overview" and not other and (files := list(self.readable())):
+                    r = r | {"other_workbooks": files}
+                return text(r)
             return tool(name, desc, schema, annotations=ToolAnnotations(readOnlyHint=read))(guarded(run))
 
         async def memory_save(args):
@@ -365,6 +407,7 @@ class Pane:
 
         S, N, B = {"type": "string"}, {"type": "number"}, {"type": "boolean"}
         sheet = {"type": "string", "description": "Sheet name. Default: active sheet"}
+        workbook = {"type": "string", "description": "One of `other_workbooks`, to read there. Default: the workbook of this chat"}
         params = {"type": "array", "description":
                   "Values for :name markers in the SQL. Parameters are shared by all auto tables and auto ranges of the workbook; giving "
                   "one that exists changes it for all that use it.",
@@ -389,6 +432,10 @@ class Pane:
             if args.get("action") == "add_picture":
                 args["data"] = picture(args.pop("file", ""))
             return text(await self.excel("shape", **args))
+
+        async def copy_from(args):
+            got = await self.excel_in(args["workbook"], "to_copy", sheet=args.get("sheet"), range=args["range"])
+            return text(await self.excel("write", sheet=args.get("to_sheet"), cell=args["to_cell"], values=got["values"], looks=got["looks"]) | {"copied_from": f"[{got['workbook']}]{got['address']}"})
 
         async def query(args):
             cols, _, rows, more = await self.query(args["sql"], PREVIEW_ROWS)
@@ -440,15 +487,21 @@ class Pane:
 
         return [
             excel_tool("excel_overview", "overview",
-                       "List the workbook's sheets (used range, visibility), tables, charts, pivot tables, shapes and named ranges.", {}, read=True),
+                       "List the workbook's sheets (used range, visibility), tables, charts, pivot tables, shapes and named ranges.", {}, read=True, across=True),
             excel_tool("excel_read", "read",
                        "Read values and formulas of a range. At most 5000 cells per call. Empty cells at the end of a row are "
                        "left out. A formula copied over a range is listed once, as it is in the first cell of that range.",
-                       {"sheet": sheet, "range": rng, "formats": {**B, "description": "Also how the cells look: colours, fonts, number formats, widths"}}, ["range"], read=True),
+                       {"sheet": sheet, "range": rng, "formats": {**B, "description": "Also how the cells look: colours, fonts, number formats, widths"}}, ["range"], read=True, across=True),
             excel_tool("excel_search", "search",
                        "Find cells whose value or formula contains a text (case-insensitive), e.g. a label or an account code. "
                        "'#' finds every formula error in the workbook at once, '#REF!' one kind. Counts the hits per sheet and shows at most 100.",
-                       {"text": S, "sheet": {"type": "string", "description": "Default: all visible sheets"}}, ["text"], read=True),
+                       {"text": S, "sheet": {"type": "string", "description": "Default: all visible sheets"}}, ["text"], read=True, across=True),
+            tool("excel_copy_from",
+                 "Copy cells from another open workbook into this one, at most 50,000. The values go from file to file, so nothing is retyped. "
+                 "Formulas arrive as their results. Number formats come along when the cells here have none.",
+                 {"type": "object", "properties": {"workbook": {"type": "string", "description": "One of `other_workbooks`"}, "sheet": {"type": "string", "description": "Sheet in that workbook. Default: its active sheet"},
+                  "range": rng, "to_sheet": {"type": "string", "description": "Sheet in this workbook, made if it does not exist. Default: active sheet"}, "to_cell": {"type": "string", "description": "Top-left cell, e.g. B2"}},
+                  "required": ["workbook", "range", "to_cell"]})(guarded(copy_from)),
             excel_tool("excel_write", "write",
                        "Write a 2D block of values or formulas (strings starting with '='). Use null to leave a cell "
                        "unchanged and '' to clear it. The sheet is created if it does not exist.",
@@ -697,7 +750,9 @@ class Pane:
         try:
             files = attached(files)
             await self.ensure()
-            self.workbook = context.get("workbook")
+            self.workbook = context.get("workbook") or self.workbook
+            if context and (names := list(self.readable())):
+                context["other_workbooks"] = names
             if files:
                 context["attachments"] = [{"name": f.name, "path": str(f)} for f in files]
             about = f"<excel_context>\n{json.dumps(context, ensure_ascii=False)}\n</excel_context>" if context else ""
@@ -794,7 +849,7 @@ class Pane:
     on_remote = None  # (pane, manager) while a chat is on Remote Control
 
     async def stop(self):
-        for f, op in list(self.waiting.values()):
+        for f, op, _ in list(self.waiting.values()):
             if op != "load_end" and not f.done():  # rows on their way into a table are finished, never left halfway
                 f.set_result({"ok": False, "error": STOPPED})
         self.end_queries("run")
@@ -955,6 +1010,14 @@ def show_attached(folder: str, name: str):
     return FileResponse(path, media_type=IMAGES[path.suffix.lower()]) if path and path.suffix.lower() in IMAGES else JSONResponse({"error": "not found"}, status_code=404)
 
 
+async def show_files():
+    """Tell every pane which other workbooks are open, and which of them Claude can read."""
+    for p in list(PANES):
+        can = p.readable()
+        with contextlib.suppress(Exception):  # closed at this moment
+            await p.send(t="files", files=[{"name": n, "on": n in can} for n in sorted(p.others())])
+
+
 @app.websocket("/ws")
 async def socket(ws: WebSocket):
     if not local_only(ws.headers) or not ws.headers.get("origin") \
@@ -1056,9 +1119,18 @@ async def socket(ws: WebSocket):
         global signed_in, helper, upgrading
         t = m["t"]
         if t == "answer":
-            fut, _ = pane.waiting.get(m["id"], (None, None))
+            fut = next((p.waiting[m["id"]][0] for p in PANES if m["id"] in p.waiting), None)  # of this pane, or of one that reads this workbook
             if fut and not fut.done():
                 fut.set_result(m["value"])
+        elif t == "file":
+            pane.workbook, old = m["name"], pane.workbook
+            off = prefs.load()["files_off"]
+            if old in off and pane.workbook not in off:  # saved under a new name: it stays closed for other chats
+                prefs.save(files_off=[*off, pane.workbook])
+            await show_files()
+        elif t == "file_on":
+            prefs.save(files_off=[n for n in prefs.load()["files_off"] if n != m["name"]] + ([] if m["on"] else [m["name"]]))
+            await show_files()
         elif t == "prompt" and (not pane.turn or pane.turn.done()):
             pane.turn = start(pane.run_turn(m["text"], m.get("context") or {}, m.get("skill"), m.get("files")))
         elif t == "stop":
@@ -1104,6 +1176,8 @@ async def socket(ws: WebSocket):
             old, new = prefs.load(), prefs.save(**m["set"])
             pane.mode = new["mode"]
             await pane.send(t="prefs", prefs=new)
+            if "files" in m["set"]:
+                await show_files()
             if not pane.remote:
                 start(pane.apply(old, new))
         elif t == "remember":
@@ -1130,15 +1204,19 @@ async def socket(ws: WebSocket):
     except WebSocketDisconnect:
         pass
     finally:
-        for f, _ in pane.waiting.values():
+        for f, *_ in pane.waiting.values():
             f.cancel()
         PANES.discard(pane)
+        for f, _, via in [w for p in PANES for w in p.waiting.values()]:
+            if via is pane and not f.done():
+                f.set_result({"ok": False, "error": f"{pane.workbook} was closed"})
         held.close()
         pane.end_queries("run", "form", "sign_in")
         if helper and helper is pane.sign_in:
             end_helper()
         for j in jobs:
             j.cancel()
+        await show_files()
         await pane.disconnect()
 
 

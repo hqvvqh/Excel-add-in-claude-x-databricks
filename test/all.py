@@ -10,7 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 node, env = shutil.which("node"), {**os.environ, "PYTHON": sys.executable, "PYTHONIOENCODING": "utf-8"}
 playwright = node and not subprocess.run([node, "-e", "require('playwright')"], cwd=HERE, capture_output=True, env=env).returncode
-first = [[sys.executable, f"test_{t}.py"] for t in ("db", "docs", "explain", "gate", "server", "sign_in", "stop", "switch", "tools", "update")] + ([[node, "fill_test.js"]] if node else [])
+first = [[sys.executable, f"test_{t}.py"] for t in ("db", "docs", "explain", "files", "gate", "server", "sign_in", "stop", "switch", "tools", "update")] + ([[node, "fill_test.js"]] if node else [])
 then = [[sys.executable, "test_connect.py"]] + ([[node, "fill_test.js", "addin"]] if node and shutil.which("dotnet") else [])
 last = [[node, "pane_test.js"]] if playwright else []  # signs in on the same ports as test_connect.py
 failed = 0

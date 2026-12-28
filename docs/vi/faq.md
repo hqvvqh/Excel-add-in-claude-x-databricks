@@ -8,7 +8,7 @@
 Add-in miễn phí. Bạn cần một gói Claude trả phí, và những gì bạn hỏi được tính vào hạn mức của gói đó. Với tài khoản Anthropic Console, bạn trả theo lượng dùng. Phía Databricks, mỗi câu truy vấn tốn chi phí như khi công ty bạn chạy trực tiếp ở đó.
 
 **Claude có thấy hết dữ liệu của tôi không?**<br>
-Không. Với mỗi câu hỏi, Claude nhận tên file và địa chỉ các ô đang chọn. Sau đó nó đọc những ô cần để trả lời. Dữ liệu mà auto table hay auto range tải về đi thẳng vào Excel. Danh sách đầy đủ ở [dữ liệu nào đi đâu](../SECURITY.md#what-goes-where) (tiếng Anh).
+Không. Với mỗi câu hỏi, Claude nhận tên file, địa chỉ các ô đang chọn, và tên [các file khác đang mở](user-guide.md#dùng-số-từ-một-file-khác-đang-mở) có khung chat này. Sau đó nó đọc những ô cần để trả lời. Dữ liệu mà auto table hay auto range tải về đi thẳng vào Excel. Danh sách đầy đủ ở [dữ liệu nào đi đâu](../SECURITY.md#what-goes-where) (tiếng Anh).
 
 **Add-in có làm hỏng file của tôi không?**<br>
 Add-in hỏi trước khi ghi đè ô có dữ liệu, trừ khi bạn đã chọn [Accept all edits](user-guide.md#bớt-câu-hỏi). Phần lớn thay đổi hoàn tác được ngay trong chat, còn những gì không hoàn tác được thì luôn hỏi. Nó không bao giờ tự lưu file. Vì vậy bản trên ổ đĩa vẫn như cũ cho đến khi bạn nhấn **Ctrl+S**.
@@ -89,6 +89,12 @@ Gói Claude nào cũng có hạn mức cho vài giờ và hạn mức cho một 
 
 **Câu trả lời bị sai**<br>
 Nói chỗ nào sai và bạn nghĩ phải ra sao. Nêu định nghĩa bạn dùng: *doanh thu thuần là đã trừ hàng trả lại*. Nếu lần nào cũng cần, hãy ghi vào **Settings > Instructions**.
+
+**Claude không thấy file kia của tôi**<br>
+Hãy bấm **Claude x Databricks** trong cả file đó, để khung chat mở ở đó. Rồi xem nút hình mắt xích trong ô nhập: file có trong danh sách và có được đánh dấu không? Nếu không có nút này, có thể **Let Claude read my other open workbooks** đang tắt trong **Settings**.
+
+**Claude báo Excel đang bận ở file kia**<br>
+Bạn đang gõ dở trong một ô ở file đó, Excel đang mở một cửa sổ, hoặc một auto table đang tải. Hãy làm xong việc đó trước, ví dụ nhấn **Enter** hoặc **Esc**, rồi hỏi lại.
 
 **Chat chậm hoặc quên những gì đã nói**<br>
 Mỗi chủ đề mới, hãy mở chat mới bằng dấu **+**. Chat dài mất nhiều thời gian hơn và tốn nhiều hạn mức hơn.

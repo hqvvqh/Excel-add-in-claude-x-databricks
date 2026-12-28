@@ -21,4 +21,12 @@ const connect = (page, on) => page.evaluate(async on => {
   if (on) { await dbx({ do: 'token', host: 'adb-1234567890123456.7.azuredatabricks.net', token: 'dapi-good' }); await dbx({ do: 'save', path: '/sql/1.0/warehouses/a', name: 'Finance' }); }
 }, on);
 
-module.exports = { demo, connect };
+/* Another workbook that is open with this pane in it: a page next to `page`, which has the name `name`. rows: what is in its only sheet, from A1 */
+async function another(page, name, { file, tab, rows }) {
+  const other = await page.context().browser().newPage(); await other.goto(url + '/mock'); await other.waitForFunction(() => ready);
+  await other.evaluate(async ({ file, tab, rows }) => { const { wb } = Mock, s = wb.sheets[0]; wb.name = file; wb.sheets.length = 1; wb.tables.length = 0; s.cells.clear(); s.name = tab; wb.active = s; await XL.run('write', { sheet: tab, cell: 'A1', values: rows }); Mock.press('workbook'); }, { file, tab, rows });
+  await page.evaluate(name => { Mock.wb.name = name; Mock.press('workbook'); }, name); await page.waitForFunction(() => !document.getElementById('linked').hidden);
+  return other;
+}
+
+module.exports = { demo, connect, another };

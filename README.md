@@ -11,7 +11,7 @@ Update your Excel reports from Databricks in one click, then ask Claude about th
 
 </div>
 
-![A short film of the add-in. 1: one click brings the rows of the new month from Databricks into the table, and the chart follows. 2: a report with a column for each month gets a new column, and the totals take it along. 3: Claude says which region missed its budget. 4: a card shows old and new values before cells change, and Undo brings them back.](docs/images/demo.en.gif)
+![A short film of the add-in. 1: one click brings the rows of the new month from Databricks into the table, and the chart follows. 2: a report with a column for each month gets a new column, and the totals take it along. 3: Claude says which region missed its budget. 4: it finds a newer budget in another workbook that is open. 5: a card shows old and new values before cells change, and Undo brings them back.](docs/images/demo.en.gif)
 
 <div align="center"><sub>All names and figures in the pictures are made up.</sub></div>
 
@@ -47,11 +47,16 @@ Everyone on the team can press **Run**: the setup is saved in the workbook, so c
 
 ![A card asks whether to add a column for 2026-11, before the column Total. It shows which formulas are copied and which totals will include the new month.](docs/images/range-month.png)
 
+**Are the numbers in another file?** Open that file too, and open the pane in it. Claude can then read it while you stay in your report, and bring over what you need. It only changes the file you ask in, and you can switch off any file that it should not read.
+
+![Two workbooks are open. In Sales report.xlsx, Claude compares the budgets with those in Budget 2026.xlsx and finds one that differs. A button with a link in the message box shows that it can read one other file.](docs/images/other-files.png)
+
 Some things to ask:
 
 - *Which region missed its budget, and why?*
 - *Find and fix the formula errors in this sheet*
 - *Build an actual vs budget table from these two sheets, with a chart*
+- *Compare the budgets with Budget 2026.xlsx* (when that file is open too)
 - *Make a pivot table of sales by store and month, and colour what is below budget*
 - *Build this table in a new sheet* (with a screenshot of it)
 - *Get last month's sales by region from Databricks and put them in a new sheet*
@@ -89,7 +94,7 @@ You choose on the first screen, and you can change it at any time. [How to conne
 ![Databricks sends rows straight into Excel on your computer. Claude gets your question and the cells it needs, and sends answers back.](docs/images/data-flow.en.png)
 
 - **Loading a table or range does not involve Claude.** The rows go from Databricks straight into Excel. Claude sees them only when you ask about them.
-- **Claude sees what it needs to answer:** your question, the cells it reads for that, and small previews of a query. Use it only with data that you may share with your Claude account. Not sure? Ask your IT.
+- **Claude sees what it needs to answer:** your question, the cells it reads for that, also in your other files with this pane, and small previews of a query. Use it only with data that you may share with your Claude account. Not sure? Ask your IT.
 - **Databricks is read-only.** The add-in cannot change or delete anything there, and it sees only what your own account may see.
 - **We get nothing.** The add-in has no server of its own and does not track you.
 

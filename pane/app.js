@@ -15,7 +15,7 @@ const send = m => { if (ws?.readyState !== 1) return false; ws.send(JSON.stringi
 function connect() {
   ws = new WebSocket(`${location.origin.replace('http', 'ws')}/ws?token=${document.querySelector('meta[name=token]').content}`);
   let opened = false;
-  ws.onopen = () => { opened = true; $('offline').hidden = true; send({ t: 'status' }); if (session) send({ t: 'resume', session }); Update.hello(); };
+  ws.onopen = () => { opened = true; $('offline').hidden = true; tellFile(); send({ t: 'status' }); if (session) send({ t: 'resume', session }); Update.hello(); };
   ws.onmessage = e => { const m = JSON.parse(e.data); on[m.t]?.(m); };
   ws.onclose = () => {
     $('offline').hidden = Update.running();
@@ -30,6 +30,9 @@ function connect() {
   };
 }
 
+/* The name of this workbook, by which Claude in another workbook can ask for its cells */
+const tellFile = () => XL.file().then(name => send({ t: 'file', name }), () => {});
+
 const calls = new Map(); let lastCall = 0;
 const call = (op, data) => new Promise((ok, bad) => { calls.set(++lastCall, [ok, bad]); if (!send({ t: 'call', rid: lastCall, op, ...data })) bad(new Error('The assistant is not running')); });
 
@@ -37,6 +40,7 @@ const call = (op, data) => new Promise((ok, bad) => { calls.set(++lastCall, [ok,
 const on = {
   status: m => showSetup(m),
   databricks: m => Dbx.set(m),
+  files: m => Files.set(m.files),
   block: m => { if (m.kind === 'text') newReply(); },
   text: m => addText(m.text),
   tool: m => addStep(m),
@@ -46,7 +50,8 @@ const on = {
   excel: async m => {
     let value;
     viaRemote += !!m.remote;  // approved in the Remote Control window or on the phone, so no second card here
-    try { value = { ok: true, value: await XL.run(m.op, m.args) }; } catch (e) { value = { ok: false, error: friendly(e) }; }
+    const work = () => XL.run(m.op, m.args);
+    try { value = { ok: true, value: await (m.other ? XL.kit.inTurn(work) : work()) }; } catch (e) { value = { ok: false, error: friendly(e) }; }
     viaRemote -= !!m.remote;
     send({ t: 'answer', id: m.id, value });
   },
@@ -105,7 +110,7 @@ function draw(target, source) {
   while (target.children.length > parts.length) target.lastChild.remove();
 }
 
-const RANGE = /^(?:(?:'[^'!]+'|[^\s'!`]+)!)?\$?[A-Z]{1,3}\$?\d{1,7}(?::\$?[A-Z]{1,3}\$?\d{1,7})?$/;
+const RANGE = /^(?!'?\[)(?:(?:'[^'!]+'|[^\s'!`]+)!)?\$?[A-Z]{1,3}\$?\d{1,7}(?::\$?[A-Z]{1,3}\$?\d{1,7})?$/;
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function inline(s) {
   const codes = [];  // out of the way first, so that bold text can hold them
@@ -162,9 +167,9 @@ document.addEventListener('click', e => {
 const refLink = ref => { const b = el('button', 'ref', ref); b.type = 'button'; b.dataset.ref = ref; return b; };
 
 /* ---------- progress in plain words ---------- */
-const where = i => (i.sheet ? `${i.sheet}, ` : '') + (i.range || i.cell || '');
+const where = i => (i.workbook ? `${i.workbook}, ` : '') + (i.sheet ? `${i.sheet}, ` : '') + (i.range || i.cell || '');
 const LABEL = {
-  excel_overview: () => 'Looking through the workbook', excel_read: i => `Reading ${where(i)}`, excel_search: i => `Searching for “${i.text}”`,
+  excel_overview: i => `Looking through ${i.workbook || 'the workbook'}`, excel_read: i => `Reading ${where(i)}`, excel_search: i => `Searching for “${i.text}”${i.workbook ? ` in ${i.workbook}` : ''}`, excel_copy_from: i => `Copying ${where(i)}`,
   excel_write: i => `Writing to ${where(i)}`, excel_format: i => `Formatting ${where(i)}`,
   excel_chart: i => i.delete ? `Deleting chart ${i.name}` : `Drawing chart ${i.title || i.name}`, excel_look: () => 'Checking how it looks',
   auto_tables_list: () => 'Reading the auto tables and ranges', auto_table_save: i => `Setting up auto table “${i.name}”`, auto_range_save: i => `Setting up ${(i.ranges || []).map(r => `“${r.name}”`).join(', ') || 'auto ranges'}`,
@@ -390,6 +395,7 @@ function showIdeas() {
     has && ['find', 'Find and fix formula errors in this sheet'],
     has && ['chart', many ? 'Draw a chart from my selection' : 'Draw a chart that fits this table'],
     !has && ['cells', 'Build an actual vs budget table'],
+    Files.first() && ['link', `Compare this workbook with ${Files.first()}`],
     XL.store().jobs.length && ['db', `Where do the auto ${XL.store().jobs.some(j => !j.kind) ? 'tables' : 'ranges'} in this file get their data?`],
     Dbx.ready() ? ['db', 'Which Databricks tables can I use, and what is in them?'] : ['db', 'Connect to Databricks', () => Dbx.open(null, 'tab-chat')],
   ].filter(Boolean);
@@ -464,7 +470,7 @@ function showSetup(s, problem) {
 /* ---------- start ---------- */
 $('btn-start').onclick = () => Excel.startServer();
 XL.start({
-  onSelection: s => { selection = s; showSelection(); Auto.selected(s); Auto.look().catch(() => {}); }, onQuote: addQuote, onGo: goTo, onWorkbook: () => Auto.show(),
+  onSelection: s => { selection = s; showSelection(); Auto.selected(s); Auto.look().catch(() => {}); }, onQuote: addQuote, onGo: goTo, onWorkbook: () => { Auto.show(); tellFile(); },
   onBusy: () => { if (busy || Auto.isRunning()) toast('Excel is waiting for you: finish typing in the cell, or close the open window'); },
 }).then(ok => {
   if (!ok) { $('offline').hidden = false; $('offline').replaceChildren(el('b', '', 'Open this pane in Excel'), el('span', '', 'This page only works inside Excel on your computer.')); return; }

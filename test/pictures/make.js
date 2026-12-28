@@ -1,7 +1,7 @@
 /* Makes the pictures of the README and the guides again:   node test/pictures/make.js [name ...]      The moving ones: gif.js
    The pane in them is the real page on made-up data. The windows around it are drawn, see windows.js.
    Needs what test/demo.js needs, and sharp:   npm install --no-save playwright sharp */
-const fs = require('fs'), path = require('path'), sharp = require('sharp'), { demo, connect } = require('../demo.js'), W = require('./windows.js'), Monthly = require('./monthly.js');
+const fs = require('fs'), path = require('path'), sharp = require('sharp'), { demo, connect, another } = require('../demo.js'), W = require('./windows.js'), Monthly = require('./monthly.js');
 const OUT = path.join(__dirname, '../../docs/images'), only = process.argv.slice(2), { mark, svg } = W;
 
 /* ---------- the made-up workbook ---------- */
@@ -210,6 +210,20 @@ const PICTURES = {
     });
     const after = { ...Monthly.cells(sheet.values) };
     return { html: W.excel({ title: 'Sales report.xlsx', name: 'E4', formula: 'Total', width: 904, height, tab: 'Monthly', body: W.sheet({ cols: [100, 76, 76, 76, 76, 98], rows: 29, cells: after, sel: [4, 3, 4, 12], ring: 'data-ring=""' }), side: W.pane(src, 372) }) };
+  },
+  /* another workbook that is open: what is read there, and the list of these files */
+  async 'other-files'() {
+    const height = 560, file = 'Budget 2026.xlsx', rows = [['Region', 'Category', 'November'], ...MONTH.map(r => [r[0], r[1], r[0] === 'South' && r[1] === 'Lamps' ? 9200 : r[3]])]; let other, box;
+    const src = await pane(372, height - 31, async p => {
+      other = await another(p, 'Sales report.xlsx', { file, tab: 'Budget', rows });
+      await p.evaluate(async file => { await choose(11, 3, 1, 1); await until(() => $('ctx').innerText.includes('D12')); talk(['me', `Compare the budgets with ${file}`], ['tool', 'excel_overview', { workbook: file }], ['tool', 'excel_read', { workbook: file, sheet: 'Budget', range: 'A1:C10' }], ['say', `Eight of the nine budgets are the same. The other one is **South, Lamps**:\n\n- Here: 12,500 (\`November!D12\`)\n- There: 9,200 (\`[${file}]Budget!C10\`)\n\nWith 9,200, sales are 3.0% short instead of 28.6%.`]); finish(); document.querySelector('.steps').open = true; await frames2(); }, file);
+      box = await p.locator('#linked').boundingBox();
+    });
+    await other.close();
+    const there = Object.fromEntries(rows.flatMap((r, i) => r.map((v, j) => ['ABC'[j] + (i + 1), [v, `${i ? i % 2 ? '' : 'band' : 'h'}${j === 2 ? ' n' : ''}${i === 9 && j === 2 ? ' bad' : ''}`]])));
+    const ring = `<div data-ring="" style="position:absolute;left:${box.x}px;top:${box.y + 31}px;width:${box.width}px;height:${box.height}px"></div>`;
+    return { html: `<div style="position:relative">${W.excel({ title: 'Sales report.xlsx', name: 'D12', formula: '12500', width: 1000, height, tab: 'November', body: W.sheet({ cols: COLS, rows: 27, cells, sel: [3, 11, 3, 11] }), side: `<div style="position:relative">${W.pane(src, 372)}${ring}</div>` })}
+      ${W.second({ title: file, tab: 'Budget', width: 400, height: 241, style: 'left:112px;top:470px', cols: [96, 104, 104, 90], rows: 11, cells: there, sel: null })}</div>` };
   },
   async skills() {
     return alone(await page(372, 570, async () => {

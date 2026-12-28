@@ -1,5 +1,11 @@
 # What is new
 
+## 2.7.0
+
+- **Use another open file:** open the pane in two or more workbooks, and Claude can read the others while you stay in your report. Compare them, look something up, or bring cells over.
+- **Only reading there:** all changes go into the file in which you ask, with the same questions and the same **Undo**.
+- **You choose the files:** the new button with a link in the message box shows them. Remove a tick, and Claude does not read that file. In **Settings** you can switch this off for all files.
+
 ## 2.6.0
 
 - **Auto ranges:** a new tab for reports in your own layout, without an Excel table. Claude sets one up once and compares it with a month that is in the sheet. After that, **Run** fills the right cells, and your formulas stay.

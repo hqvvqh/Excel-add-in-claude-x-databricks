@@ -109,6 +109,7 @@ textarea::placeholder { color: var(--slate-3); }
 .bar { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .chip { display: flex; align-items: center; gap: 6px; min-width: 0; margin-right: auto; border: 0; border-radius: 8px; padding: 4px 8px 4px 6px; background: var(--oat); color: var(--slate-2); font-size: 12px; }
 .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .chip svg { width: 15px; height: 15px; }
+#ctx:has(+ #linked:not([hidden])) { margin-right: 0; } #linked { flex: none; } #linked.none { color: var(--slate-3); background: none; }
 .chip.off { background: none; color: var(--slate-3); text-decoration: line-through; }
 /* below the box: may Claude change cells by itself, and which model with how much effort */
 .how { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 4px; }
@@ -143,6 +144,7 @@ option::checkmark { display: none; }
 .cal-grid button { border: 0; background: none; border-radius: 8px; padding: 0; height: 32px; font-variant-numeric: tabular-nums; } .months button { height: 40px; }
 .cal-grid button:hover { background: var(--oat); } .cal-grid .later { color: #A19E94; } .cal-grid .now { box-shadow: inset 0 0 0 1px var(--line); } .cal-grid .on { background: var(--clay); color: #fff; font-weight: 600; }
 .cal-grid small { text-align: center; color: var(--slate-3); font-size: 11px; padding: 4px 0; }
+.files { position-area: top span-all; position-try-fallbacks: none; justify-self: anchor-center; width: min(290px, 100vw - 24px); margin: 8px 12px; max-height: calc(100vh - 160px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; } .files:not(:popover-open) { display: none; } .files p { margin: 0; color: var(--slate-3); font-size: 12px; } .files small { padding-top: 8px; border-top: 1px solid var(--oat-2); font-size: 12px; } .files .tick span { min-width: 0; overflow-wrap: anywhere; }
 .cal-foot { display: flex; justify-content: space-between; margin-top: 8px; padding: 6px 4px 0; border-top: 1px solid var(--oat-2); }
 .month { display: flex; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; } .month .name { flex: 1; border: 0; background: none; min-height: 34px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; } .month .name:hover { background: var(--oat); }
 .month .name svg, .date svg { width: 15px; height: 15px; color: var(--slate-3); } .date { display: flex; align-items: center; justify-content: space-between; text-align: left; }

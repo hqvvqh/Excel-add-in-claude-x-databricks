@@ -9,7 +9,8 @@ Please tell us in private. Open the **Security** tab of this repository and clic
 | What | Where it goes |
 |---|---|
 | Rows that an auto table or auto range loads | From Databricks into Excel. **Not to Claude**, unless you ask about them later |
-| Your messages, with the name of the workbook and the address of the selected cells. Cells that you quote, and cells that Claude reads or has written. Pictures of a range or chart that it checks | To Claude, with your own account |
+| Your messages, with the name of the workbook, the address of the selected cells, and the names of your other open workbooks that Claude can read. Cells that you quote, and cells that Claude reads or has written. Pictures of a range or chart that it checks | To Claude, with your own account |
+| Cells in another workbook that is open with this pane | To Claude, when it reads them for your question. You can switch off each workbook with the link button in the message box, or all of them in Settings |
 | Pictures and files that you attach to a message | To Claude, with your message. A copy stays on your computer for 60 days, in `home\attachments` |
 | Results of a query that Claude runs to answer you | To Claude, at most 50 rows each time |
 | When Claude sets up an auto range: how many cells are the same as in the sheet, and at most 20 that differ | To Claude |

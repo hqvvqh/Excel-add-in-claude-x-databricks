@@ -210,6 +210,17 @@ globalThis.fillCases = async ({ where, tell }) => {
     await run(job(), many(12000)); is('large load', [await size(), (await table()).at(-1), await picked()], [12001, ['2026-11', '11999', 11999, '', '=C12001*0.1'], 'Data!B2:C3']); await undo(); is('large load undone', [await size(), await picked()], [4, 'Data!B2:C3']); await XL.goTable(job()); is('go to a table', await picked(), 'Data!A1:E4');
     if (isReal) for (const [what, rows] of [['more rows', 50000], ['the same number again', 50000], ['back to a few', 10]]) { const t = performance.now(); await run(job(), many(rows)); log.push(`TIME ${what}: ${rows.toLocaleString('en-GB')} rows x 5 columns in ${((performance.now() - t) / 1000).toFixed(1)} s`); }
 
+    // cells that go to another workbook: from the first cell that was asked for, results, text that stays text, and number formats where there are none yet
+    const look = (name, a) => Excel.run(async c => { const r = at(c, name).getRange(a).getLooks(['numberFormat']); await c.sync(); return r.value.numberFormat[0][4]; }), read = name => Excel.run(async c => { const r = at(c, name).getRange('B3:E4'); r.load('values'); await c.sync(); return r.values; });
+    await type('Work', 60, 1, [['0101', 46327, 'TRUE', '=1/0'], ['=C61', '', 12.5, '=C61+1']]); await Excel.run(async c => { at(c, 'Work').getRange('C61').numberFormat = 'yyyy-mm-dd'; });
+    const got = await XL.run('to_copy', { sheet: 'work', range: 'A60:H90' });
+    is('cells to copy', [got.address, got.values], ['Work!A60:E62', [['', '', '', '', ''], ['', "'0101", 46327, "'TRUE", '#DIV/0!'], ['', 46327, '', 12.5, 46328]]]);
+    await XL.run('write', { sheet: 'Copied', cell: 'A2', values: got.values, looks: got.looks }); is('copied', [await read('Copied'), await look('Copied', 'C3'), await look('Copied', 'B3')], [[['0101', 46327, 'TRUE', '#DIV/0!'], [46327, '', 12.5, 46328]], 'yyyy-mm-dd', 'General']);
+    await undo(); is('copy undone', (await sheets()).includes('Copied'), false);
+    await Excel.run(async c => { c.workbook.worksheets.add('Copied').getRange('C3').numberFormat = '#,##0'; }); await XL.run('write', { sheet: 'Copied', cell: 'A2', values: got.values, looks: got.looks }); is('a format that is there stays', await look('Copied', 'C3'), '#,##0');
+    await undo(); is('copy undone, the sheet stays', await read('Copied'), [['', '', '', ''], ['', '', '', '']]); await Excel.run(async c => { at(c, 'Copied').delete(); at(c, 'Work').getRange('A60:E62').clear(); });
+    is('nothing to copy', [await XL.run('to_copy', { sheet: 'Work', range: 'A60:H90' }).catch(e => e.message), await XL.run('to_copy', { sheet: 'Nope', range: 'A1' }).catch(e => e.message)], ['A60:H90 is empty', 'There is no sheet named Nope']);
+
     // charts and pictures
     const png = async a => { const x = (await XL.run('look', a)).png; return isReal ? /^iVBORw0KGgo/.test(x) && x.length > 400 : x; }, charts = async () => (await XL.run('overview')).sheets.find(s => s.name === 'Work').charts;
     await XL.run('chart', { sheet: 'Work', name: 'Trend', type: 'ColumnClustered', source: 'Work!A1:B4', title: 'Net sales', legend: 'Bottom', gridlines: false, axis_format: '#,##0', position: 'D2:J20', series: [{ index: 0, color: '#1F4E79', name: 'Net' }, { index: 1, type: 'Line', secondary_axis: true, color: '#00A651' }], labels: true, label_format: '0.0', gap_width: 60 });

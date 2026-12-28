@@ -35,7 +35,7 @@ if DEMO:
     async def warm(pane):
         await pane.send(t="caps", skills=[], models=[])
     main.Pane.warm = warm
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.routing import Mount, Route
 
@@ -52,7 +52,14 @@ def change_fake(request):
     return HTMLResponse("ok")
 
 
-main.app.router.routes[:0] = [Route("/mock", mock_page), *([Route("/fake", change_fake)] if DEMO else []),
+async def use_tool(request):
+    """What Claude would do in the pane of a workbook: /tool?in=Sales.xlsx&name=excel_read with the input as JSON in the body. Gives what Claude gets back."""
+    pane = next(p for p in main.PANES if p.workbook == request.query_params["in"])
+    tool = next(t for t in pane.tools() if t.name == request.query_params["name"])
+    return JSONResponse(await tool.handler(await request.json()))
+
+
+main.app.router.routes[:0] = [Route("/mock", mock_page), Route("/tool", use_tool, methods=["POST"]), *([Route("/fake", change_fake)] if DEMO else []),
                               Mount("/test", StaticFiles(directory=ROOT / "test"))]
 if __name__ == "__main__":
     uvicorn.run(main.app, host="127.0.0.1", port=main.PORT, log_level="warning")

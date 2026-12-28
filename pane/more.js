@@ -95,6 +95,7 @@ const Settings = (() => {
     add.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) save(); };
     const opt = (title, text, value) => { const b = btn(title, 'opt', () => { setPrefs({ mode: value }); draw(); }); b.ariaPressed = String(prefs.mode === value); b.append(el('small', '', text)); return b; };
     const connect = el('input'); connect.type = 'checkbox'; connect.checked = prefs.connectors; connect.onchange = () => setPrefs({ connectors: connect.checked });
+    const across = el('input'); across.type = 'checkbox'; across.checked = prefs.files; across.onchange = () => setPrefs({ files: across.checked });
     page.replaceChildren(el('div', 'data-head', el('h1', '', 'Settings'), x),
       row('Version', ...Update.row()),
       row('Databricks', Dbx.ready() ? `Connected: ${Dbx.where()}.` : 'Not connected. Auto tables and questions about your company’s data need it.', btn(Dbx.ready() ? 'Change connection' : 'Connect to Databricks', 'btn', () => Dbx.open(null, 'btn-settings'))),
@@ -105,6 +106,7 @@ const Settings = (() => {
       row('Commands and files', 'Some skills run scripts or save files. For changes to the workbook, choose below the message box.',
         opt('Ask me every time', 'You see each command and file before anything happens.', 'default'),
         opt('Let Claude decide', 'Claude Code checks each step itself and stops at risky ones. Faster for long skills.', 'auto')),
+      row('Other open workbooks', '', el('label', 'tick', across, el('span', '', 'Let Claude read my other open workbooks', el('small', '', 'Only those where this pane is open too. It changes nothing there.')))),
       row('Connectors', '', el('label', 'tick', connect, el('span', '', 'Use the connectors of my Claude account', el('small', '', 'Chats start slower. Claude asks before it uses one.')))),
       row('Remote Control', 'Continue this chat from the Claude app on your phone or from claude.ai/code. Excel and this pane must stay open.', btn('Continue on my phone', 'btn', () => { if (busy) return toast('Wait for the current request to finish first'); send({ t: 'remote', on: true }); close(); tab('chat'); toast('Opening a Claude Code window…'); })),
       row('This chat', used == null ? '' : `${Math.round(used)}% of the memory of this chat is in use.`, btn('Summarise to free space', 'btn', () => { if (busy || !session) return toast(busy ? 'Wait for the current request to finish first' : 'This chat is still empty'); close(); tab('chat'); compact(); })));

@@ -1,7 +1,7 @@
 /* Everything that touches the workbook, through bridge.js. Used by app.js and by Claude's tools (XL.run). */
 const XL = (() => {
   const run = Excel.run;
-  const READ_MAX = 5000, UNDO_MAX = 500000, PART = 50000;  // cells
+  const READ_MAX = 5000, COPY_MAX = 50000, UNDO_MAX = 500000, PART = 50000;  // cells
   const quote = n => /^[A-Za-z_][A-Za-z0-9_.]*$/.test(n) && !/^[A-Z]{1,3}\d+$/i.test(n) ? n : `'${n.replace(/'/g, "''")}'`;
   const colName = i => { let s = ''; for (i++; i; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
   const bare = a => a.slice(a.lastIndexOf('!') + 1);
@@ -202,6 +202,19 @@ const XL = (() => {
       const hidden = a.sheet ? [] : ws.items.filter(x => x.visibility !== 'Visible').map(x => x.name);
       return { total, count_by_sheet: count, hits, hidden_sheets_not_searched: hidden.length ? hidden : undefined };
     }),
+    /* For another workbook that copies cells from this one. Results instead of formulas, and text stays text */
+    to_copy: a => run(async ctx => {
+      const all = range(ctx, a), used = all.getUsedRangeOrNullObject(true);
+      all.load('rowIndex,columnIndex'); used.load('rowIndex,columnIndex,rowCount,columnCount');
+      await ctx.sync();
+      if (used.isNullObject) throw new Error(`${a.range} is empty`);
+      const rows = used.rowIndex + used.rowCount - all.rowIndex, cols = used.columnIndex + used.columnCount - all.columnIndex;  // from the first cell that was asked for, so that nothing moves up
+      if (rows * cols > COPY_MAX) throw new Error(`${a.range} has ${(rows * cols).toLocaleString('en-GB')} cells; copy at most ${COPY_MAX.toLocaleString('en-GB')} at a time.`);
+      const r = all.getCell(0, 0).getResizedRange(rows - 1, cols - 1), looks = r.getLooks(['numberFormat']);
+      r.load('values,address');
+      await ctx.sync();
+      return { address: r.address, values: r.values.map(row => row.map(v => /^#[A-Z0-9/]+[!?]?$/.test(v) ? v : asText(v))), looks: looks.value };
+    }),
     look: a => run(async ctx => {
       const [s, r] = split(a.range || 'A1:N35'), ws = sheet(ctx, s || a.sheet);
       const png = a.chart ? ws.charts.getItem(a.chart).getImage() : ws.getRange(r).getImage();
@@ -227,6 +240,7 @@ const XL = (() => {
         return { written: false, reason: 'The user declined to overwrite existing data.' };
       const fill = async () => {
         r.formulas = values;
+        if (a.looks && before.looks.numberFormat.every(b => b[4] === 'General')) r.setLooks(a.looks);  // copied from another workbook
         try { await ctx.sync(); } catch (e) { putBack(r, before); await ctx.sync().catch(() => {}); throw e; }  // e.g. one formula is refused, and the cells before it are written
       };
       await (values.length * width > 500 ? quiet(ctx, fill) : fill());
@@ -808,6 +822,7 @@ const XL = (() => {
   const go = async ref => { const { range } = await realNames({ range: ref }); return run(ctx => { const [s, r] = split(range), ws = sheet(ctx, s); return show(ctx, ws, ws.getRange(r)); }); };
   const goTable = job => run(async ctx => { const t = await findTable(ctx, job); if (!t) throw new Error('This table is no longer in the workbook'); return show(ctx, t.worksheet, t.getRange()); });
 
+  const file = () => run(async ctx => { ctx.workbook.load('name'); await ctx.sync(); return ctx.workbook.name; });
   async function start({ onSelection, onQuote, onGo, onWorkbook, onBusy }) {
     let timer;
     const tell = () => { clearTimeout(timer); timer = setTimeout(() => selection().then(onSelection).catch(() => {}), 150); };
@@ -840,5 +855,5 @@ const XL = (() => {
 
   const kit = { ops, run, quiet, split, quote, bare, colName, sheet, range, snapshot, putBack, restore, dropSheet, sheetOrNew, refOf, asText, plain, isBlank, hex, UNDO_MAX,
     isF, keep, cmp, rowKey, wantsNumbers, withMerged, autoMap, newKey, inTurn, queue, loads, show, PERIOD, store, readSetup, saveJob, forget, setupOf, runOf, fillTable };  // for edit.js and ranges.js
-  return { kit, run: exec, start, unlink, context, selection, quoteSelection, go, goTable, store, readSetup, setupOf, saveJob, forget, saveParam, resolveFor, resolveDate, paramNames, listTables, tableOf, tableSample, plain, wantsNumbers, addColumns, autoMap, norm, newKey, DATES, colName };
+  return { kit, run: exec, start, file, unlink, context, selection, quoteSelection, go, goTable, store, readSetup, setupOf, saveJob, forget, saveParam, resolveFor, resolveDate, paramNames, listTables, tableOf, tableSample, plain, wantsNumbers, addColumns, autoMap, norm, newKey, DATES, colName };
 })();

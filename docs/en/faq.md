@@ -8,7 +8,7 @@
 The add-in is free. You need a Claude plan that you pay for, and what you ask counts towards the limits of that plan. With an Anthropic Console account you pay for what you use. For Databricks, each query costs your company what it costs there.
 
 **Can Claude see all my data?**<br>
-No. With each question it gets the name of the workbook and the address of the selected cells. It then reads the cells that it needs to answer. Rows that an auto table or auto range loads go straight into Excel. The full list is in [what goes where](../SECURITY.md#what-goes-where).
+No. With each question it gets the name of the workbook, the address of the selected cells, and the names of your [other open files](user-guide.md#use-another-open-file) with this pane. It then reads the cells that it needs to answer. Rows that an auto table or auto range loads go straight into Excel. The full list is in [what goes where](../SECURITY.md#what-goes-where).
 
 **Can it break my workbook?**<br>
 It asks before it overwrites cells with data, unless you chose [Accept all edits](user-guide.md#fewer-questions). Most changes can be undone in the chat, and what cannot is always asked. It never saves your workbook. So the version on your disk stays as it was until you press **Ctrl+S**.
@@ -89,6 +89,12 @@ Every Claude plan has a limit for a few hours and one for a week. The message sa
 
 **The answer is wrong**<br>
 Say what is wrong, and what you expected. Give the definition that you use: *net sales is after returns*. If it matters every time, put it in **Settings > Instructions**.
+
+**Claude does not see my other file**<br>
+Click **Claude x Databricks** in that file too, so that the pane is open there. Then look at the button with the link in the message box: is the file in the list, and does it have a tick? There is no such button when **Let Claude read my other open workbooks** is off in **Settings**.
+
+**Claude says that Excel is busy in the other file**<br>
+You are still typing in a cell there, a window of Excel is open, or an auto table is loading. Finish that first, for example with **Enter** or **Esc**, and ask again.
 
 **The chat is slow or forgets things**<br>
 Start a new chat with **+** for each new subject. A long chat takes more time and uses more of your limit.

@@ -2,16 +2,18 @@
    The pane is the real page on made-up data: the clicks, the queries, the card and Undo really happen. Only the answers of Claude are written here,
    and Excel around the pane is drawn, see windows.js. Needs what test/demo.js needs, and ffmpeg */
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const { demo, connect } = require('../demo.js'), W = require('./windows.js'), Monthly = require('./monthly.js'), OUT = path.join(__dirname, '../../docs/images');
+const { demo, connect, another } = require('../demo.js'), W = require('./windows.js'), Monthly = require('./monthly.js'), OUT = path.join(__dirname, '../../docs/images');
 
 const TEXT = {
-  en: { open: 'Your monthly report, in Excel', run: 'New month? Update every table with one click', rows: 'New rows come straight from Databricks', stay: 'Old months and your formulas stay', range: 'A report in your own layout? The new month gets a column', total: 'Formulas and totals come along', ask: 'Ask about your sheet in plain words', card: 'See every change before it happens', undo: 'Changed your mind? Undo it',
+  en: { open: 'Your monthly report, in Excel', run: 'New month? Update every table with one click', rows: 'New rows come straight from Databricks', stay: 'Old months and your formulas stay', range: 'A report in your own layout? The new month gets a column', total: 'Formulas and totals come along', ask: 'Ask about your sheet in plain words', file: 'Numbers in another open file? Claude reads them there', card: 'See every change before it happens', undo: 'Changed your mind? Undo it',
     q1: 'Which region missed its budget in November?', a1: '**South** is the only one: 38,110 against a budget of 41,500, or 8.2% short (`Sales!E13`).\n\n**North** and **Centre** are above budget.',
-    q2: 'Raise the November budgets by 3%', a2: 'The three November budgets are now 3% higher.',
+    q2: 'Is there a newer November budget in Budget 2026.xlsx?', a2: 'Yes, version 2 is lower: **South** has 39,000 instead of 41,500. It is still missed, but only by 2.3%.',
+    q3: 'Use version 2 here', a3: 'The three November budgets now come from version 2.',
     end: ['Sign in to Databricks with SSO or a token', 'Read-only in Databricks: nothing there is changed', 'Works with your own skills and instructions'], free: 'Free and open source, for Excel on Windows' },
-  vi: { open: 'Báo cáo hằng tháng của bạn, trong Excel', run: 'Sang tháng mới? Cập nhật mọi bảng bằng một nút', rows: 'Dòng mới đi thẳng từ Databricks vào bảng', stay: 'Tháng cũ và công thức vẫn còn nguyên', range: 'Báo cáo theo mẫu riêng? Tháng mới có cột mới', total: 'Công thức và cột tổng tự nối theo', ask: 'Hỏi về bảng tính bằng lời bình thường', card: 'Xem trước mọi thay đổi rồi mới đồng ý', undo: 'Đổi ý? Bấm Undo',
+  vi: { open: 'Báo cáo hằng tháng của bạn, trong Excel', run: 'Sang tháng mới? Cập nhật mọi bảng bằng một nút', rows: 'Dòng mới đi thẳng từ Databricks vào bảng', stay: 'Tháng cũ và công thức vẫn còn nguyên', range: 'Báo cáo theo mẫu riêng? Tháng mới có cột mới', total: 'Công thức và cột tổng tự nối theo', ask: 'Hỏi về bảng tính bằng lời bình thường', file: 'Số nằm ở file khác đang mở? Claude đọc được luôn', card: 'Xem trước mọi thay đổi rồi mới đồng ý', undo: 'Đổi ý? Bấm Undo',
     q1: 'Miền nào không đạt ngân sách tháng 11?', a1: 'Chỉ có **South**: 38,110 so với ngân sách 41,500, thiếu 8.2% (`Sales!E13`).\n\n**North** và **Centre** đều vượt ngân sách.',
-    q2: 'Tăng ngân sách tháng 11 thêm 3%', a2: 'Ba dòng ngân sách tháng 11 đã tăng 3%.',
+    q2: 'Budget 2026.xlsx có ngân sách tháng 11 mới hơn không?', a2: 'Có, bản 2 thấp hơn: **South** là 39,000 thay vì 41,500. Vẫn chưa đạt, nhưng chỉ còn thiếu 2.3%.',
+    q3: 'Dùng bản 2 cho sheet này', a3: 'Ba dòng ngân sách tháng 11 giờ lấy theo bản 2.',
     end: ['Đăng nhập Databricks bằng SSO hoặc token', 'Chỉ đọc Databricks, không thay đổi gì ở đó', 'Dùng được skill và chỉ dẫn riêng của bạn'], free: 'Miễn phí, mã nguồn mở, cho Excel trên Windows' },
 };
 
@@ -20,6 +22,7 @@ const DATA = { '2026-09': [[36150, 35900], [24480, 24700], [40220, 39800]], '202
 const REGIONS = ['North', 'Centre', 'South'], rowsOf = m => DATA[m].map(([n, b], i) => [m, REGIONS[i], n, b]);
 const SQL = `select * from (${Object.keys(DATA).flatMap(m => rowsOf(m).map(([, r, n, b]) => `select '${m}' as month, '${r}' as region, ${n} as net_sales, ${b} as budget`)).join(' union all ')}) where month between substr(:from_date, 1, 7) and substr(:to_date, 1, 7)`;
 const DAILY = 'select order_date, region, round(sum(net_sales)) as net_sales from main.sales.orders where order_date between :from_date and :to_date group by 1, 2';
+const REPORT = 'Sales report.xlsx', PLAN = { file: 'Budget 2026.xlsx', tab: 'November', rows: [['Region', 'Last year', 'Version 1', 'Version 2'], ['North', 35100, 37200, 36900], ['Centre', 24200, 25300, 25100], ['South', 39700, 41500, 39000]] };
 const COLS = [78, 82, 94, 94, 94], PANE = 372, BODY = 492, WIDTH = 904, HEAD = 4;  // HEAD: the row of the headers, from 1
 
 async function make(browser, url, lang) {
@@ -94,7 +97,7 @@ async function make(browser, url, lang) {
     frames.push({ png, ms });
   }
   const turnTo = name => { view = name; fresh = new Set(); return stage.evaluate(name => { const foot = document.querySelector('.foot'), all = [...foot.children].slice(0, 3).map(x => x.textContent); foot.replaceChildren(...all.map(t => Object.assign(document.createElement(t === name ? 'b' : 'span'), { textContent: t })), foot.lastElementChild); }, name); };
-  const say = (n, text) => stage.evaluate(([n, text]) => { document.getElementById('say').innerHTML = (n ? `<i>${n}</i>` : '') + text; }, [n, text]);
+  const say = (n, text) => { if (!text) throw 'No text for step ' + n; return stage.evaluate(([n, text]) => { document.getElementById('say').innerHTML = (n ? `<i>${n}</i>` : '') + text; }, [n, text]); };
   const ease = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
   async function move(to, steps = 8) { const from = mouse; for (let i = 1; i <= steps; i++) { const e = ease(i / steps); mouse = [0, 1].map(k => Math.round(from[k] + (to[k] - from[k]) * e)); await frame(45); } }
   const ring = r => stage.evaluate(([r, x, y]) => { const e = document.getElementById('ring'); e.hidden = !r; e.style.cssText = `left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px;opacity:${r > 14 ? .45 : 1}`; }, [r, ...mouse]);
@@ -131,19 +134,24 @@ async function make(browser, url, lang) {
   await step('a', 'excel_overview', {}, 500); await step('b', 'excel_read', { sheet: 'Sales', range: 'A4:E13' }, 600); await answer(T.a1); await pane.evaluate(async () => { finish(); await settle(); }); await frame(900);
   await click(pane.locator('#log .ref').first(), 1500);
 
-  await say(4, T.card); await ask(T.q2); await step('c', 'excel_read', { sheet: 'Sales', range: 'D11:D13' }, 400);
-  await pane.evaluate(v => { window.done = XL.run('write', { sheet: 'Sales', cell: 'D11', values: v }); }, DATA['2026-11'].map(r => [Math.round(r[1] * 1.03)]));
+  const other = await another(pane, REPORT, { file: PLAN.file, tab: PLAN.tab, rows: PLAN.rows });
+  await stage.evaluate(html => document.getElementById('grid').insertAdjacentHTML('afterend', html), W.second({ title: PLAN.file, tab: PLAN.tab, width: 424, height: 101, style: 'left:52px;top:518px;z-index:5', cols: [92, 100, 100, 100], rows: 4, cells: Object.fromEntries(PLAN.rows.flatMap((r, i) => r.map((v, j) => ['ABCD'[j] + (i + 1), [v, `${i ? i % 2 ? '' : 'band' : 'h'}${j ? ' n' : ''}`]]))) }));
+  await say(4, T.file); await frame(900); await click(pane.locator('#linked'), 1500); await pane.evaluate(() => document.querySelector('.files').hidePopover()); await ask(T.q2);
+  await step('c', 'excel_overview', { workbook: PLAN.file }, 500); await step('d', 'excel_read', { workbook: PLAN.file, sheet: PLAN.tab, range: 'A1:D4' }, 700); await answer(T.a2); await pane.evaluate(async () => { finish(); await settle(); }); await frame(1500);
+
+  await say(5, T.card); await ask(T.q3);
+  await pane.evaluate(({ name, input }) => { on.tool({ id: 'e', name: 'excel_copy_from', input }); window.done = fetch(`/tool?in=${encodeURIComponent(name)}&name=excel_copy_from`, { method: 'POST', body: JSON.stringify(input) }); }, { name: REPORT, input: { workbook: PLAN.file, sheet: PLAN.tab, range: 'D2:D4', to_sheet: 'Sales', to_cell: 'D11' } });
   await pane.evaluate(async () => { await until(() => document.querySelector('#log .card')); closeSteps(); document.activeElement.blur(); await settle(); }); await frame(1900);
   await click(pane.locator('#log .card .btn.main')); await pane.evaluate(async () => { await done; await settle(); }); await light([7, 8, 9], [3, 4]);
-  await answer(T.a2); await pane.evaluate(async () => { finish(); await settle(); }); await frame(700);
-  await say(4, T.undo); await click(pane.locator('#log .change .link').last()); await pane.evaluate(async () => { await until(() => document.querySelector('#log .undone')); await settle(); }); await frame(1700);
+  await answer(T.a3); await pane.evaluate(async () => { finish(); await settle(); }); await frame(700);
+  await say(5, T.undo); await click(pane.locator('#log .change .link').last()); await pane.evaluate(async () => { await until(() => document.querySelector('#log .undone')); await settle(); }); await frame(1700);
   await stage.evaluate(() => { document.getElementById('end').hidden = false; }); await frame(3200);
 
   /* ---------- frames -> GIF ---------- */
   const list = frames.map((f, i) => { const n = path.join(dir, `${String(i).padStart(4, '0')}.png`); fs.writeFileSync(n, f.png); return `file '${n}'\nduration ${(f.ms / 1000).toFixed(3)}`; }); list.push(`file '${path.join(dir, String(frames.length - 1).padStart(4, '0') + '.png')}'`);
   fs.writeFileSync(path.join(dir, 'list.txt'), list.join('\n')); const file = path.join(OUT, `demo.${lang}.gif`);
   execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(dir, 'list.txt'), '-fps_mode', 'vfr', '-filter_complex', '[0]split[a][b];[a]palettegen=max_colors=200:stats_mode=full:reserve_transparent=1[p];[b][p]paletteuse=dither=none:diff_mode=rectangle', '-loop', '0', file]);
-  fs.rmSync(dir, { recursive: true });
+  fs.rmSync(dir, { recursive: true }); await other.close(); await pane.close();
   console.log(`demo.${lang}.gif  ${(frames.reduce((a, f) => a + f.ms, 0) / 1000).toFixed(1)} s  ${Math.round(fs.statSync(file).size / 1024)} KB`);
 }
 
