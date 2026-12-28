@@ -62,8 +62,10 @@ svg { display: block; }
 .line { height: 1px; background: #D9D9D9; margin: 12px 0; }
 .files { width: 100%; border-collapse: collapse; background: #fff; } .files th { text-align: left; font-weight: 400; color: #666; padding: 5px 14px; border-bottom: 1px solid #E6E6E6; } .files td { padding: 0 14px; height: 27px; } .files td div { display: flex; align-items: center; gap: 9px; width: max-content; } .files svg { width: 17px; height: 17px; } .files .on td { background: #DCEBFA; }
 .files img { width: 17px; height: 17px; }
-.console { background: #0C0C0C; color: #E6E6E6; } .console .bar { height: 30px; background: #1F1F1F; color: #fff; } .console .ctl svg { stroke: #ddd; }
-.console pre { padding: 12px 14px 16px; font: 11.5px/1.5 "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; } .console em { font-style: normal; color: #6CCB6C; } .console u { text-decoration: none; color: #6FD3E0; }
+.setup { background: #FAF9F5; color: #141413; } .setup .bar { height: 34px; background: #F3F3F3; } .setup .bar img { width: 16px; } .setup > div:last-child { padding: 20px 28px 22px; font-size: 14px; line-height: 21px; }
+.setup h1 { font: 400 22px/1.3 Georgia, Gelasio, serif; margin: 0; } .setup p { margin: 6px 0 16px; color: #4A4945; } .setup ul { list-style: none; margin: 0; padding: 0; color: #8B897F; } .setup li { padding: 2px 0; } .setup li span { margin-left: 12px; }
+.setup .done { color: #4F6B3A; } .setup .now { color: #A84B2B; font-weight: 600; } .setup .track { height: 8px; margin: 16px 0 8px; border-radius: 4px; background: #E8E5DA; } .setup .track div { width: 46%; height: 8px; border-radius: 4px; background: #C6613F; }
+.setup footer { display: flex; justify-content: space-between; color: #6E6C65; } .setup .button { display: table; margin: 18px 0 0 auto; padding: 7px 16px; border: 1px solid #DEDBD0; border-radius: 8px; background: #fff; }
 .list { height: 158px; border: 1px solid #8A8A8A; background: #fff; padding: 3px; } .list div { display: flex; align-items: center; gap: 5px; height: 19px; padding: 0 3px; } .list .on { background: #0067C0; color: #fff; }
 
 /* where to click, and in which order */

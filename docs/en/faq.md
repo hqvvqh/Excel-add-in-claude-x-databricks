@@ -39,7 +39,7 @@ No. It is an independent, open-source project. Databricks has an [add-in of its 
 **Windows warns me about the file Install**<br>
 Windows does this for programs from the internet that are not signed. You avoid it with **Unblock**, see [step 1](install.md#1-download-and-unpack). Only go on if you downloaded the file from this page.
 
-**The black window does not open, or says that scripts are not allowed**<br>
+**The window of the setup does not open, or something says that scripts are not allowed**<br>
 Your company does not allow scripts on this computer. Ask your IT to install the add-in, and send them [For IT](for-it.md).
 
 **"The packages could not be installed"**<br>

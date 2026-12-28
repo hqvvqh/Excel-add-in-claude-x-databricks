@@ -28,12 +28,12 @@ It takes about 10 minutes, and you do it once. You don't need admin rights.
 
 ## 2. Install
 
-1. Open the new folder and double-click **Install**. A black window opens and shows what it does.
+1. Open the new folder and double-click **Install**. A window opens and shows how far it is.
 
-   ![Left: the folder with the file Install. Right: the black window after the installation. It says Done, and how to add it to Excel.](../images/install.png)
+   ![Left: the folder with the file Install. Right: the window of the setup, with four steps and a bar that shows the progress.](../images/install.png)
 
-2. The assistant runs on Python, a free program. If your computer does not have it, the window asks to install it for you only: type **Y** and press **Enter**.
-3. Wait until you read **Done**. The first time this takes a few minutes. Leave the window open: you need its text in the next step.
+2. The assistant runs on Python, a free program. If your computer does not have it, the window offers to install it for you only: click **Install Python**.
+3. Wait until you read **Almost ready**. The first time this takes 1 to 3 minutes, or longer when the internet is slow. Leave the window open: it also shows the next step.
 
 ## 3. Add it to Excel
 

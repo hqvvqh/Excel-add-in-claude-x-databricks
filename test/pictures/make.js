@@ -120,19 +120,10 @@ const PICTURES = {
   async install() {
     const list = [...['addin', 'docs', 'pane', 'server', 'setup'].map(n => [W.FOLDER, n, 'File folder']), [W.ICON, 'Claude x Databricks', 'Microsoft Excel XLL Add-In'], [W.SCRIPT, 'Install', 'Windows Command Script'], [W.FILE, 'LICENSE', 'File'], [W.FILE, 'README.md', 'MD File'], [W.SCRIPT, 'Uninstall', 'Windows Command Script']];
     return { html: `<div class="win" style="width:440px;background:#fff">${W.bar(ZIP, W.CTL, W.FOLDER)}<div style="border-top:1px solid #E3E3E3;padding-bottom:6px">${W.files(list, 'Install')}</div></div>
-      <div class="win console" style="width:596px"><div class="bar"><b>Claude x Databricks - install</b><i></i>${W.CTL}</div><pre>1/4  Python
-2/4  Packages (the first time this takes a few minutes)
-3/4  Excel and the Start menu
-4/4  Starting the assistant
-
-<em>Done. Now add it to Excel. You do this only once:</em>
-  1. In Excel: File > Options > Add-ins. At the bottom,
-     next to "Excel Add-ins", click Go...
-  2. Click Browse..., paste this path and press Enter:
-     <u>C:\\Users\\you\\${ZIP}\\Claude x Databricks.xll</u>
-  3. Click OK. "Claude x Databricks" is now on the Home tab,
-     and stays there.
-     (The path is already copied: press Ctrl+V.)</pre></div>` };
+      <div class="win setup" style="width:540px">${W.bar('Excel Add-in: Claude x Databricks', W.CTL, W.ICON)}<div>
+        <h1>Setting up Excel Add-in: Claude x Databricks</h1><p>This usually takes 1 to 3 minutes. You can go on working: this window tells you when it is ready.</p>
+        <ul><li class="done">✓<span>Check this computer</span></li><li class="now">●<span>Download the parts it needs</span></li><li>○<span>Set it up for Excel</span></li><li>○<span>Start the assistant</span></li></ul>
+        <div class="track"><div></div></div><footer><span>Downloading: 41 of 64 MB</span><span>46%&nbsp; &nbsp;0:42</span></footer><div class="button">Cancel</div></div></div>` };
   },
   async options() {
     const side = ['General', 'Formulas', 'Data', 'Proofing', 'Save', 'Language', 'Accessibility', 'Advanced', 'Customize Ribbon', 'Quick Access Toolbar', 'Add-ins', 'Trust Center'];

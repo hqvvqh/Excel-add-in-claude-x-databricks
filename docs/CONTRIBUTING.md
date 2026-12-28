@@ -16,14 +16,14 @@ Everything runs on the user's computer. The assistant is a local server on `http
 | `addin/` | The .xll, in C# (Excel-DNA, .NET Framework 4.8). `AddIn.cs`: buttons, Ctrl+Alt+Q and one pane per Excel window. `Pane.cs`: the web page in the pane (WebView2) and the keyboard fixes. `Server.cs`: starts the assistant. `Bridge.cs`: carries out what the page asks for, on Excel's own thread, and waits while Excel is busy. `Steps.cs`: every step there is. |
 | `pane/` | The page, without a framework. `bridge.js` gives the steps of the .xll the shape of Office.js (`Excel.run`, `load`, `sync`). `excel.js`: everything that touches the workbook. `auto.js`: Auto tables. `connect.js`: the two ways to connect to Databricks. `app.js`: the chat. `more.js`: skills menu, settings, permission cards, Remote Control. `pick.js`: dropdowns and calendars. |
 | `server/` | The assistant. `main.py`: FastAPI, one Claude Code session per pane over `/ws`, the tools, and the permission rules in `Pane.gate`. `connection.py`: the sign-in to Databricks. `db.py`: read-only queries. `explain.py`: SQL errors in plain words. `prefs.py`: model, permissions, instructions, memory. `prompt.md`: the system prompt. |
-| `setup/` | `Install.cmd` and `Uninstall.cmd` start the scripts in here. |
+| `setup/` | `Install.cmd` and `Uninstall.cmd` start the scripts in here. `install.ps1` does the work. `window.ps1` is the window around it: it reads the output of `install.ps1 -Window`, so a new step or text there needs a look here too. |
 | `docs/` | The guides, in English (`en`) and Vietnamese (`vi`), and their pictures. |
 | `test/` | See below. |
 | `home/` | Made on each computer, never in git: settings, the encrypted Databricks connection, the working folder of the chats. |
 
 The setup of the Auto tables lives in the workbook (custom XML part `urn:claude-x-databricks`). A mark in the comment of the Excel table finds it again after a rename.
 
-Errors that nobody expected are in `server.log` (the assistant) and in `%LOCALAPPDATA%\Claude x Databricks\addin.log` (the .xll).
+Errors that nobody expected are in `server.log` (the assistant) and in `%LOCALAPPDATA%\Claude x Databricks`: `addin.log` (the .xll) and `setup.log` (the installer).
 
 ## Build
 

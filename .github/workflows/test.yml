@@ -52,11 +52,16 @@ jobs:
           Expand-Archive download.zip "$env:RUNNER_TEMP\$env:FOLDER"
           Get-ChildItem "$env:RUNNER_TEMP\$env:FOLDER" -Name
       - name: Install, answer Y when it offers Python
-        run: cmd /c "(echo Y& echo.) | Install.cmd"
+        run: cmd /c "(echo Y& echo.) | Install.cmd -Text"
         working-directory: ${{ runner.temp }}\${{ env.FOLDER }}
       - run: .\test\installed.ps1 "$env:RUNNER_TEMP\$env:FOLDER"
-      - name: Install again, as an update
-        run: cmd /c "Install.cmd < nul"
+      - name: Install again, as an update, in the window
+        run: |
+          .\Install.cmd
+          $log = "$env:LOCALAPPDATA\Claude x Databricks\setup.log"
+          foreach ($i in 1..120) { Start-Sleep 1; if ((Get-Content $log -ErrorAction SilentlyContinue) -match '^@(done|error)') { break } }
+          Get-Content $log
+          if (-not ((Get-Content $log) -match '^@done')) { throw 'The window did not finish.' }
         working-directory: ${{ runner.temp }}\${{ env.FOLDER }}
       - run: .\test\installed.ps1 "$env:RUNNER_TEMP\$env:FOLDER"
       - name: Uninstall

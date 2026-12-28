@@ -15,7 +15,7 @@ Claude x Databricks itself is under the [MIT licence](../LICENSE). It is built o
 ## Downloaded by the installer
 
 These packages are not in the download. `Install` gets them from [PyPI](https://pypi.org), each with its own licence:
-claude-agent-sdk, FastAPI and mcp (MIT), databricks-sql-connector and pyarrow (Apache 2.0), pandas, python-dotenv, Starlette, uvicorn and websockets (BSD 3-Clause), pywin32 (PSF), and the packages that these need.
+claude-agent-sdk, FastAPI and mcp (MIT), databricks-sql-connector and pyarrow (Apache 2.0), pandas, python-dotenv, Starlette, uvicorn and websockets (BSD 3-Clause), pywin32 (PSF), uv (MIT or Apache 2.0), and the packages that these need.
 
 Claude Code is not in the download either. You install it yourself from claude.ai, and the [terms of Anthropic](https://code.claude.com/docs/en/legal-and-compliance) apply to it.
 

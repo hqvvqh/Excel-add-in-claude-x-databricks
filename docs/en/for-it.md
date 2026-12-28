@@ -25,7 +25,7 @@ Everything is for the current user only. Nothing needs admin rights.
 | Start menu shortcut. With `Install.cmd -StartWithWindows` also one in Startup | Start menu of the user |
 | The path of the folder | `HKCU\Software\Claude x Databricks` |
 | The add-in in the list of Excel (Excel writes this) | `HKCU\Software\Microsoft\Office\16.0\Excel` |
-| Browser data and the log of the pane | `%LOCALAPPDATA%\Claude x Databricks` |
+| Browser data and the logs of the pane and the setup | `%LOCALAPPDATA%\Claude x Databricks` |
 
 Also needed: Windows 10 (1809 or later) or 11, Excel for Windows, .NET Framework 4.8 (in Windows since Windows 10 1903), and the Microsoft Edge WebView2 Runtime (in Windows 11).
 
@@ -33,8 +33,8 @@ Also needed: Windows 10 (1809 or later) or 11, Excel for Windows, .NET Framework
 
 - **Office policies** on add-ins, such as *Require that application add-ins are signed by Trusted Publisher* or *Disable all application add-ins*. The `.xll` is not signed. You can sign it with a certificate of your own.
 - **Files from the internet:** Excel blocks an `.xll` that Windows has marked as downloaded. The installer removes this mark from the files in its own folder.
-- **PowerShell:** `Install.cmd` runs `setup\install.ps1` with `-ExecutionPolicy Bypass`. A policy that you set through Group Policy goes before that.
-- **AppLocker or App Control:** the assistant is `.venv\Scripts\pythonw.exe` in the folder of the add-in, and Claude Code is `claude.exe` in the user's folder.
+- **PowerShell:** `Install.cmd` runs `setup\window.ps1`, the window with the progress, and that runs `setup\install.ps1`. Both with `-ExecutionPolicy Bypass`. A policy that you set through Group Policy goes before that.
+- **AppLocker or App Control:** the assistant is `.venv\Scripts\pythonw.exe` in the folder of the add-in, and Claude Code is `claude.exe` in the user's folder. The installer downloads the packages with `.venv\Scripts\uv.exe`. If that is blocked it uses pip, which takes longer.
 
 ## Addresses that must be open
 
@@ -73,7 +73,7 @@ Settings that you enforce for Claude Code ([managed settings](https://code.claud
 ## Give it to a team
 
 1. Unpack the ZIP file once, check it, and put your version on a share or in your software portal.
-2. Each user copies the folder to their own computer and runs `Install.cmd`. Everyone needs a folder of their own, because their settings and their sign-in are kept in it.
+2. Each user copies the folder to their own computer and runs `Install.cmd`. In a script, use `Install.cmd -Text < nul`: it opens no window and asks nothing, but Python must be there already. Everyone needs a folder of their own, because their settings and their sign-in are kept in it.
 3. Each user adds the `.xll` in Excel once, see [step 3](install.md#3-add-it-to-excel). A script can do this too: Excel keeps its add-ins in `HKCU\Software\Microsoft\Office\16.0\Excel\Options`, in the values `OPEN`, `OPEN1`, `OPEN2` and so on, each as `/R "C:\...\Claude x Databricks.xll"`.
 4. Tell your users the address of the Databricks workspace and the name of the SQL warehouse. With these two they [connect](connect-databricks.md) in a minute.
 

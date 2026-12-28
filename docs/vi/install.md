@@ -28,12 +28,12 @@ Mất khoảng 10 phút và chỉ làm một lần. Bạn không cần quyền a
 
 ## 2. Cài
 
-1. Mở thư mục mới và bấm đúp vào **Install**. Một cửa sổ đen mở ra và cho biết đang làm gì.
+1. Mở thư mục mới và bấm đúp vào **Install**. Một cửa sổ mở ra và cho biết đã cài đến đâu.
 
-   ![Trái: thư mục có file Install. Phải: cửa sổ đen sau khi cài xong, có chữ Done và cách thêm add-in vào Excel.](../images/install.png)
+   ![Trái: thư mục có file Install. Phải: cửa sổ cài đặt, có bốn bước và một thanh cho thấy tiến độ.](../images/install.png)
 
-2. Trợ lý chạy bằng Python, một chương trình miễn phí. Nếu máy chưa có, cửa sổ sẽ hỏi để cài cho riêng bạn: gõ **Y** rồi nhấn **Enter**.
-3. Đợi đến khi thấy chữ **Done**. Lần đầu mất vài phút. Cứ để cửa sổ mở, vì bước sau cần nội dung trong đó.
+2. Trợ lý chạy bằng Python, một chương trình miễn phí. Nếu máy chưa có, cửa sổ sẽ hỏi để cài cho riêng bạn: bấm **Install Python**.
+3. Đợi đến khi thấy chữ **Almost ready**. Lần đầu mất 1 đến 3 phút, mạng chậm thì lâu hơn. Cứ để cửa sổ mở, vì trong đó có luôn bước tiếp theo.
 
 ## 3. Thêm vào Excel
 

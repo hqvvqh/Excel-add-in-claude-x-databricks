@@ -39,7 +39,7 @@ Không phải. Đây là dự án độc lập, mã nguồn mở. Databricks cũ
 **Windows cảnh báo về file Install**<br>
 Windows làm vậy với chương trình tải từ internet mà không có chữ ký số. Làm bước **Unblock** thì không bị, xem [bước 1](install.md#1-tải-về-và-giải-nén). Chỉ làm tiếp nếu bạn tải file từ trang này.
 
-**Cửa sổ đen không mở, hoặc báo rằng script không được phép chạy**<br>
+**Cửa sổ cài đặt không mở, hoặc có thông báo rằng script không được phép chạy**<br>
 Công ty bạn không cho chạy script trên máy này. Hãy nhờ IT cài giúp, và gửi cho họ trang [For IT](../en/for-it.md) (tiếng Anh).
 
 **"The packages could not be installed"** (không cài được các gói)<br>
