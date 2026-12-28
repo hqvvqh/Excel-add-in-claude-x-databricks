@@ -1,5 +1,11 @@
 # What is new
 
+## 2.5.0
+
+- **One file for the whole team:** the auto tables are saved in the workbook, so colleagues who open the same file can run them too. What a colleague changes in a query or the data period meanwhile is no longer overwritten, and the pane shows it before it runs.
+- **Who ran it last:** below each auto table you see the name and the time.
+- **Export setup and Import setup are gone:** you do not need them to work in one file. Tables that you imported before still work.
+
 ## 2.4.0
 
 - **Much more of Excel:** Claude can delete, copy, move and rename sheets, insert, delete and hide rows and columns, freeze panes, sort and filter, and it can make dropdowns, colour rules, pivot tables, slicers, notes, names, text boxes and the page setup.
