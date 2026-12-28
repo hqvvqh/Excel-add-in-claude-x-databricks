@@ -27,7 +27,7 @@ https://my-company.cloud.databricks.com/...
 
 Is yours shorter, such as `https://my-company.databricks.com`? All workspaces of your company share that one, so the add-in cannot use it. In Databricks, open **SQL Warehouses**, click your warehouse, then **Connection details**, and copy the **Server hostname**.
 
-Then open the connection screen: in the pane, choose the tab **Auto tables** and click one of the two ways. Or go to **Settings > Connect to Databricks**.
+Then open the connection screen: in the pane, choose the tab **Auto tables** or **Auto ranges** and click one of the two ways. Or go to **Settings > Connect to Databricks**.
 
 ## Way 1: Sign in with SSO
 

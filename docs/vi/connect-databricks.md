@@ -27,7 +27,7 @@ https://my-company.cloud.databricks.com/...
 
 Địa chỉ của bạn ngắn hơn, ví dụ `https://my-company.databricks.com`? Đó là địa chỉ chung cho mọi workspace của công ty, nên add-in không dùng được. Trong Databricks, mở **SQL Warehouses**, bấm vào warehouse của bạn, rồi **Connection details**, và sao chép **Server hostname**.
 
-Rồi mở màn hình kết nối: trong khung chat, chọn thẻ **Auto tables** và bấm vào một trong hai cách. Hoặc vào **Settings > Connect to Databricks**.
+Rồi mở màn hình kết nối: trong khung chat, chọn thẻ **Auto tables** hoặc **Auto ranges** và bấm vào một trong hai cách. Hoặc vào **Settings > Connect to Databricks**.
 
 ## Cách 1: Đăng nhập SSO
 

@@ -22,7 +22,7 @@ const Dbx = (() => {
     const way = k => { const b = btn('', 'way', () => open(k)); b.append(...face(k)); return b; };
     $('dbx').replaceChildren(ready()
       ? el('p', 'linked', icon('db'), el('span', '', `Databricks: ${where()}`), btn('Change', 'link', () => open()))
-      : el('section', 'card', el('b', '', 'Connect to Databricks'), el('span', '', 'Auto tables get their data from Databricks. There are two ways to connect. Choose one, you do this once.'), el('div', 'ways', way('sso'), way('token'))));
+      : el('section', 'card', el('b', '', 'Connect to Databricks'), el('span', '', 'Auto tables and auto ranges get their data from Databricks. There are two ways to connect. Choose one, you do this once.'), el('div', 'ways', way('sso'), way('token'))));
   }
 
   /* ---------- the screen ---------- */

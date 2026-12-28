@@ -15,7 +15,7 @@
   await inFile(month('11')); await XL.readSetup(); tab('data'); await wait(200);
 
   // who ran it last
-  press(1, 'Run'); await idle(); is('who ran it', /^1 rows, last run .+ by Lan Nguyen$/.test(list()[0].querySelector('small').innerText), true);
+  press(1, 'Run'); await idle(); is('who ran it', /^1 row, last run .+ by Lan Nguyen$/.test(list()[0].querySelector('small').innerText), true);
 
   // what they change shows after a click in the workbook, and also what they ran
   await inFile(s => { s.jobs[1].name = 'Their name'; Object.assign(s.jobs[0], { by: 'Minh Tran' }); }); Mock.press('selection'); await wait(400);

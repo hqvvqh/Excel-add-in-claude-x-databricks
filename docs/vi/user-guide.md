@@ -6,6 +6,7 @@
 - [Bạn luôn là người quyết định](#bạn-luôn-là-người-quyết-định)
 - [Hỏi về một vùng ô](#hỏi-về-một-vùng-ô)
 - [Auto tables: báo cáo tự cập nhật](#auto-tables-báo-cáo-tự-cập-nhật)
+- [Auto ranges: báo cáo theo mẫu riêng của bạn](#auto-ranges-báo-cáo-theo-mẫu-riêng-của-bạn)
 - [Skill](#skill)
 - [Tùy chỉnh (Settings)](#tùy-chỉnh-settings)
 - [Phím tắt](#phím-tắt)
@@ -130,6 +131,62 @@ Câu truy vấn và thiết lập của auto table được lưu trong file Exce
 - **Ask about it**: nhờ Claude giải thích số liệu lấy từ đâu.
 - **Ask Claude to fix it**: hiện ra khi câu truy vấn có lỗi, để nhờ Claude sửa.
 - **Unlink**: gỡ câu truy vấn. Dữ liệu vẫn ở lại trong bảng.
+
+Báo cáo của bạn không phải bảng Excel, và bạn cũng không muốn đổi? Hãy dùng [auto range](#auto-ranges-báo-cáo-theo-mẫu-riêng-của-bạn).
+
+## Auto ranges: báo cáo theo mẫu riêng của bạn
+
+Không phải báo cáo nào cũng là bảng Excel. Nhiều báo cáo là các ô bình thường do người làm tự trình bày: mỗi tháng một cột, mỗi tên một dòng, xen kẽ các dòng cộng. Auto range điền số từ Databricks vào đúng những ô đó và không đụng tới phần còn lại. Không ai phải chạy script: câu truy vấn và vị trí điền số được lưu trong file, giống như [auto table](#auto-tables-báo-cáo-tự-cập-nhật).
+
+Có hai loại:
+
+| Loại | Trông như thế nào | Khi chạy |
+|---|---|---|
+| **Month table**<br>Bảng theo tháng | Mỗi tháng một cột, mỗi tên một dòng | Điền tháng bạn chọn. Các tháng khác, công thức và tổng vẫn còn nguyên |
+| **List**<br>Danh sách | Các dòng nằm dưới một dòng tiêu đề | Dòng cũ nhường chỗ cho dòng mới. Danh sách dài ngắn theo dữ liệu |
+
+### Nhờ Claude thiết lập
+
+![1: báo cáo được đính kèm vào câu hỏi cho Claude. 2: một thẻ cho biết ô nào sẽ được điền, và so sánh một tháng đã có trong sheet với Databricks.](../images/range-setup.png)
+
+1. Chọn các ô của báo cáo, từ dòng ghi tháng tới dòng cuối cùng. Trong thẻ **Auto ranges**, bấm **Set up with Claude**, hoặc **Add range** nếu đã có sẵn một range.
+2. Nói rõ đó là số gì, đơn vị nào, rồi gửi. Claude viết câu truy vấn.
+3. Trước khi lưu, một thẻ sẽ so sánh một tháng đã có trong sheet với kết quả từ Databricks. Có chênh lệch? Bấm **No** và hỏi Claude vì sao.
+4. Bấm **Save**, rồi lưu file bằng **Ctrl+S**.
+
+Sau này muốn thay đổi? Nhờ Claude, hoặc bấm **Edit**.
+
+### Chạy
+
+<img src="../images/auto-ranges.png" width="406" alt="Thẻ Auto ranges sau khi chạy: một dòng cho biết đã thêm tháng mới và điền 6 ô, có chữ Undo.">
+
+Chọn kỳ dữ liệu (**Data period**) và bấm **Run**. Nút **Run all** cập nhật cả auto table lẫn auto range trong file, dù bạn đang ở thẻ nào. Tất cả dùng chung một kỳ. Phần [cả nhóm dùng chung một file](#cả-nhóm-dùng-chung-một-file) cũng đúng với auto range.
+
+### Khi sang tháng mới
+
+![Một thẻ hỏi có thêm cột cho 2026-11 trước cột Total không. Thẻ cho thấy công thức nào được chép và tổng nào sẽ gồm cả tháng mới.](../images/range-month.png)
+
+Chưa có cột cho tháng đó? Add-in đề nghị thêm một cột, với định dạng và công thức giống tháng trước. Các ô tổng đang cộng tất cả các tháng sẽ cộng thêm tháng mới. Bạn xem trước các công thức, và add-in luôn hỏi việc này, kể cả khi đang chọn **Accept all edits**.
+
+Add-in không biết được biểu đồ lấy dữ liệu tới cột nào. Khi biểu đồ có thể vẫn dừng ở tháng cũ, add-in sẽ báo, và nút **Ask Claude to add** kèm tên tháng mới sẽ nhờ Claude sửa.
+
+Báo cáo luôn chỉ có 12 tháng gần nhất? Hãy nói với Claude: khi đó các tiêu đề tháng dịch chuyển, và không có cột nào được thêm.
+
+### Khi add-in dừng lại
+
+Nếu không chắc số phải vào ô nào, add-in không ghi gì vào range đó. Các bảng và range khác vẫn chạy tiếp.
+
+- **Một tên chưa có dòng**, ví dụ một kênh bán mới. Thiếu dòng thì tổng sẽ bị thấp. Bấm **Ask Claude to add the row** để nhờ Claude thêm dòng.
+- **Tiêu đề cột đã đổi tên.** Bấm **It is the same column** nếu chỉ đổi tên, vẫn là cột đó.
+- **Một tên xuất hiện nhiều lần.** Các dòng trùng tên cần có nhóm ở phía trên hoặc bên cạnh, ví dụ *Furniture, Stores* và *Lighting, Stores*.
+
+### Bạn đang dùng script Python
+
+[Gửi kèm script](#gửi-kèm-ảnh-hoặc-file) trong chat và nhờ Claude chuyển sang auto ranges. Claude đọc xem script chạy câu truy vấn nào, tính gì và ghi vào đâu, chuyển phần tính toán vào câu truy vấn, rồi so sánh với một tháng mà script đã điền. Hãy xem các chênh lệch trước khi lưu, và giữ script lại cho tới khi chạy ổn một tháng.
+
+- Auto range chạy khi bạn bấm **Run**, lúc Excel đang mở. Báo cáo nào phải có sẵn mỗi sáng mà không cần bạn thì vẫn dùng script.
+- Gửi mail, tạo bản sao file và các việc khác ngoài con số vẫn nằm ở script.
+- Đừng để script lưu cùng file này bằng *openpyxl*: việc đó xóa thiết lập của mọi auto table và auto range.
 
 ## Skill
 

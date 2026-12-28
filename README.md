@@ -11,7 +11,7 @@ Update your Excel reports from Databricks in one click, then ask Claude about th
 
 </div>
 
-![A short film of the add-in. 1: one click brings the rows of the new month from Databricks into the table, and the chart follows. 2: Claude says which region missed its budget. 3: a card shows old and new values before cells change, and Undo brings them back.](docs/images/demo.en.gif)
+![A short film of the add-in. 1: one click brings the rows of the new month from Databricks into the table, and the chart follows. 2: a report with a column for each month gets a new column, and the totals take it along. 3: Claude says which region missed its budget. 4: a card shows old and new values before cells change, and Undo brings them back.](docs/images/demo.en.gif)
 
 <div align="center"><sub>All names and figures in the pictures are made up.</sub></div>
 
@@ -19,7 +19,7 @@ Update your Excel reports from Databricks in one click, then ask Claude about th
 
 Every week or month it is the same: run the queries in Databricks, copy the results into sheet after sheet, and only then start to look at the numbers.
 
-Claude x Databricks takes that first part away. Link each Excel table to its query once. From then on, open the file and press **Run**: the new rows go straight into your tables, and your formulas stay. Claude sits next to them, ready to explain a number, build a chart or find a formula error.
+Claude x Databricks takes that first part away. Link each table or report to its query once. From then on, open the file and press **Run**: the new numbers go straight into the right cells, and your formulas stay. Claude sits next to them, ready to explain a number, build a chart or find a formula error.
 
 It is a free, open-source add-in for Excel on Windows, and it uses your own Claude account. You don't need SQL, macros or admin rights.
 
@@ -28,20 +28,24 @@ It is a free, open-source add-in for Excel on Windows, and it uses your own Clau
 <table>
 <tr>
 <th width="33%">Ask in plain words</th>
-<th width="33%">Update a report in one click</th>
-<th width="33%">Connect your way</th>
+<th width="33%">Update tables in one click</th>
+<th width="33%">Fill a report in your own layout</th>
 </tr>
 <tr>
 <td><img src="docs/images/approve.png" alt="A card that asks to overwrite 9 cells, with the old and the new values side by side"></td>
 <td><img src="docs/images/auto-tables.png" alt="A list of tables with a data period and the button Run all 3 tables"></td>
-<td><img src="docs/images/two-ways.png" alt="The choice between Sign in with SSO and Connect directly"></td>
+<td><img src="docs/images/auto-ranges.png" alt="The tab Auto ranges after a run: a new month was added and 6 cells are filled"></td>
 </tr>
 <tr>
 <td valign="top">Explain a sheet, find an error, build a table or a chart. You see old and new values <b>before</b> anything is overwritten, and you can undo it.</td>
 <td valign="top">Link an Excel table to a Databricks query once. Next month, choose the period and press <b>Run</b>. Your formulas stay.</td>
-<td valign="top">Sign in to Databricks in your browser, or connect directly with an access token. You do this once.</td>
+<td valign="top">No Excel table, but a column for each month and subtotals in between? Claude sets it up once. Then <b>Run</b> fills the right cells, and a new month gets its own column.</td>
 </tr>
 </table>
+
+Everyone on the team can press **Run**: the setup is saved in the workbook, so colleagues who open the same file have it too.
+
+![A card asks whether to add a column for 2026-11, before the column Total. It shows which formulas are copied and which totals will include the new month.](docs/images/range-month.png)
 
 Some things to ask:
 
@@ -51,6 +55,8 @@ Some things to ask:
 - *Make a pivot table of sales by store and month, and colour what is below budget*
 - *Build this table in a new sheet* (with a screenshot of it)
 - *Get last month's sales by region from Databricks and put them in a new sheet*
+- *Set up these cells as an auto range, so that I can update them every month*
+- *Move this Python script to auto ranges* (with the script)
 
 ## What you need
 
@@ -74,13 +80,15 @@ Three steps, about 10 minutes. [The guide with pictures](docs/en/install.md) sho
 | **Choose it when** | You can. It is the easiest and safest way | SSO does not work for you, or your IT gave you a token |
 | **How long it lasts** | It renews itself. After a long break you sign in again | Until the token expires. Then you create a new one |
 
+<img src="docs/images/two-ways.png" width="406" alt="The choice between Sign in with SSO and Connect directly">
+
 You choose on the first screen, and you can change it at any time. [How to connect, with pictures](docs/en/connect-databricks.md)
 
 ## Is my data safe?
 
 ![Databricks sends rows straight into Excel on your computer. Claude gets your question and the cells it needs, and sends answers back.](docs/images/data-flow.en.png)
 
-- **Loading a table does not involve Claude.** The rows go from Databricks straight into Excel. Claude sees them only when you ask about them.
+- **Loading a table or range does not involve Claude.** The rows go from Databricks straight into Excel. Claude sees them only when you ask about them.
 - **Claude sees what it needs to answer:** your question, the cells it reads for that, and small previews of a query. Use it only with data that you may share with your Claude account. Not sure? Ask your IT.
 - **Databricks is read-only.** The add-in cannot change or delete anything there, and it sees only what your own account may see.
 - **We get nothing.** The add-in has no server of its own and does not track you.

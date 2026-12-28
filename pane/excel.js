@@ -104,10 +104,11 @@ const XL = (() => {
     return out;
   });
 
+  const KIND = { months: 'month_table', list: 'list' };
   const context = () => run(async ctx => {
     ctx.workbook.load('name');
     const s = await selected(ctx);
-    return { workbook: ctx.workbook.name, active_sheet: s.sheet, sheet_used_range: s.used, selection: s.refs, selected_chart: s.chart, today: iso(new Date()), auto_tables: store().jobs.map(j => ({ name: j.name, table: j.table, mode: j.mode })) };
+    return { workbook: ctx.workbook.name, active_sheet: s.sheet, sheet_used_range: s.used, selection: s.refs, selected_chart: s.chart, today: iso(new Date()), auto_tables: store().jobs.filter(j => !j.kind).map(j => ({ name: j.name, table: j.table, mode: j.mode })), auto_ranges: store().jobs.filter(j => j.kind).map(j => ({ name: j.name, kind: KIND[j.kind], address: j.ref })) };
   });
 
   /* ---------- reading ---------- */
@@ -145,7 +146,7 @@ const XL = (() => {
         sheets: S.map(([s, u, c, x]) => ({ name: s.name, used: u.isNullObject ? 'empty' : bare(u.address), visibility: s.visibility, charts: c.items.map(x => x.name), shapes: x.items.length ? x.items.map(y => y.name) : undefined, protected: s.protected || undefined, filter: s.filter || undefined })),
         tables: T.map(([t, r]) => ({ name: t.name, address: r.address })),
         pivot_tables: P.items.length ? P.items.map(p => ({ name: p.name, address: p.cells })) : undefined,
-        names: names.items.filter(n => n.visible && /![$A-Z]/i.test(n.formula) && !/#REF!|\[/.test(n.formula)).slice(0, 80).map(n => `${n.name} ${n.formula}`),
+        names: names.items.filter(n => n.visible && !n.name.startsWith('AutoRange_') && /![$A-Z]/i.test(n.formula) && !/#REF!|\[/.test(n.formula)).slice(0, 80).map(n => `${n.name} ${n.formula}`),
       };
     }),
     read: a => run(async ctx => {
@@ -310,20 +311,21 @@ const XL = (() => {
     load_start: a => { loads[a.load] = { ...a, data: [] }; Auto.writing(a.job.key); },
     load_rows: a => { loads[a.load].data.push(...a.rows); },
     load_drop: a => { delete loads[a.load]; },
-    load_end: a => { const l = loads[a.load]; delete loads[a.load]; return inTurn(() => l.job.key && !l.job.create ? fillTable(l, l.job) : placeTable(l, l.job)); },
+    load_end: a => { const l = loads[a.load]; delete loads[a.load]; return l.job.kind ? kit.fillRange(l, l.job).catch(e => { Auto.stopped(l.job.key, e.stop); throw e; }) : inTurn(() => l.job.key && !l.job.create ? fillTable(l, l.job) : placeTable(l, l.job)); },
 
     /* ---------- auto tables, for Claude ---------- */
     auto_list: async () => {
       await readSetup();
       const s = store(), params = [];
       for (const p of s.params) params.push({ ...p, value_today: await resolve(p).then(r => r.value, e => 'Error: ' + e.message), used_by: s.jobs.filter(j => paramNames(j.sql).includes(p.name)).map(j => j.name) });
-      return { auto_tables: s.jobs.map(({ key, tableId, by, ...j }) => ({ ...j, at: j.at ? new Date(j.at).toLocaleString('sv') : 'never run', used: undefined, last_params: j.used })), params };
+      const clean = ({ key, tableId, by, seen, heads, ref, labels, ...j }) => ({ ...j, at: j.at ? new Date(j.at).toLocaleString('sv') : 'never run', used: undefined, last_params: j.used }), at = await XL.ranges.places(s.jobs.filter(j => j.kind));
+      return { auto_tables: s.jobs.filter(j => !j.kind).map(clean), auto_ranges: s.jobs.filter(j => j.kind).map(j => ({ ...clean(j), kind: KIND[j.kind], address: at[j.key] || 'its cells are gone' })), params };
     },
     auto_find: async a => {
       await readSetup();
       const jobs = store().jobs, pick = a.names?.length ? a.names.map(n => jobs.find(j => j.name === n || j.table === n) || n) : jobs;
       const lost = pick.filter(x => typeof x === 'string');
-      if (lost.length || !pick.length) throw new Error(lost.length ? `No auto table named: ${lost.join(', ')}` : 'This workbook has no auto tables.');
+      if (lost.length || !pick.length) throw new Error(lost.length ? `No auto table or auto range named: ${lost.join(', ')}` : 'This workbook has no auto tables or auto ranges.');
       return pick;
     },
     auto_save: async a => {
@@ -343,15 +345,13 @@ const XL = (() => {
       return { saved: true, map, not_loaded: a.columns.filter(c => !map[c]), kept_as_is: t.headers.filter(h => !Object.values(map).includes(h)) };
     },
     auto_remove: async a => {
-      const [job] = await ops.auto_find({ names: [a.name] });
-      await forget(job.key);
-      UI.changed({ text: `Unlinked “${job.name}”. The data stays`, undo: () => saveJob(job) });
+      const [job] = await ops.auto_find({ names: [a.name] }), back = await unlink(job);
+      UI.changed({ text: `Unlinked “${job.name}”. The data stays`, undo: back });
       return { removed: true };
     },
   };
   const loads = {};
-  let last = Promise.resolve();
-  const inTurn = work => { const p = last.then(work); last = p.catch(() => {}); return p; };  // one table at a time
+  const queue = () => { let last = Promise.resolve(); return work => { const p = last.then(work); last = p.catch(() => {}); return p; }; }, inTurn = queue();  // one table at a time
   const refOf = a => { const [s, r] = split(a); return quote(s) + '!' + r; };
 
   /* ---------- saved with the workbook: auto tables and their shared parameters ---------- */
@@ -360,15 +360,16 @@ const XL = (() => {
   /* Several people can have the file open, each with a pane of their own. So read again what is in the workbook, and change only what this is about. One change at a time */
   let saving = Promise.resolve();
   const change = edit => { const p = saving.then(async () => { await readSetup(); const s = store(); edit(s); await Excel.settings.set(s); }); saving = p.catch(() => {}); return p; };
-  /* An auto table is its setup, which people make, and its last run */
-  const setupOf = ({ rows, at, used, by, ...setup }) => setup, runOf = ({ rows, at, used, by }) => ({ rows, at, used, by });
+  /* An auto table is its setup, which people make, and its last run. An auto range (kind: 'months' or 'list', see ranges.js) also has what that run found: its place, names and headings.
+     Both are in jobs: older versions of the add-in keep only what they know, and they find no table for a range, so they write nothing */
+  const setupOf = ({ rows, at, used, by, ref, seen, heads, ...setup }) => setup, runOf = ({ rows, at, used, by, kind, ref, seen, heads }) => ({ rows, at, used, by, ...(kind ? { ref, seen, heads } : {}) });
   /* The table of an auto table, by name. When the user has renamed it: by the mark that is left on it below. A copied sheet has the same mark on its table, so the name goes first */
   const tableOf = (tables, job) => tables.find(t => t.name === job.table && (t.mark === job.key || !store().jobs.some(j => j.key === t.mark))) || tables.find(t => t.mark === job.key);
   const mark = jobs => run(async ctx => {
     const all = ctx.workbook.tables;
     all.load('items/name,items/mark');
     await ctx.sync();
-    for (const j of jobs) { const t = !j.create && tableOf(all.items, j); if (t && t.mark !== j.key) t.mark = j.key; }
+    for (const j of jobs) { const t = !j.create && !j.kind && tableOf(all.items, j); if (t && t.mark !== j.key) t.mark = j.key; }
     await ctx.sync();
   }).catch(() => {});  // e.g. a protected sheet: then the table is only found by its name
   /* A new auto table, or the key of one and what changes. The rest stays as it is in the workbook now */
@@ -385,6 +386,8 @@ const XL = (() => {
     return saved;
   }
   const PERIOD = { from_date: 'prev_month_start', to_date: 'prev_month_end' };  // the shared data period starts as last month
+  /* Gives what puts it back */
+  const unlink = async job => { if (job.kind) { const was = await kit.dropRange(job); return () => kit.restoreRange(was); } await forget(job.key); return () => saveJob(job); };
   const forget = key => change(s => { s.jobs = s.jobs.filter(j => j.key !== key); });
   const saveParam = (...list) => change(s => { for (const p of list) { const i = s.params.findIndex(x => x.name === p.name); i < 0 ? s.params.push(p) : s.params[i] = p; } });
 
@@ -631,6 +634,7 @@ const XL = (() => {
   async function setRows(ctx, t, have, need) {
     const n = need - have, all = t.getRange();
     if (!n) return;
+    if (t.list) return t.setRows(need);
     t.load('showTotals'); all.load('rowIndex,rowCount,columnIndex,columnCount');
     const space = all.getRowsBelow(Math.max(n, 0) + 1), below = space.getUsedRangeOrNullObject(true), merged = space.getMergedAreasOrNullObject();
     below.load('rowIndex');
@@ -660,10 +664,12 @@ const XL = (() => {
   }
 
   /* Update an existing table. Columns without a query column (formulas, notes) stay. */
-  const fillTable = (l, job) => run(async ctx => {
-    const t = await findTable(ctx, job);
+  /* find: gives the table. For an auto range that is a list, something with the shape of one (list: true) */
+  const fillTable = (l, job, find = findTable) => run(async ctx => {
+    const t = await find(ctx, job);
     if (!t) throw new Error('This table is no longer in the workbook');
-    if (!l.data.length) return { rows: 0, written: false, note: 'The query returned no rows, so the table was left as it was' };
+    const what = t.list ? 'list' : 'table';
+    if (!l.data.length) return { rows: 0, written: false, note: `The query returned no rows, so the ${what} was left as it was` };
     const sameDay = job.at && new Date(job.at).toDateString() === new Date().toDateString();
     if (job.mode === 'append' && job.at && JSON.stringify(job.used) === JSON.stringify(l.used) && (l.used.length || sameDay)
       && !await UI.approve({ title: `Add to “${job.name}” again?`, yes: 'Add anyway', note: `This period was already added on ${new Date(job.at).toLocaleString('en-GB')}${job.by ? ` by ${job.by}` : ''}. Adding it again creates duplicate rows.` }))
@@ -679,7 +685,7 @@ const XL = (() => {
       return [i, j];
     });
     const lost = Object.keys(job.map).filter(c => job.map[c] && !l.columns.includes(c));
-    if (lost.length) throw new Error(`The query no longer returns: ${lost.join(', ')}. The table was not changed. Press Edit to match the columns again.`);
+    if (lost.length) throw new Error(`The query no longer returns: ${lost.join(', ')}. The ${what} was not changed. Press Edit to match the columns again.`);
     const twice = l.columns.find((c, i) => job.map[c] && l.columns.indexOf(c) !== i);
     if (twice) throw new Error(`The query returns two columns named “${twice}”. Rename one of them with AS.`);
     const fresh = l.columns.filter(c => !(c in job.map));
@@ -691,9 +697,9 @@ const XL = (() => {
     const filled = others.filter(j => !calc.has(j)).map(j => { const u = body.getColumn(j).getUsedRangeOrNullObject(true); u.load('address'); return [j, u]; });
     await ctx.sync();
     const typed = filled.filter(([, u]) => !u.isNullObject).map(([j]) => j);
-    const wasEmpty = r0 === 1 && first.values[0].every((v, j) => isBlank(v) || calc.has(j));
+    const wasEmpty = r0 === 1 && first.values[0].every((v, j) => isBlank(v) || calc.has(j)) || t.list && top.length <= t.least && (await readCols(ctx, body, r0, headers.map((_, j) => j).filter(j => !calc.has(j)), 'values')).every(r => r.every(isBlank));
 
-    if (job.mode === 'replace' && !job.at && !wasEmpty && !await UI.approve({ title: `Replace the ${r0.toLocaleString('en-GB')} rows now in table ${t.name}?`, safe: r0 * headers.length <= UNDO_MAX, yes: 'Replace', note: 'Only asked on the first run. Formulas stay, and so does what you typed in other columns.' }))
+    if (job.mode === 'replace' && !job.at && !wasEmpty && !t.list && !await UI.approve({ title: `Replace the ${r0.toLocaleString('en-GB')} rows now in table ${t.name}?`, safe: r0 * headers.length <= UNDO_MAX, yes: 'Replace', note: 'Only asked on the first run. Formulas stay, and so does what you typed in other columns.' }))
       return { rows: 0, written: false, note: 'Cancelled, the table was left as it was' };
 
     // what the table holds now, for undo and to know which rows leave
@@ -727,13 +733,14 @@ const XL = (() => {
       return row;
     })];
     const gone = [...notes.values()].flat().filter(i => typed.some(j => !isBlank(old[i][j]))).length;  // typed text whose row is not in the query any more
-    const need = from + rows.length, format = first.numberFormat[0];
-    const odd = [...calc].filter(([j, f]) => !old || old.some((r, i) => i >= from && r[j] !== f)).map(([j]) => j);  // e.g. a number typed over a formula
+    const spare = t.list ? Math.max(0, t.least - from - rows.length) : 0, need = from + rows.length + spare, format = first.numberFormat[0];  // spare: an empty row, so that the list can grow again
+    for (let i = 0; i < spare; i++) { const row = []; for (const j of W) row[j] = ''; rows.push(row); }
+    const odd = [...calc].filter(([j, f]) => !old || spare || t.list && need !== r0 || old.some((r, i) => i >= from && r[j] !== f)).map(([j]) => j);  // e.g. a number typed over a formula. New rows of a list come in between the old ones
     const dates = pairs.filter(([i, j]) => format[j] === 'General' && l.kinds[i].startsWith('date'));
 
-    const saved = { key: job.key, table: t.name, rows: need, at: Date.now(), used: l.used, by: l.by };
+    const saved = { key: job.key, ...(t.list ? {} : { table: t.name }), rows: need - spare, at: Date.now(), used: l.used, by: l.by };
     const rewind = c => quiet(c, async () => {
-      const x = await findTable(c, saved), b = x.getDataBodyRange(); b.load('rowCount'); x.clearFilters(); await c.sync();
+      const x = await find(c, t.list ? job : saved), b = x.getDataBodyRange(); b.load('rowCount'); x.clearFilters(); await c.sync();
       await setRows(c, x, b.rowCount, r0);
       const b2 = x.getDataBodyRange();
       if (old) await writeCols(c, b2, from, [...W, ...odd], old.slice(from));
@@ -755,12 +762,13 @@ const XL = (() => {
           if (odd.includes(j) && moved.length) part(from, j, moved.length).formulasR1C1 = moved.map(i => [old[i][j]]);
           const at = odd.includes(j) ? count : r0;
           if (at < need) part(at, j, need - at).formulasR1C1 = f;
+          if (spare) part(need - spare, j, spare).clear('Contents');
         }
         if (wasEmpty) await fit(ctx, mapped.map(j => b.getColumn(j)));
         await ctx.sync();
       } catch (e) {
-        const back = await rewind(ctx).then(() => 'The table was put back as it was.', () => 'The table may be incomplete: close the workbook without saving, or run it again.');
-        throw new Error(`${friendly(e)} ${back}`);
+        const back = await rewind(ctx).then(() => `The ${what} was put back as it was.`, () => `The ${what} may be incomplete: close the workbook without saving, or run it again.`);
+        throw Object.assign(new Error(`${friendly(e)} ${back}`), { stop: e.stop && { ...e.stop, text: `${e.stop.text} ${back}` } });
       }
     });
     if (t.isDataFiltered) for (const [i, c] of t.criteria.entries()) if (c) {  // the user's filters, on the new rows
@@ -770,22 +778,23 @@ const XL = (() => {
     const ref = t.getRange();  // as it is now
     ref.load('address');
     await ctx.sync();
-    await saveJob(saved);
+    await saveJob({ ...saved, ...t.run?.() });
+    const out = t.list && old ? leave.filter(i => old[i].some(v => !isBlank(v))).length : leave.length;
     const say = (n, kind = '') => `${n.toLocaleString('en-GB')} ${kind}row${n === 1 ? '' : 's'}`;
     UI.changed({
-      text: `${job.name}: ` + (leave.length ? `${say(leave.length, 'old ')} replaced by ${say(l.data.length, 'new ')}` : `${say(l.data.length)} added`)
-        + (fresh.length ? `. New in the query and not loaded: ${fresh.join(', ')}` : '') + (unfiltered ? '. The filters on the table were cleared' : '')
+      text: `${job.name}: ` + (out ? `${say(out, 'old ')} replaced by ${say(l.data.length, 'new ')}` : `${say(l.data.length)} added`)
+        + (fresh.length ? `. New in the query and not loaded: ${fresh.join(', ')}` : '') + (unfiltered || t.list && t.isDataFiltered ? `. The filters on the ${what} were cleared` : '')
         + (twins ? `. ${say(twins, 'old ')} of this period stayed: the new data has no row with the same ${job.keys.join(' and ')}. Check that nothing is counted twice` : '')
         + (gone ? `. What you typed in ${typed.map(j => headers[j]).join(', ')} was removed for ${say(gone)} that the query no longer returns` : ''),
       ref: refOf(ref.address), size: old ? r0 * headers.length : 0, table: job.key,
       undo: undoable || byKey || !old ? () => run(async c => {
-        const x = await findTable(c, saved), b = x?.getDataBodyRange(); b?.load('rowCount'); await c.sync();
+        const x = await find(c, t.list ? job : saved), b = x?.getDataBodyRange(); b?.load('rowCount'); await c.sync();
         if (!x) throw new Error('This table is no longer in the workbook');
-        if (b.rowCount !== need && !await UI.approve({ title: `Table ${t.name} now has ${b.rowCount.toLocaleString('en-GB')} rows instead of ${need.toLocaleString('en-GB')}. Undo anyway?`, yes: 'Undo', note: 'Rows that were added since then are removed.' })) return false;
-        await rewind(c); await saveJob({ key: job.key, table: t.name, ...runOf(job) });
+        if (b.rowCount !== need && !await UI.approve({ title: `${t.list ? 'The list' : `Table ${t.name}`} now has ${b.rowCount.toLocaleString('en-GB')} rows instead of ${need.toLocaleString('en-GB')}. Undo anyway?`, yes: 'Undo', note: 'Rows that were added since then are removed.' })) return false;
+        await rewind(c); await saveJob({ key: job.key, ...(t.list ? {} : { table: t.name }), ...runOf(job), ...(t.list ? { ref: (await find(c, job)).name } : {}) });
       }) : null,
     });
-    return { rows: l.data.length, total: need, removed: leave.length, same_period_rows_kept: twins || undefined, written: true, table: t.name, address: refOf(ref.address) };
+    return { rows: l.data.length, total: need - spare, removed: out, same_period_rows_kept: twins || undefined, written: true, table: t.list ? undefined : t.name, address: refOf(ref.address) };
   });
 
   /* ---------- moving around, start ---------- */
@@ -829,6 +838,7 @@ const XL = (() => {
   }
   const exec = async (op, a = {}) => ops[op](a.job ? { ...a, job: await realNames(a.job, true) } : await realNames(a, op === 'write'));
 
-  const kit = { ops, run, quiet, split, quote, bare, colName, sheet, range, snapshot, putBack, restore, dropSheet, sheetOrNew, refOf, asText, plain, isBlank, hex, UNDO_MAX };  // for edit.js
-  return { kit, run: exec, start, context, selection, quoteSelection, go, goTable, store, readSetup, setupOf, saveJob, forget, saveParam, resolveFor, resolveDate, paramNames, listTables, tableOf, tableSample, plain, wantsNumbers, addColumns, autoMap, norm, newKey, DATES, colName };
+  const kit = { ops, run, quiet, split, quote, bare, colName, sheet, range, snapshot, putBack, restore, dropSheet, sheetOrNew, refOf, asText, plain, isBlank, hex, UNDO_MAX,
+    isF, keep, cmp, rowKey, wantsNumbers, withMerged, autoMap, newKey, inTurn, queue, loads, show, PERIOD, store, readSetup, saveJob, forget, setupOf, runOf, fillTable };  // for edit.js and ranges.js
+  return { kit, run: exec, start, unlink, context, selection, quoteSelection, go, goTable, store, readSetup, setupOf, saveJob, forget, saveParam, resolveFor, resolveDate, paramNames, listTables, tableOf, tableSample, plain, wantsNumbers, addColumns, autoMap, norm, newKey, DATES, colName };
 })();

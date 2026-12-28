@@ -66,7 +66,7 @@ A new button is on the right of the **Home** tab. It stays there, also when you 
 
 ## Update to a new version
 
-You do not have to do anything. The add-in downloads a new version by itself and installs it when you close Excel. Your chats, settings and auto tables stay as they are. A line above the message box tells you about it.
+You do not have to do anything. The add-in downloads a new version by itself and installs it when you close Excel. Your chats, settings, auto tables and auto ranges stay as they are. A line above the message box tells you about it.
 
 <img src="../images/update.png" width="700" alt="Left: a line above the message box says that version 2.4.0 installs when you close Excel. Middle: what is new, with the button Update now. Right: the progress of the update.">
 

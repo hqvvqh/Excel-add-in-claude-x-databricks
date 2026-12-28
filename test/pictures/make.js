@@ -1,7 +1,7 @@
 /* Makes the pictures of the README and the guides again:   node test/pictures/make.js [name ...]      The moving ones: gif.js
    The pane in them is the real page on made-up data. The windows around it are drawn, see windows.js.
    Needs what test/demo.js needs, and sharp:   npm install --no-save playwright sharp */
-const fs = require('fs'), path = require('path'), sharp = require('sharp'), { demo, connect } = require('../demo.js'), W = require('./windows.js');
+const fs = require('fs'), path = require('path'), sharp = require('sharp'), { demo, connect } = require('../demo.js'), W = require('./windows.js'), Monthly = require('./monthly.js');
 const OUT = path.join(__dirname, '../../docs/images'), only = process.argv.slice(2), { mark, svg } = W;
 
 /* ---------- the made-up workbook ---------- */
@@ -50,6 +50,13 @@ async function pane(width, height, work, { on = true, arg } = {}) {
   const png = await page.screenshot(); await page.close();
   return 'data:image/png;base64,' + png.toString('base64');
 }
+/* A pane with the report of monthly.js in its workbook. ask: the card that saves the auto range is open */
+const ranged = (width, height, work, { ask } = {}) => pane(width, height, async p => {
+  await p.evaluate(async () => { for (const [name, value] of [['from_date', 'prev_month_start'], ['to_date', 'prev_month_end']]) await XL.saveParam({ name, type: 'date', value }); });
+  await p.evaluate(Monthly.add, { sql: Monthly.SQL, name: Monthly.NAME, ref: Monthly.REF, months: ['2026-08', '2026-09', '2026-10'], period: { at: '2026-11-02' }, ask });
+  if (ask) await p.evaluate(() => until(() => document.querySelector('.card .btn.main')));
+  await work(p);
+});
 const page = (width, height, work, more) => pane(width, height, p => p.evaluate(work, more?.arg), more);
 
 /* ---------- the pictures ---------- */
@@ -83,10 +90,10 @@ const connecting = async ({ way, says, host, token, go, list, path }) => {
 const FLOW = {
   en: { you: ['Your computer', 'Excel and Claude x Databricks'], db: ['Databricks', 'Your company’s data. The add-in can only read it, with your own rights.'], ai: ['Claude', 'Your own Claude account answers your questions.'],
     rows: 'Rows for your tables go straight into Excel', ask: 'Your queries', send: 'Your question, and the cells needed to answer it', back: 'Answers, and changes that you approve',
-    stays: ['Rows that auto tables load', 'Your Databricks sign-in, encrypted', 'Your settings'], kept: 'Stays here:' },
+    stays: ['Rows that auto tables and ranges load', 'Your Databricks sign-in, encrypted', 'Your settings'], kept: 'Stays here:' },
   vi: { you: ['Máy tính của bạn', 'Excel và Claude x Databricks'], db: ['Databricks', 'Dữ liệu của công ty bạn. Add-in chỉ đọc được, và chỉ trong quyền của bạn.'], ai: ['Claude', 'Tài khoản Claude của chính bạn trả lời câu hỏi.'],
     rows: 'Dữ liệu cho các bảng đi thẳng vào Excel', ask: 'Câu truy vấn của bạn', send: 'Câu hỏi của bạn, và các ô cần để trả lời', back: 'Câu trả lời, và các thay đổi bạn đã đồng ý',
-    stays: ['Dữ liệu mà Auto tables tải về', 'Đăng nhập Databricks, đã mã hóa', 'Các cài đặt của bạn'], kept: 'Ở lại máy này:' },
+    stays: ['Dữ liệu mà Auto tables, Auto ranges tải về', 'Đăng nhập Databricks, đã mã hóa', 'Các cài đặt của bạn'], kept: 'Ở lại máy này:' },
 };
 const flow = t => {
   const to = svg('140 10', '<path d="M1 5h136M131 1l6 4-6 4"/>', 'preserveAspectRatio="none"'), from = svg('140 10', '<path d="M139 5H3M9 1L3 5l6 4"/>', 'preserveAspectRatio="none"');
@@ -182,6 +189,27 @@ const PICTURES = {
     };
     const shot = second => pane(w, h, async p => { await p.evaluate(`window.jobs2 = async () => { tab('data'); Mock.wb.active = Mock.wb.sheets.find(s => s.name === 'Regions'); Mock.wb.sel = { s: Mock.wb.active, r: 0, c: 0, nr: 1, nc: 1 }; }`); await p.evaluate(open, { sql: SQL, second }); });
     return steps([await shot(false), await shot(true)], w);
+  },
+  /* auto ranges: the tab after a run, setting one up, and a new month */
+  'auto-ranges': async () => alone(await ranged(372, 566, async p => p.evaluate(async () => {
+    const list = Mock.wb.sheets.find(s => s.name === 'Orders'), used = [{ name: 'from_date', type: 'date', value: '2026-10-01' }, { name: 'to_date', type: 'date', value: '2026-10-31' }];
+    await XL.saveJob({ key: 'r2', name: 'Budget by store', sql: 'select 1', kind: 'list', ref: 'Budget!A1:D25', map: {}, heads: [], at: Date.parse('2026-11-02T08:04:00Z'), rows: 24, used, by: 'Minh Tran' }); Mock.wb.sheets.push({ ...list, name: 'Budget', cells: new Map() });
+    tab('ranges'); await Auto.show(); document.querySelector('#auto-list .item .btn').click(); await until(() => document.querySelector('.card .btn.main')); document.querySelector('.card .btn.main').click(); await until(() => !Auto.isRunning()); $('data').scrollTop = 0; await frames2();
+  })), 372),
+  async 'range-setup'() {
+    const [w, h] = [336, 640], select = () => Excel.run(async c => { c.workbook.worksheets.getItem('Monthly').getRange('A4:E13').select(); await c.sync(); });
+    const first = await ranged(w, h, async p => { await p.evaluate(select); await p.evaluate(async () => { talk(); finish(); await addQuote(); input.value = 'Set up these cells as an auto range: net sales by region and category, in thousands'; sync(); await frames2(); }); }, { ask: true });
+    const second = await ranged(w, h, async p => { await p.evaluate(select); await p.evaluate(async () => { const card = document.querySelector('#log .card'); talk(['me', 'Set up these cells as an auto range: net sales by region and category, in thousands']); $('log').append(card); $('log').scrollTop = 1e6; await frames2(); }); }, { ask: true });
+    return steps([first, second], w);
+  },
+  async 'range-month'() {
+    const height = 610; let sheet;
+    const src = await ranged(372, height - 31, async p => {
+      await p.evaluate(async () => { tab('ranges'); await Auto.show(); document.querySelector('#auto-list .item .btn').click(); await until(() => document.querySelector('.card .btn.main')); $('data').scrollTop = $('auto-log').offsetTop - 60; await frames2(); });
+      sheet = await p.evaluate(Monthly.look);
+    });
+    const after = { ...Monthly.cells(sheet.values) };
+    return { html: W.excel({ title: 'Sales report.xlsx', name: 'E4', formula: 'Total', width: 904, height, tab: 'Monthly', body: W.sheet({ cols: [100, 76, 76, 76, 76, 98], rows: 29, cells: after, sel: [4, 3, 4, 12], ring: 'data-ring=""' }), side: W.pane(src, 372) }) };
   },
   async skills() {
     return alone(await page(372, 570, async () => {

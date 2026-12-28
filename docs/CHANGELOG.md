@@ -1,5 +1,13 @@
 # What is new
 
+## 2.6.0
+
+- **Auto ranges:** a new tab for reports in your own layout, without an Excel table. Claude sets one up once and compares it with a month that is in the sheet. After that, **Run** fills the right cells, and your formulas stay.
+- **A new month gets its own column**, with the same look and formulas. Totals take it along, and you are always asked first.
+- **Nothing is written in the wrong place:** when a name has no row or a heading has changed, that range stops and says what to do. The others go on.
+- **From a Python script:** attach it in the chat, and Claude moves it to auto ranges.
+- **Run all** updates auto tables and auto ranges together.
+
 ## 2.5.1
 
 - **More room for the chat:** the line of text below the message box is gone.

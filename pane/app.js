@@ -6,7 +6,7 @@ const btn = (label, cls, fn) => { const b = el('button', cls, label); b.type = '
 const vn = n => Number(n).toLocaleString('en-GB');
 
 let ws, busy = false, session = null, selection = null, lastPrompt = '', lastFiles = [], allowTurn = false, viaRemote = 0, ready = null;  // null: not known yet
-const cards = new Set();  // open approval / question cards; closed when the user stops
+const cards = new Set(), closeCards = () => { UI.halts++; for (const c of [...cards]) c(); };  // open approval / question cards; closed when the user stops
 
 function toast(text) { const t = $('toast'); t.textContent = text; t.style.bottom = $('data').hidden ? '' : '16px'; t.classList.add('on'); clearTimeout(t.timer); t.timer = setTimeout(() => t.classList.remove('on'), 2600); }
 const send = m => { if (ws?.readyState !== 1) return false; ws.send(JSON.stringify(m)); return true; };
@@ -58,6 +58,7 @@ const on = {
 
 function friendly(e) {
   const c = e.code || '', t = e.message || String(e);
+  if (e.stop) return t;  // already in plain words, see ranges.js
   if (/AccessDenied|protect/i.test(c + t)) return 'The sheet is protected. Unprotect it and try again.';
   if (/InactiveWorkbook/.test(c)) return 'Another workbook is in front. Click a cell in this one, then try again.';
   if (/ItemNotFound/.test(c)) return 'Not found: check the sheet, table or chart name.';
@@ -166,8 +167,8 @@ const LABEL = {
   excel_overview: () => 'Looking through the workbook', excel_read: i => `Reading ${where(i)}`, excel_search: i => `Searching for “${i.text}”`,
   excel_write: i => `Writing to ${where(i)}`, excel_format: i => `Formatting ${where(i)}`,
   excel_chart: i => i.delete ? `Deleting chart ${i.name}` : `Drawing chart ${i.title || i.name}`, excel_look: () => 'Checking how it looks',
-  auto_tables_list: () => 'Reading the auto tables', auto_table_save: i => `Setting up auto table “${i.name}”`,
-  auto_tables_run: i => i.names?.length ? `Running ${i.names.join(', ')}` : 'Running all auto tables', auto_table_remove: i => `Unlinking “${i.name}”`,
+  auto_tables_list: () => 'Reading the auto tables and ranges', auto_table_save: i => `Setting up auto table “${i.name}”`, auto_range_save: i => `Setting up ${(i.ranges || []).map(r => `“${r.name}”`).join(', ') || 'auto ranges'}`,
+  auto_tables_run: i => i.names?.length ? `Running ${i.names.join(', ')}` : 'Running all auto tables and ranges', auto_table_remove: i => `Unlinking “${i.name}”`,
   excel_sheet: i => ({ add: `Adding sheet “${i.new_name}”`, copy: `Copying sheet ${i.sheet || ''}`, delete: `Deleting sheet ${i.sheet || ''}` }[i.action] || `Changing sheet ${i.sheet || ''}`),
   excel_rows_columns: i => ({ insert: `Inserting at ${where(i)}`, delete: `Deleting ${where(i)}`, freeze: 'Freezing panes', unfreeze: 'Unfreezing panes' }[i.action] || `Arranging ${where(i)}`),
   excel_cells: i => ({ clear: `Clearing ${where(i)}`, copy: `Copying ${where(i)}`, move: `Moving ${where(i)}`, replace: `Replacing “${i.find}”`, remove_duplicates: 'Removing duplicate rows', link: 'Adding a link', unlink: 'Removing links' }[i.action] || `Changing cells ${where(i)}`),
@@ -216,8 +217,10 @@ function showError(t) {
 /* ---------- called by excel.js ---------- */
 let undos = [];  // newest first. An undo keeps the old cells in memory: beyond a million cells the oldest ones go
 const UI = {
-  /* Card that shows old and new values before cells with data are overwritten. safe: Undo can bring back what goes, so "Accept all edits" needs no card for it */
-  approve({ title, ref, diff = [], more = 0, yes = 'Overwrite', note, safe }) {
+  halts: 0,
+  /* Card that shows old and new values before cells with data are overwritten. safe: Undo can bring back what goes, so "Accept all edits" needs no card for it.
+     For auto ranges also: say (text with links to cells), facts [[label, text]], tables {title, head, rows, more, number, after}, good, warn, queries [[name, sql]]. A link is {ref} */
+  approve({ title, ref, diff = [], more = 0, yes = 'Overwrite', note, safe, say, facts, tables = [], good, warn, queries }) {
     if (allowTurn || viaRemote || safe && busy && prefs?.edits === 'accept') return Promise.resolve(true);
     return new Promise(done => {
       const close = v => { cards.delete(cancel); card.remove(); done(v); };
@@ -229,9 +232,22 @@ const UI = {
         card.append(el('table', 'diff', el('thead', '', el('tr', '', el('th', '', 'Cell'), el('th', '', 'Now'), el('th', '', 'Will be'))), body));
         if (more) card.append(el('small', '', `and ${vn(more)} more cells`));
       }
+      const text = x => x?.ref ? refLink(x.ref) : x, told = [good && el('small', 'good', icon('check'), good), warn && el('small', 'warn', warn)].filter(Boolean);
+      if (say) card.append(el('p', '', ...say.map(text)));
+      if (facts) card.append(el('dl', '', ...facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', text(v))])));
+      for (const t of tables) {
+        if (t.after) card.append(...told.splice(0));  // what is different comes below what is wrong
+        if (t.title) card.append(el('b', 'sub', t.title));
+        card.append(el('table', t.number ? 'diff set number' : 'diff set', el('thead', '', el('tr', '', ...t.head.map(h => el('th', '', h)))), el('tbody', '', ...t.rows.map(r => el('tr', '', ...r.map(v => { const td = el('td', '', text(v)); if (!v?.ref) td.title = v; return td; }))))));
+        if (t.more) card.append(el('small', '', `and ${vn(t.more)} more cell${t.more === 1 ? '' : 's'}`));
+      }
+      card.append(...told);
       if (note) card.append(el('div', '', note));
       const acts = el('div', 'acts', btn(yes, 'btn main', () => close(true)), btn('No', 'btn', cancel));
-      if (busy) acts.append(btn('Yes to all for this request', 'link', () => { allowTurn = true; close(true); }));
+      if (queries) {
+        const pre = el('pre', 'code', queries.map(([name, sql]) => queries.length > 1 ? `-- ${name}\n${sql}` : sql).join('\n\n')); pre.hidden = true;
+        acts.append(btn(queries.length > 1 ? 'View queries' : 'View query', 'link', e => { pre.hidden = !pre.hidden; e.target.textContent = (pre.hidden ? 'View' : 'Hide') + (queries.length > 1 ? ' queries' : ' query'); })); card.append(pre);
+      } else if (busy) acts.append(btn('Yes to all for this request', 'link', () => { allowTurn = true; close(true); }));
       card.append(acts);
       cards.add(cancel);
       put(card); toBottom(true);
@@ -241,7 +257,7 @@ const UI = {
   /* One line per change, with undo. size: cells that undo keeps; table: loads of one table can only be undone newest first */
   changed({ text, ref, undo, size = 0, table }) {
     undos = undos.filter(u => u.b.isConnected);
-    const same = () => undos.filter(u => table && u.table === table);
+    const same = () => undos.filter(u => table && u.table === table), isRange = XL.store().jobs.find(j => j.key === table)?.kind, again = `This ${isRange ? 'range' : 'table'} was updated again since then`;
     const row = el('div', 'change', icon('check'), el('div', '', text, ref ? ' ' : null, ref ? refLink(ref) : null));
     if (undo) {
       const b = btn('Undo', 'link', async () => {
@@ -255,10 +271,20 @@ const UI = {
       row.append(b);
       let sum = size;
       undos = [{ b, size, table }, ...undos.filter(u => (sum += u.size) <= 1e6 || u.b.remove())];
-      for (const u of same().slice(1)) { u.b.disabled = true; u.b.title = 'This table was updated again since then. Undo that first'; }
-    } else for (const u of same()) { u.b.disabled = true; u.b.title = 'This table was updated again since then'; }
+      for (const u of same().slice(1)) { u.b.disabled = true; u.b.title = `${again}. Undo that first`; }
+    } else for (const u of same()) { u.b.disabled = true; u.b.title = again; }
     closeSteps(); reply = null;
+    if (target && table) row.dataset.of = isRange ? 'ranges' : 'data';
     put(row);
+  },
+  /* After a month was added: what the add-in cannot change by itself. In the chat Claude hears it, here the user does */
+  stillOld({ job, from, to, charts, formulas }) {
+    if (busy) return;
+    const names = charts.map(c => `“${c}”`).join(', '), cells = formulas.slice(0, 3).join(', ') + (formulas.length > 3 ? ` and ${formulas.length - 3} more` : ''), box = el('div', 'hint pink');
+    if (formulas.length) box.append(el('span', '', `${formulas.length > 1 ? 'Formulas' : 'A formula'} in ${cells} still end${formulas.length > 1 ? '' : 's'} at ${from}.`));
+    if (charts.length) box.append(el('span', '', `Check the chart${charts.length > 1 ? 's' : ''} ${names}: ${charts.length > 1 ? 'they' : 'it'} may still end at ${from}.`));
+    box.append(btn(`Ask Claude to add ${to}`, 'btn', () => { box.remove(); tab('chat'); submit(`The auto range “${job.name}” has a new column for ${to}. ${formulas.length ? `These formulas still end at ${from}: ${formulas.slice(0, 20).join(', ')}. ` : ''}${charts.length ? `These charts may still end at ${from}: ${names}. ` : ''}Look at them and add ${to} where it belongs.`); }));
+    put(box);
   },
 };
 
@@ -314,7 +340,7 @@ addEventListener('resize', () => { const end = atEnd; sync(); toBottom(end); });
 async function submit(text) {
   if (busy || Attach.loading() || !text && !skill && !Attach.any()) return;
   if (!$('remote').hidden) return toast('This chat is on Remote Control. Bring it back first');
-  if (Auto.isRunning()) return toast('Wait for the auto tables to finish first');
+  if (Auto.isRunning()) return toast('Wait for the run to finish first');
   busy = true; allowTurn = false; lastPrompt = text; reply = null;
   const sent = quotes, use = skill, files = lastFiles = Attach.take(); quotes = []; skill = null; Skills.chip(); showQuotes();
   addMine(use ? `/${use.label} ${text}`.trim() : text, sent, files); input.value = ''; sync(); working('Thinking'); toBottom(true);
@@ -325,10 +351,10 @@ async function submit(text) {
 }
 function finish() {
   busy = false; allowTurn = false;
-  for (const c of [...cards]) c();
+  closeCards();
   closeSteps(); reply = null; sync(); Auto.show();
 }
-const stop = () => { for (const c of [...cards]) c(); send({ t: 'stop' }); working('Stopping'); };
+const stop = () => { closeCards(); send({ t: 'stop' }); working('Stopping'); };
 $('composer').onsubmit = e => { e.preventDefault(); busy ? stop() : submit(input.value.trim()); };
 input.oninput = () => { sync(); Skills.show(); };
 input.onkeydown = e => { if (Skills.key(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy && ready) submit(input.value.trim()); } };
@@ -364,7 +390,7 @@ function showIdeas() {
     has && ['find', 'Find and fix formula errors in this sheet'],
     has && ['chart', many ? 'Draw a chart from my selection' : 'Draw a chart that fits this table'],
     !has && ['cells', 'Build an actual vs budget table'],
-    XL.store().jobs.length && ['db', 'Where do the auto tables in this file get their data?'],
+    XL.store().jobs.length && ['db', `Where do the auto ${XL.store().jobs.some(j => !j.kind) ? 'tables' : 'ranges'} in this file get their data?`],
     Dbx.ready() ? ['db', 'Which Databricks tables can I use, and what is in them?'] : ['db', 'Connect to Databricks', () => Dbx.open(null, 'tab-chat')],
   ].filter(Boolean);
   $('ideas').replaceChildren(...list.map(([i, t, go]) => { const b = btn('', '', go || (() => submit(t))); b.append(icon(i), t); b.disabled = !ready && !go; return b; }));
@@ -372,10 +398,10 @@ function showIdeas() {
 
 /* ---------- tabs, data, history ---------- */
 function tab(name) {
-  for (const t of ['chat', 'data']) $('tab-' + t).ariaSelected = String(t === name);
-  $('data').hidden = name !== 'data'; $('chat').hidden = name !== 'chat' || ready === false; $('setup').hidden = name !== 'chat' || ready !== false;
+  for (const t of ['chat', 'data', 'ranges']) $('tab-' + t).ariaSelected = String(t === name);
+  $('data').hidden = name === 'chat'; $('chat').hidden = name !== 'chat' || ready === false; $('setup').hidden = name !== 'chat' || ready !== false;
   $('btn-new').hidden = $('btn-history').hidden = $('btn-settings').hidden = ready === false;
-  if (name === 'data') { Auto.show(); Auto.look().catch(() => {}); }
+  if (name !== 'chat') { Auto.show(name); Auto.look().catch(() => {}); }
 }
 /* From the ribbon: straight to Auto tables or Settings. When the pane has only just opened, this waits until the page knows whether Claude Code is ready */
 let goal = null;
@@ -386,8 +412,8 @@ function goTo(place) {
   else if (!ready) tab('chat');  // first the steps to set it up
   else if ($('settings').hidden) Settings.open();
 }
-$('tab-chat').onclick = () => tab('chat'); $('tab-data').onclick = () => tab('data');
-$('btn-add').onclick = () => Dbx.ready() ? Auto.edit() : Dbx.open();
+for (const t of ['chat', 'data', 'ranges']) $('tab-' + t).onclick = () => tab(t);
+$('btn-add').onclick = () => $('tab-ranges').ariaSelected === 'true' ? Auto.start() : Dbx.ready() ? Auto.edit() : Dbx.open();
 $('btn-history').onclick = () => { $('history-list').replaceChildren(el('p', 'none', 'Loading…')); $('history').hidden = false; send({ t: 'history' }); $('close-history').focus(); };
 $('close-history').onclick = () => { $('history').hidden = true; };
 function showHistory(items) {
@@ -403,7 +429,7 @@ $('btn-new').onclick = () => { if (busy) return toast('Stop the current request 
 let signIn, clock;
 function showSetup(s, problem) {
   ready = s.installed && s.loggedIn;
-  tab($('data').hidden ? 'chat' : 'data');
+  tab(['data', 'ranges'].find(t => $('tab-' + t).ariaSelected === 'true') || 'chat');
   clearInterval(clock);
   sync(); showSelection();
   if (goal) goTo(goal);
@@ -438,7 +464,7 @@ function showSetup(s, problem) {
 /* ---------- start ---------- */
 $('btn-start').onclick = () => Excel.startServer();
 XL.start({
-  onSelection: s => { selection = s; showSelection(); Auto.look().catch(() => {}); }, onQuote: addQuote, onGo: goTo, onWorkbook: () => Auto.show(),
+  onSelection: s => { selection = s; showSelection(); Auto.selected(s); Auto.look().catch(() => {}); }, onQuote: addQuote, onGo: goTo, onWorkbook: () => Auto.show(),
   onBusy: () => { if (busy || Auto.isRunning()) toast('Excel is waiting for you: finish typing in the cell, or close the open window'); },
 }).then(ok => {
   if (!ok) { $('offline').hidden = false; $('offline').replaceChildren(el('b', '', 'Open this pane in Excel'), el('span', '', 'This page only works inside Excel on your computer.')); return; }

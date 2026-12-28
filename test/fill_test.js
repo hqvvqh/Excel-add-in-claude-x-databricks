@@ -11,13 +11,14 @@ w.window = w; vm.createContext(w);
 if (addin) w.chrome = { webview: addin.webview };
 vm.runInContext(read('pane/app.js').match(/^function friendly[\s\S]*?^}/m)[0], w);
 const load = f => vm.runInContext(read(f).replace(/^const (\w+) = \(\(\) =>/m, 'var $1 = (() =>'), w, { filename: f });
-for (const f of [...(addin ? [] : ['test/mock-excel.js']), 'pane/bridge.js', 'pane/excel.js', 'pane/edit.js', 'pane/auto.js', 'test/fill_cases.js', 'test/edit_cases.js']) load(f);
+for (const f of [...(addin ? [] : ['test/mock-excel.js']), 'pane/bridge.js', 'pane/excel.js', 'pane/edit.js', 'pane/ranges.js', 'pane/auto.js', 'test/fill_cases.js', 'test/edit_cases.js', 'test/range_cases.js']) load(f);
 (async () => {
   await w.XL.start({ onSelection() {}, onQuote() {}, onGo() {}, onWorkbook() {}, onBusy() {} });
   const said = [], only = more.find(x => x !== 'comma'), data = !only || only === 'data';  // e.g. "pivot": only the checks of edit_cases.js with that name, or "data": all except those
   if (data) said.push('Tables: ' + await w.fillCases({ where, tell: where === 'addin' && addin.tell }));
   if (addin && data) { load('test/real_cases.js'); while (!w.caseResult) await new Promise(r => setTimeout(r, 50)); said.push('Hard cases: ' + w.caseResult); }
   if (only !== 'data' && where !== 'addin') said.push('Edits: ' + await w.editCases({ where, only }));
+  if (only !== 'data' && where !== 'addin') said.push('Ranges: ' + await w.rangeCases({ where, only }));
   if (addin) await addin.close();
   console.log(said.join('\n')); process.exit(said.every(x => /^[^:]+: PASS/.test(x)) ? 0 : 1);
 })().catch(async e => { console.log('CRASH', e.stack); if (addin) await addin.close(); process.exit(1); });

@@ -83,10 +83,10 @@
     if (s.visibility === 'Visible' && list.items.filter(x => x.visibility === 'Visible').length < 2) throw new Error('This is the only visible sheet. A workbook needs one, so add another first.');
     const uses = list.items.filter(x => x.name !== name).map(x => [x, x.findAllOrNullObject(quote(name) + '!')]);
     await ctx.sync();
-    const users = uses.filter(([, f]) => !f.isNullObject), auto = XL.store().jobs.filter(j => s.tables.items.some(t => t.name === j.table));
+    const users = uses.filter(([, f]) => !f.isNullObject), jobs = XL.store().jobs, auto = jobs.filter(j => s.tables.items.some(t => t.name === j.table)), at = await XL.ranges.places(jobs.filter(j => j.kind)), ranges = jobs.filter(j => at[j.key] && split(at[j.key])[0] === name);
     const parts = [used.isNullObject ? '' : `data in ${bare(used.address)}`, ...[[s.tables, 'table'], [s.charts, 'chart'], [s.pivotTables, 'pivot table'], [s.shapes, 'shape']].map(([l, w]) => l.items.length ? n(l.items.length, w) : '')].filter(Boolean);
     const holds = [parts.length ? `It holds ${parts.join(', ')}.` : 'It is empty.',
-      auto.length ? `Auto tables on it: ${auto.map(j => j.name).join(', ')}.` : '', users.length ? `${n(users.reduce((t, [, f]) => t + f.cellCount, 0), 'formula')} on ${users.map(([x]) => x.name).join(', ')} will show #REF!.` : '', FINAL];
+      auto.length ? `Auto tables on it: ${auto.map(j => j.name).join(', ')}.` : '', ranges.length ? `Auto ranges on it: ${ranges.map(j => j.name).join(', ')}.` : '', users.length ? `${n(users.reduce((t, [, f]) => t + f.cellCount, 0), 'formula')} on ${users.map(([x]) => x.name).join(', ')} will show #REF!.` : '', FINAL];
     if (!await UI.approve({ title: `Delete the sheet “${name}”?`, yes: 'Delete', safe: !parts.length && !users.length, note: holds.filter(Boolean).join(' ') })) return NO;
     return watch(async () => { s.delete(); await ctx.sync(); UI.changed({ text: `Deleted sheet “${name}”` }); return { done: true }; });
   });

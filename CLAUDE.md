@@ -6,6 +6,7 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 
 ## Rules
 - Only the pane touches Excel. Query rows go server → pane, never through Claude.
+- An auto range (`ranges.js`) never guesses: a name without a row, a heading that is gone or a name that comes twice stops that range before anything is written. A new month column always asks. The sheet is read again after the answer, because others go on meanwhile.
 - The page gets no general access to Excel: something new needs its own step in `Steps.cs` or `Objects.cs`, a method in `bridge.js` and the same step in `test/mock-excel.js`.
 - What Undo cannot bring back (a sheet with data, columns that other formulas use, ...) always asks, also with "Accept all edits": `safe` in `app.js`.
 - Databricks is read-only (`check_sql` in `db.py`: SELECT / WITH and such). Tokens stay in `connection.py`: they never go to the page, to Claude, or into a log.
@@ -25,6 +26,7 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 - Text from a query follows the Excel column: where that holds numbers, '2026' is loaded as a number, otherwise SUMIFS and FILTER miss it (`wantsNumbers`). '007' and numbers of 16 digits or more stay text.
 - `activate()` and `select()` only work in the workbook that is in front (InactiveWorkbook). With a chart selected there are no selected cells (InvalidSelection).
 - A table cannot grow over merged cells, not even empty ones: `setRows` moves them down first, `addColumns` to the right.
+- The place of an auto range is a name in the workbook, `AutoRange_...`: Excel moves it along with inserted rows and renamed sheets. The add-in cannot read which cells a chart uses, so after a new column it only says that the chart may still end at the old month.
 - `CustomXMLParts.SelectByNamespace` keeps following the workbook: a part that is added later is in the list too. `WriteSetup` copies the list first, or it deletes what it has just saved.
 - A wrong formula gives 0x800A03EC in one cell, but OutOfMemoryException in a block of cells.
 - Text that nobody coloured has a colour of the theme. `Font.Color` gives 0 for it, the same as black, but writing 0 back makes a blue table header black (`Look`).

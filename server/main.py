@@ -263,8 +263,8 @@ class Pane:
             if g in self.stops:
                 self.stops[g].now()
 
-    async def load(self, job, used):
-        """Run a query and hand every row to the pane in chunks. Rows never go through Claude."""
+    async def bring(self, job, used):
+        """Run a query and hand every row to the pane in chunks. Rows never go through Claude. Gives the number that the pane knows them by."""
         cols, kinds, rows, more = await self.query(job["sql"], db.MAX_ROWS, used)
         if more:
             raise RuntimeError(f"The query returns more than {db.MAX_ROWS:,} rows. Aggregate or filter it first.")
@@ -273,9 +273,20 @@ class Pane:
             await self.excel("load_start", load=n, job=job, used=used, columns=cols, kinds=kinds, by=await asyncio.to_thread(user_name))
             for i in range(0, len(rows), CHUNK):
                 await self.excel("load_rows", load=n, rows=rows[i:i + CHUNK])
+            return n
+        except RuntimeError:
+            await self.drop(n)
+            raise
+
+    async def drop(self, n):
+        await self.send(t="excel", id=0, op="load_drop", args={"load": n})  # stopped halfway: free the rows
+
+    async def load(self, job, used):
+        n = await self.bring(job, used)
+        try:
             return await self.excel("load_end", load=n)
         except RuntimeError:
-            await self.send(t="excel", id=0, op="load_drop", args={"load": n})  # stopped halfway: free the rows
+            await self.drop(n)
             raise
 
     async def run_job(self, job):
@@ -287,9 +298,9 @@ class Pane:
         cols, kinds, rows, _ = await self.query(ask, 5000, used, group)
         return {"columns": [r[0] for r in rows], "kinds": [db.kind_of(r[1]) for r in rows]} if wrapped else {"columns": cols, "kinds": kinds}
 
-    async def examples(self, sql, used):
+    async def examples(self, sql, used, most=5):
         """The first rows. Can take as long as the whole query."""
-        return (await self.query(db.wrap(sql, "SELECT * FROM (", ") LIMIT 5")[0], 5, used, "form"))[2]
+        return (await self.query(db.wrap(sql, "SELECT * FROM (", f") LIMIT {most}")[0], most, used, "form"))[2]
 
     async def databricks(self, do, host="", token="", path="", name=""):
         """The connection screen. The page gets the SQL warehouses to choose from, never a token."""
@@ -355,8 +366,8 @@ class Pane:
         S, N, B = {"type": "string"}, {"type": "number"}, {"type": "boolean"}
         sheet = {"type": "string", "description": "Sheet name. Default: active sheet"}
         params = {"type": "array", "description":
-                  "Values for :name markers in the SQL. Parameters are shared by all auto tables of the workbook; giving "
-                  "one that exists changes it for every table that uses it.",
+                  "Values for :name markers in the SQL. Parameters are shared by all auto tables and auto ranges of the workbook; giving "
+                  "one that exists changes it for all that use it.",
                   "items": {"type": "object", "required": ["name", "type", "value"], "properties": {
                       "name": S, "type": {"type": "string", "enum": ["date", "text", "number"]},
                       "value": {"type": ["string", "number"], "description":
@@ -395,6 +406,28 @@ class Pane:
             got = await self.columns(args["sql"], used)  # also finds typing errors
             saved = await self.excel("auto_save", columns=got["columns"], **args)
             return text(saved | {"params_used": used})
+
+        async def range_save(args):
+            check, jobs = args.get("check_period") or {}, []
+            for r in args["ranges"]:
+                months = r["kind"] == "month_table"
+                if months and not {"month", "name", "value"} <= set(r.get("columns") or {}):
+                    raise RuntimeError(f"{r['name']}: a month_table needs 'columns' with month, name and value (and group when names come more than once).")
+                job = {"name": r["name"], "sql": r["sql"], "ref": r["address"]} | (
+                    {"kind": "months", "cols": {k: v for k, v in r["columns"].items() if v}, "names": r.get("names_in"), "year": r.get("year"), "roll": r.get("rolling")} if months
+                    else {"kind": "list", "map": r.get("map") or {}})
+                used = await self.excel("params", sql=r["sql"], params=args.get("params", []))
+                jobs.append((job, [p | {"value": check.get(p["name"], p["value"])} for p in used]))
+            got = await asyncio.gather(*(self.bring(*j) for j in jobs), return_exceptions=True)
+            loads = [n for n in got if isinstance(n, int)]
+            try:
+                if bad := next((e for e in got if not isinstance(e, int)), None):
+                    raise bad
+                return text(await self.excel("range_save", loads=loads) | {"checked_with": jobs[0][1]})
+            except BaseException:
+                for n in loads:
+                    await self.drop(n)
+                raise
 
         async def auto_run(args):
             async def one(job):
@@ -464,8 +497,8 @@ class Pane:
                      "keys": {"type": "array", "items": S, "description": "Mode key: columns of the query, e.g. the month column"},
                      "params": params}, "required": ["sql", "name", "mode"]})(guarded(to_excel)),
             excel_tool("auto_tables_list", "auto_list",
-                       "Read the workbook's auto tables: SQL, column map, update mode, keys, last run, and the shared "
-                       "parameters with the value they have today. Use it to explain where a table's data comes from.", {}, read=True),
+                       "Read the workbook's auto tables and auto ranges: SQL, where the data goes, last run, and the shared "
+                       "parameters with the value they have today. Use it to explain where numbers come from.", {}, read=True),
             tool("auto_table_save",
                  "Link a query to an EXISTING Excel table, or change that link. Does not load data; call "
                  "auto_tables_run after it if the user wants the data now. Columns not filled by the query "
@@ -478,13 +511,36 @@ class Pane:
                      "map": {"type": "object", "additionalProperties": {"type": ["string", "null"]}, "description":
                              "Query column to table header. Only needed for names that differ."},
                      "params": params}, "required": ["table", "name", "sql", "mode"]})(guarded(auto_save)),
-            tool("auto_tables_run", "Run auto tables now and update their data.",
+            tool("auto_range_save",
+                 "Set up cells that are NOT an Excel table to be filled by a query, or change such a setup (same name). Give all ranges of "
+                 "one job in one call: the user then gets one card. Runs each query, compares the result with the numbers that are in "
+                 "the sheet now, and asks the user to save. Writes no data; auto_tables_run does.",
+                 {"type": "object", "properties": {
+                     "ranges": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["name", "sql", "kind", "address"], "properties": {
+                         "name": {"type": "string", "description": "Short name shown to the user"},
+                         "sql": {"type": "string", "description": "month_table: one row for each month and name, long format, not pivoted. list: one row for each row in the sheet, in the order of the sheet"},
+                         "kind": {"type": "string", "enum": ["month_table", "list"], "description":
+                                  "month_table: a column for each month, a name on each row. A run fills the columns of the months that the query returns, and adds "
+                                  "a column for a new month. list: rows below a heading. A run replaces all rows; the list grows and shrinks"},
+                         "address": {"type": "string", "description": "The cells with the sheet, from the row with the headings to the last row, with the columns of the names and the "
+                                     "total columns, e.g. Monthly!A4:F11. A list without its total row"},
+                         "columns": {"type": "object", "description": "month_table: which query columns these are", "properties": {
+                             "month": {"type": "string", "description": "The month, as a date or as text such as 2026-11"}, "name": {"type": "string", "description": "The name on the row, written as in the sheet"},
+                             "group": {"type": "string", "description": "The heading above the names, or the column before them. Needed when a name comes more than once"}, "value": S}},
+                         "names_in": {"type": "array", "items": S, "description": "month_table: the letters of the columns with the names, such as ['A'], or ['A','B'] for a group and a name in columns of their own. Default: found by itself"},
+                         "year": {**N, "description": "month_table: the year of headings that do not show it, such as Nov or T11"},
+                         "rolling": {**B, "description": "month_table that always shows the last 12 months, for example: the headings move on instead of a new column. The query returns all these months"},
+                         "map": {"type": "object", "additionalProperties": {"type": ["string", "null"]}, "description": "list: query column to heading. Only needed for names that differ"}}}},
+                     "params": params,
+                     "check_period": {"type": "object", "description": "The period to compare with, when the data period now is not one that is in the sheet. Is not saved",
+                                      "properties": {"from_date": S, "to_date": S}}}, "required": ["ranges"]})(guarded(range_save)),
+            tool("auto_tables_run", "Run auto tables and auto ranges now and update their data.",
                  {"type": "object", "properties": {"names": {"type": "array", "items": S, "description": "Default: all"}}})(guarded(auto_run)),
             tool("memory_save", "Save one lasting fact or preference of the user, so later chats know it. The user sees it and can undo it.",
                  {"type": "object", "properties": {"text": {**S, "description": "One short sentence that makes sense on its own"},
                   "this_workbook_only": B}, "required": ["text"]})(guarded(memory_save)),
             tool("memory_remove", "Delete a saved memory by its id.", {"id": str})(guarded(memory_remove)),
-            excel_tool("auto_table_remove", "auto_remove", "Unlink an auto table. Its data stays in the sheet.", {"name": S}, ["name"]),
+            excel_tool("auto_table_remove", "auto_remove", "Unlink an auto table or auto range. Its data stays in the sheet.", {"name": S}, ["name"]),
         ]
 
     async def on_permission(self, name, args, ctx):
@@ -964,7 +1020,7 @@ async def socket(ws: WebSocket):
             elif m["op"] == "columns":
                 r = await pane.columns(m["sql"], m["params"], "form")
             else:
-                r = await pane.examples(m["sql"], m["params"])
+                r = await pane.examples(m["sql"], m["params"], 5000 if m.get("many") else 5)  # many: all names of a month table, to see that each has a row
             await pane.send(t="reply", rid=m["rid"], value=r)
         except Exception as e:
             sql = m.get("sql") or (m.get("job") or {}).get("sql") or ""

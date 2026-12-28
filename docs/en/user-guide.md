@@ -6,6 +6,7 @@
 - [You stay in control](#you-stay-in-control)
 - [Quote cells](#quote-cells)
 - [Auto tables: reports that fill themselves](#auto-tables-reports-that-fill-themselves)
+- [Auto ranges: a report in your own layout](#auto-ranges-a-report-in-your-own-layout)
 - [Skills](#skills)
 - [Settings](#settings)
 - [Shortcuts](#shortcuts)
@@ -130,6 +131,62 @@ The queries and settings of the auto tables are saved in the workbook, not on yo
 - **Ask about it** lets Claude explain where the figures come from.
 - **Ask Claude to fix it** appears when a query has an error.
 - **Unlink** takes the query away. The data stays in the table.
+
+Your report is not an Excel table, and it should not become one? Use an [auto range](#auto-ranges-a-report-in-your-own-layout).
+
+## Auto ranges: a report in your own layout
+
+Not every report is an Excel table. Many are normal cells that people laid out by hand: a column for each month, a name on each row, subtotals in between. An auto range fills such cells from Databricks and leaves the rest alone. Nobody has to run a script for it: the query and the place where the numbers go are saved in the workbook, like those of an [auto table](#auto-tables-reports-that-fill-themselves).
+
+There are two kinds:
+
+| Kind | What it looks like | What a run does |
+|---|---|---|
+| **Month table** | A column for each month, a name on each row | Fills the month that you choose. Other months, formulas and totals stay |
+| **List** | Rows below a heading | Old rows make way for the new ones. The list grows and shrinks with the data |
+
+### Let Claude set it up
+
+![1: the report is attached to the question to Claude. 2: a card says which cells are filled, and compares a month that is in the sheet with Databricks.](../images/range-setup.png)
+
+1. Select the cells of the report, from the row with the months to the last row. In the tab **Auto ranges**, click **Set up with Claude**, or **Add range** when there is one already.
+2. Say what the numbers are, in which unit, and send it. Claude writes the query.
+3. Before anything is saved, a card compares a month that is in the sheet already with what Databricks returns. Are there differences? Click **No** and ask Claude where they come from.
+4. Click **Save**, then save the workbook with **Ctrl+S**.
+
+Want to change something later? Ask Claude, or click **Edit**.
+
+### Run it
+
+<img src="../images/auto-ranges.png" width="406" alt="The tab Auto ranges after a run: a line says that the month was added and 6 cells are filled, with Undo.">
+
+Choose the **Data period** and click **Run**. **Run all** updates the auto tables and the auto ranges of the workbook together, whichever tab you are in. All of them use the same period. What is said about [working in one file with your team](#in-one-file-with-your-team) holds for auto ranges too.
+
+### When a new month starts
+
+![A card asks whether to add a column for 2026-11, before the column Total. It shows which formulas are copied and which totals will include the new month.](../images/range-month.png)
+
+There is no column for the month yet? Then the add-in offers to add one, with the same look and the same formulas as the month before. Totals that added up all months take the new one along. You see the formulas first, and this is always asked, also with **Accept all edits**.
+
+The add-in cannot see where a chart ends. When one may still stop at the old month, it says so, and **Ask Claude to add** the new month puts it right.
+
+A report that always shows the last 12 months, for example? Tell Claude: then the headings move on, and no column is added.
+
+### When a run stops
+
+A run writes nothing when it cannot be sure of the right cell. The other tables and ranges go on.
+
+- **A name has no row**, such as a new sales channel. Without a row the total would be too low. Click **Ask Claude to add the row**.
+- **A heading has another name now.** Click **It is the same column** if only the name changed.
+- **A name comes more than once.** Rows with the same name need the group above them or beside them, such as *Furniture, Stores* and *Lighting, Stores*.
+
+### You use a Python script now
+
+[Attach the script](#show-a-picture-or-a-file) in the chat and ask Claude to move it to auto ranges. Claude reads which queries it runs, what it calculates and where it writes, moves the calculations into the queries, and compares a month that the script has filled. Look at the differences before you save, and keep the script until a month has gone well.
+
+- It runs when you click **Run**, with Excel open. For a report that must be ready every morning without you, keep the script.
+- Mails, copies of the file and other work around the numbers stay in the script.
+- Do not let a script save the same workbook with *openpyxl*: that removes the setup of all auto tables and auto ranges.
 
 ## Skills
 

@@ -66,7 +66,7 @@ Một nút mới nằm bên phải thẻ **Home**. Hôm sau mở lại Excel, n�
 
 ## Cập nhật bản mới
 
-Bạn không cần làm gì cả. Add-in tự tải bản mới và cài khi bạn đóng Excel. Các chat, cài đặt và auto table giữ nguyên. Một dòng phía trên ô chat sẽ báo cho bạn biết.
+Bạn không cần làm gì cả. Add-in tự tải bản mới và cài khi bạn đóng Excel. Các chat, cài đặt, auto table và auto range giữ nguyên. Một dòng phía trên ô chat sẽ báo cho bạn biết.
 
 <img src="../images/update.png" width="700" alt="Trái: một dòng phía trên ô chat báo bản 2.4.0 sẽ được cài khi bạn đóng Excel. Giữa: có gì mới, với nút Update now. Phải: tiến độ cập nhật.">
 

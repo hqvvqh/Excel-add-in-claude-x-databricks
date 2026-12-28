@@ -34,6 +34,41 @@ async def check():
     r = await tool.handler({**job, "keys": []})
     assert r.get("is_error") and "needs 'keys'" in r["content"][0]["text"] and not got, r
 
+    # auto ranges: each query runs for the period to compare with, the rows go to the pane, and only the numbers of the check come back
+    got.clear()
+    said, sent = {"saved": True, "ranges": [{"name": "Net sales", "check": {"compared": 4, "same": 4}}]}, []
+
+    async def excel2(op, **args):
+        got.append((op, args))
+        return {"params": [{"name": "from_date", "type": "date", "value": "2026-12-01"}, {"name": "store", "type": "text", "value": "01"}], "range_save": dict(said)}.get(op)
+
+    async def send(**m):
+        sent.append(m)
+    pane.excel, pane.send = excel2, send
+    save = next(t for t in pane.tools() if t.name == "auto_range_save")
+    month = {"name": "Net sales", "sql": "select 1", "kind": "month_table", "address": "Monthly!A4:E11", "columns": {"month": "month", "group": "", "name": "store", "value": "net"}, "names_in": ["A"]}
+    lines = {"name": "Orders", "sql": "select 2", "kind": "list", "address": "Data!A1:F9", "map": {"net": "Net sales"}}
+    r = await save.handler({"ranges": [month, lines], "check_period": {"from_date": "2026-11-01"}})
+    back = json.loads(r["content"][0]["text"])
+    assert not r.get("is_error") and back["saved"] and back["checked_with"][0]["value"] == "2026-11-01" and "46296" not in r["content"][0]["text"], r
+    starts = sorted((a for op, a in got if op == "load_start"), key=lambda a: a["job"]["name"])  # the queries run at the same time
+    assert [a["job"]["kind"] for a in starts] == ["months", "list"] and starts[0]["job"] == {"name": "Net sales", "sql": "select 1", "ref": "Monthly!A4:E11", "kind": "months", "cols": {"month": "month", "name": "store", "value": "net"}, "names": ["A"], "year": None, "roll": None}, starts
+    assert starts[1]["job"]["map"] == {"net": "Net sales"} and [p["value"] for p in starts[0]["used"]] == ["2026-11-01", "01"], starts
+    assert got[-1] == ("range_save", {"loads": [a["load"] for a in starts]}) and not any(op == "load_end" for op, _ in got) and not sent, got
+
+    def half(sql, *args):
+        if sql == "select 2":
+            raise RuntimeError("No such table")
+        return Data().query(sql, *args)
+    main.warehouse.query = half
+    got.clear()
+    r = await save.handler({"ranges": [month, lines]})
+    assert r.get("is_error") and "No such table" in r["content"][0]["text"] and [m["op"] for m in sent] == ["load_drop"] and not any(op == "range_save" for op, _ in got), (r, sent)
+    got.clear()
+    r = await save.handler({"ranges": [{**month, "columns": {"month": "month"}}]})
+    assert r.get("is_error") and "needs 'columns'" in r["content"][0]["text"] and not got, r
+    pane.excel = excel
+
     # every tool has its part in the pane, a picture for a sheet goes along as data, and only from the working folder
     page = (Path(main.__file__).parents[1] / "pane" / "edit.js").read_text("utf-8")
     assert {op for _, op, *_ in edits.TOOLS} == set(re.findall(r"^  ops\.(\w+) = ", page, re.M)), "edits.py and edit.js do not have the same operations"

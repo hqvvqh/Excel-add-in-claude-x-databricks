@@ -8,7 +8,7 @@
 The add-in is free. You need a Claude plan that you pay for, and what you ask counts towards the limits of that plan. With an Anthropic Console account you pay for what you use. For Databricks, each query costs your company what it costs there.
 
 **Can Claude see all my data?**<br>
-No. With each question it gets the name of the workbook and the address of the selected cells. It then reads the cells that it needs to answer. Rows that an auto table loads go straight into Excel. The full list is in [what goes where](../SECURITY.md#what-goes-where).
+No. With each question it gets the name of the workbook and the address of the selected cells. It then reads the cells that it needs to answer. Rows that an auto table or auto range loads go straight into Excel. The full list is in [what goes where](../SECURITY.md#what-goes-where).
 
 **Can it break my workbook?**<br>
 It asks before it overwrites cells with data, unless you chose [Accept all edits](user-guide.md#fewer-questions). Most changes can be undone in the chat, and what cannot is always asked. It never saves your workbook. So the version on your disk stays as it was until you press **Ctrl+S**.
@@ -29,7 +29,7 @@ The buttons are in English. You can ask in your own language, and Claude answers
 No, only in Excel that is installed on Windows. You can go on with a chat [from your phone](user-guide.md#from-your-phone), while Excel stays open on your computer.
 
 **Can a colleague without the add-in open my workbook?**<br>
-Yes. It is a normal Excel file. Only running the auto tables again needs the add-in.
+Yes. It is a normal Excel file. Only running the auto tables and auto ranges again needs the add-in.
 
 **Which version do I have?**<br>
 Open the file `CHANGELOG.md` in the folder `docs` of the add-in, for example with Notepad. The first number is your version. [What is new](../CHANGELOG.md) shows the newest one.
@@ -93,7 +93,7 @@ Say what is wrong, and what you expected. Give the definition that you use: *net
 **The chat is slow or forgets things**<br>
 Start a new chat with **+** for each new subject. A long chat takes more time and uses more of your limit.
 
-## Databricks and auto tables
+## Databricks, auto tables and auto ranges
 
 **It does not connect**<br>
 See [It does not work](connect-databricks.md#it-does-not-work).
@@ -113,8 +113,14 @@ That is the most for one table. Ask Claude to sum up in the query, for example p
 **Rows are there twice**<br>
 The table is set to **Add new rows only** and ran twice for the same period. Click **Undo**. Then click **Edit** and choose **Replace the same period**.
 
-**My auto tables are gone**<br>
-Their setup is part of the workbook. Did you save after you made them? A **.csv** file cannot hold them: use **.xlsx**. They also go when someone removes *Custom XML Data* with **Inspect Document**.
+**An auto range stopped, and nothing was written**<br>
+It found something that it could not place, such as a name without a row. The red box says what, and how to go on. See [When a run stops](user-guide.md#when-a-run-stops).
+
+**The chart does not show the new month**<br>
+The add-in cannot see where a chart ends. Click **Ask Claude to add** the new month after the run, or ask it in the chat.
+
+**My auto tables or auto ranges are gone**<br>
+Their setup is part of the workbook. Did you save after you made them? A **.csv** file cannot hold them: use **.xlsx**. They also go when someone removes *Custom XML Data* with **Inspect Document**, or when a Python script saves the workbook with *openpyxl*.
 
 ## Not here?
 

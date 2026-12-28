@@ -11,7 +11,7 @@ Cập nhật báo cáo Excel từ Databricks bằng một nút, rồi hỏi Clau
 
 </div>
 
-![Phim ngắn về add-in. 1: bấm một nút, các dòng của tháng mới đi từ Databricks vào bảng, và biểu đồ đổi theo. 2: Claude cho biết miền nào không đạt ngân sách. 3: một thẻ hiện số cũ và số mới trước khi ô thay đổi, và Undo trả lại như cũ.](../images/demo.vi.gif)
+![Phim ngắn về add-in. 1: bấm một nút, các dòng của tháng mới đi từ Databricks vào bảng, và biểu đồ đổi theo. 2: báo cáo mỗi tháng một cột có thêm cột mới, và các ô tổng cộng thêm tháng đó. 3: Claude cho biết miền nào không đạt ngân sách. 4: một thẻ hiện số cũ và số mới trước khi ô thay đổi, và Undo trả lại như cũ.](../images/demo.vi.gif)
 
 <div align="center"><sub>Mọi tên và số liệu trong hình đều là ví dụ.</sub></div>
 
@@ -19,7 +19,7 @@ Cập nhật báo cáo Excel từ Databricks bằng một nút, rồi hỏi Clau
 
 Tuần nào, tháng nào cũng vậy: chạy từng câu truy vấn trong Databricks, chép kết quả vào từng sheet, rồi mới bắt đầu xem được con số.
 
-Claude x Databricks lo phần đầu đó cho bạn. Bạn liên kết mỗi bảng Excel với câu truy vấn của nó một lần. Từ đó chỉ cần mở file và bấm **Run**: dòng mới đi thẳng vào bảng, công thức vẫn còn nguyên. Claude ở ngay bên cạnh, sẵn sàng giải thích con số, vẽ biểu đồ hoặc tìm lỗi công thức.
+Claude x Databricks lo phần đầu đó cho bạn. Bạn liên kết mỗi bảng hay báo cáo với câu truy vấn của nó một lần. Từ đó chỉ cần mở file và bấm **Run**: số mới đi thẳng vào đúng ô, công thức vẫn còn nguyên. Claude ở ngay bên cạnh, sẵn sàng giải thích con số, vẽ biểu đồ hoặc tìm lỗi công thức.
 
 Đây là add-in miễn phí, mã nguồn mở cho Excel trên Windows, dùng tài khoản Claude của chính bạn. Bạn không cần biết SQL, không cần macro, không cần quyền admin.
 
@@ -30,20 +30,24 @@ Các nút trong add-in bằng tiếng Anh, còn bạn cứ hỏi bằng tiếng 
 <table>
 <tr>
 <th width="33%">Hỏi bằng lời bình thường</th>
-<th width="33%">Cập nhật báo cáo bằng một cú bấm</th>
-<th width="33%">Kết nối theo cách của bạn</th>
+<th width="33%">Cập nhật bảng bằng một cú bấm</th>
+<th width="33%">Điền báo cáo theo mẫu riêng</th>
 </tr>
 <tr>
 <td><img src="../images/approve.png" alt="Thẻ hỏi có ghi đè 9 ô không, với số cũ và số mới đặt cạnh nhau"></td>
 <td><img src="../images/auto-tables.png" alt="Danh sách bảng với kỳ dữ liệu và nút Run all 3 tables"></td>
-<td><img src="../images/two-ways.png" alt="Lựa chọn giữa Sign in with SSO và Connect directly"></td>
+<td><img src="../images/auto-ranges.png" alt="Thẻ Auto ranges sau khi chạy: đã thêm một tháng mới và điền 6 ô"></td>
 </tr>
 <tr>
 <td valign="top">Giải thích một sheet, tìm lỗi, lập bảng hay vẽ biểu đồ. Bạn xem số cũ và số mới <b>trước khi</b> ô nào bị ghi đè, và có thể hoàn tác.</td>
 <td valign="top">Gắn một bảng Excel với một câu truy vấn Databricks, chỉ làm một lần. Tháng sau chọn kỳ rồi bấm <b>Run</b>. Công thức của bạn vẫn còn nguyên.</td>
-<td valign="top">Đăng nhập Databricks trong trình duyệt, hoặc kết nối trực tiếp bằng access token. Chỉ làm một lần.</td>
+<td valign="top">Không phải bảng Excel, mà mỗi tháng một cột, xen kẽ các dòng cộng? Claude thiết lập một lần. Sau đó bấm <b>Run</b> là số vào đúng ô, và tháng mới có cột riêng.</td>
 </tr>
 </table>
+
+Cả nhóm đều bấm **Run** được: thiết lập nằm trong file, nên đồng nghiệp mở cùng file là có.
+
+![Một thẻ hỏi có thêm cột cho 2026-11 trước cột Total không. Thẻ cho thấy công thức nào được chép và tổng nào sẽ gồm cả tháng mới.](../images/range-month.png)
 
 Vài câu để thử:
 
@@ -51,6 +55,8 @@ Vài câu để thử:
 - *Tìm và sửa lỗi công thức trong sheet này*
 - *Lập bảng so sánh thực tế với ngân sách từ hai sheet này, kèm biểu đồ*
 - *Lấy doanh thu tháng trước theo vùng từ Databricks và đưa vào sheet mới*
+- *Thiết lập các ô này thành auto range, để tháng nào tôi cũng cập nhật được*
+- *Chuyển script Python này sang auto ranges* (kèm file script)
 
 ## Bạn cần có gì
 
@@ -74,13 +80,15 @@ Ba bước, khoảng 10 phút. [Hướng dẫn có hình](install.md) chỉ rõ 
 | **Chọn khi nào** | Khi dùng được. Đây là cách dễ và an toàn nhất | Khi không dùng được SSO, hoặc IT đã đưa token cho bạn |
 | **Dùng được bao lâu** | Tự gia hạn. Lâu không dùng thì đăng nhập lại | Đến khi token hết hạn. Khi đó bạn tạo token mới |
 
+<img src="../images/two-ways.png" width="406" alt="Lựa chọn giữa Sign in with SSO và Connect directly">
+
 Bạn chọn ngay ở màn hình đầu tiên, và đổi lúc nào cũng được. [Cách kết nối, có hình](connect-databricks.md)
 
 ## Dữ liệu của tôi có an toàn không?
 
 ![Databricks gửi dữ liệu thẳng vào Excel trên máy bạn. Claude nhận câu hỏi và những ô cần để trả lời, rồi gửi câu trả lời về.](../images/data-flow.vi.png)
 
-- **Tải dữ liệu vào bảng không đi qua Claude.** Dữ liệu đi thẳng từ Databricks vào Excel. Claude chỉ thấy khi bạn hỏi về nó.
+- **Tải dữ liệu vào bảng hay range không đi qua Claude.** Dữ liệu đi thẳng từ Databricks vào Excel. Claude chỉ thấy khi bạn hỏi về nó.
 - **Claude thấy những gì cần để trả lời:** câu hỏi của bạn, các ô nó đọc để trả lời, và vài dòng xem thử của câu truy vấn. Chỉ dùng với dữ liệu mà bạn được phép đưa vào tài khoản Claude của mình. Không chắc thì hỏi IT.
 - **Với Databricks, add-in chỉ đọc.** Add-in không thể sửa hay xóa gì ở đó, và chỉ thấy những gì tài khoản của bạn được xem.
 - **Chúng tôi không nhận gì cả.** Add-in không có máy chủ riêng và không theo dõi bạn.

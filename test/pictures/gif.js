@@ -2,14 +2,14 @@
    The pane is the real page on made-up data: the clicks, the queries, the card and Undo really happen. Only the answers of Claude are written here,
    and Excel around the pane is drawn, see windows.js. Needs what test/demo.js needs, and ffmpeg */
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const { demo, connect } = require('../demo.js'), W = require('./windows.js'), OUT = path.join(__dirname, '../../docs/images');
+const { demo, connect } = require('../demo.js'), W = require('./windows.js'), Monthly = require('./monthly.js'), OUT = path.join(__dirname, '../../docs/images');
 
 const TEXT = {
-  en: { open: 'Your monthly report, in Excel', run: 'New month? Update every table with one click', rows: 'New rows come straight from Databricks', stay: 'Old months and your formulas stay', ask: 'Ask about your sheet in plain words', card: 'See every change before it happens', undo: 'Changed your mind? Undo it',
+  en: { open: 'Your monthly report, in Excel', run: 'New month? Update every table with one click', rows: 'New rows come straight from Databricks', stay: 'Old months and your formulas stay', range: 'A report in your own layout? The new month gets a column', total: 'Formulas and totals come along', ask: 'Ask about your sheet in plain words', card: 'See every change before it happens', undo: 'Changed your mind? Undo it',
     q1: 'Which region missed its budget in November?', a1: '**South** is the only one: 38,110 against a budget of 41,500, or 8.2% short (`Sales!E13`).\n\n**North** and **Centre** are above budget.',
     q2: 'Raise the November budgets by 3%', a2: 'The three November budgets are now 3% higher.',
     end: ['Sign in to Databricks with SSO or a token', 'Read-only in Databricks: nothing there is changed', 'Works with your own skills and instructions'], free: 'Free and open source, for Excel on Windows' },
-  vi: { open: 'Báo cáo hằng tháng của bạn, trong Excel', run: 'Sang tháng mới? Cập nhật mọi bảng bằng một nút', rows: 'Dòng mới đi thẳng từ Databricks vào bảng', stay: 'Tháng cũ và công thức vẫn còn nguyên', ask: 'Hỏi về bảng tính bằng lời bình thường', card: 'Xem trước mọi thay đổi rồi mới đồng ý', undo: 'Đổi ý? Bấm Undo',
+  vi: { open: 'Báo cáo hằng tháng của bạn, trong Excel', run: 'Sang tháng mới? Cập nhật mọi bảng bằng một nút', rows: 'Dòng mới đi thẳng từ Databricks vào bảng', stay: 'Tháng cũ và công thức vẫn còn nguyên', range: 'Báo cáo theo mẫu riêng? Tháng mới có cột mới', total: 'Công thức và cột tổng tự nối theo', ask: 'Hỏi về bảng tính bằng lời bình thường', card: 'Xem trước mọi thay đổi rồi mới đồng ý', undo: 'Đổi ý? Bấm Undo',
     q1: 'Miền nào không đạt ngân sách tháng 11?', a1: 'Chỉ có **South**: 38,110 so với ngân sách 41,500, thiếu 8.2% (`Sales!E13`).\n\n**North** và **Centre** đều vượt ngân sách.',
     q2: 'Tăng ngân sách tháng 11 thêm 3%', a2: 'Ba dòng ngân sách tháng 11 đã tăng 3%.',
     end: ['Đăng nhập Databricks bằng SSO hoặc token', 'Chỉ đọc Databricks, không thay đổi gì ở đó', 'Dùng được skill và chỉ dẫn riêng của bạn'], free: 'Miễn phí, mã nguồn mở, cho Excel trên Windows' },
@@ -66,29 +66,34 @@ async function make(browser, url, lang) {
     </style><div id="stage"><div id="say"></div>${W.excel({ title: 'Sales report.xlsx', name: '<span id="cell"></span>', formula: '', width: WIDTH, height: BODY, tab: 'Sales', body: '<div id="grid" style="display:flex;flex:1"></div>', side: '<div id="side"></div>' })}
     <div id="ring" hidden></div><svg id="mouse" viewBox="0 0 22 26"><path d="M2 1.500v19l4.800-4.300 3.100 7.200 3.700-1.600-3.100-7h6.600z" fill="#111" stroke="#fff" stroke-width="1.600" stroke-linejoin="round"/></svg>
     <div id="end" hidden><img src="icons/app.ico" alt=""><h1>Claude x Databricks</h1><ul>${T.end.map(t => `<li><svg viewBox="0 0 20 20"><path d="M3.500 10.500l4.300 4.500 8.700-10"/></svg>${t}</li>`).join('')}</ul><p>${T.free}</p></div></div>`, { waitUntil: 'networkidle' });
-  await stage.evaluate(() => { document.querySelector('.status').remove(); document.querySelector('.foot b').insertAdjacentHTML('afterend', '<span>Daily</span>'); [...document.querySelectorAll('.group .big')].at(-1).id = 'ours'; return document.fonts.ready; });
+  await stage.evaluate(() => { document.querySelector('.status').remove(); document.querySelector('.foot b').insertAdjacentHTML('afterend', '<span>Monthly</span><span>Daily</span>'); [...document.querySelectorAll('.group .big')].at(-1).id = 'ours'; return document.fonts.ready; });
 
-  let open = false, mouse = [430, 560], glow = 0, fresh = new Set();
+  let view = 'Sales', open = false, mouse = [430, 560], glow = 0, fresh = new Set();
   const pct = v => `${v < 0 ? '−' : '+'}${Math.abs(v * 100).toFixed(1)}%`;
   async function draw() {
+    if (view === 'Monthly') { const { values } = await pane.evaluate(Monthly.look); return paint({ cells: Monthly.cells(values, glow > 0 && fresh), cols: [96, ...Array(5).fill(74), 90], sel: null, inner: '', cell: 'A4', fx: 'Month' }); }
     const { values, formulas, sel } = await pane.evaluate(() => look()), cells = { A1: [values[0][0], 'title'] }, sums = {};
     values.slice(HEAD - 1).forEach((r, i) => { if (r[0] === '') return; r.forEach((v, j) => {
       const a = 'ABCDE'[j] + (HEAD + i), n = fresh.has(i) && (fresh.cols ? fresh.cols.includes(j) : true) && glow > 0;
       cells[a] = [i && j === 4 ? pct(v) : v, [i ? i % 2 ? '' : 'band' : 'h', j > 1 ? 'n' : '', i && j === 4 && v < -.02 ? 'minus' : '', n ? 'new' : ''].join(' ')]; });
       if (i) { const s = sums[r[0]] ||= [0, 0]; s[0] += r[2]; s[1] += r[3]; } });
     const months = Object.keys(sums), chart = W.columns({ title: 'Net sales against budget', names: months.map(m => ({ '09': 'Sep', 10: 'Oct', 11: 'Nov' })[m.slice(5)]), series: [{ name: 'Net sales', values: months.map(m => sums[m][0]) }, { name: 'Budget', values: months.map(m => sums[m][1]) }], note: [], width: 442, height: 176, left: 30, top: 20 + 14 * 20 + 6, max: 125000 });
+    await paint({ cells, cols: [...COLS, ...Array(open ? 2 : 6).fill(94)], sel, inner: chart, cell: sel ? 'ABCDE'[sel[0]] + (sel[1] + 1) : '', fx: sel ? String(formulas[sel[1]]?.[sel[0]] ?? '').replace(/^'/, '') : '' });
+  }
+  async function paint({ cells, cols, sel, inner, cell, fx }) {
     const shot = open ? 'data:image/png;base64,' + (await pane.screenshot()).toString('base64') : '';
     await stage.evaluate(async ({ grid, side, glow, mouse, cell, fx }) => {
       const $ = i => document.getElementById(i); $('grid').innerHTML = grid; $('stage').style.setProperty('--glow', glow); $('cell').textContent = cell; document.querySelector('.fx > div:last-child').textContent = fx;
       if (side) { if (!$('side').firstChild) $('side').innerHTML = side.html; const i = $('side').querySelector('img:last-of-type'); i.src = side.shot; await i.decode(); }
       $('mouse').style.left = mouse[0] - 2 + 'px'; $('mouse').style.top = mouse[1] - 1 + 'px';
-    }, { grid: W.sheet({ cols: [...COLS, ...Array(open ? 2 : 6).fill(94)], rows: 24, cells, sel, inner: chart }), side: open && { html: W.pane('', PANE), shot }, glow, mouse, cell: sel ? 'ABCDE'[sel[0]] + (sel[1] + 1) : '', fx: sel ? String(formulas[sel[1]]?.[sel[0]] ?? '').replace(/^'/, '') : '' });
+    }, { grid: W.sheet({ cols, rows: 24, cells, sel, inner }), side: open && { html: W.pane('', PANE), shot }, glow, mouse, cell, fx });
   }
   async function frame(ms) {
     await draw(); const png = await stage.locator('#stage').screenshot(), last = frames.at(-1);
     if (last && last.png.equals(png)) { last.ms += ms; return; }
     frames.push({ png, ms });
   }
+  const turnTo = name => { view = name; fresh = new Set(); return stage.evaluate(name => { const foot = document.querySelector('.foot'), all = [...foot.children].slice(0, 3).map(x => x.textContent); foot.replaceChildren(...all.map(t => Object.assign(document.createElement(t === name ? 'b' : 'span'), { textContent: t })), foot.lastElementChild); }, name); };
   const say = (n, text) => stage.evaluate(([n, text]) => { document.getElementById('say').innerHTML = (n ? `<i>${n}</i>` : '') + text; }, [n, text]);
   const ease = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
   async function move(to, steps = 8) { const from = mouse; for (let i = 1; i <= steps; i++) { const e = ease(i / steps); mouse = [0, 1].map(k => Math.round(from[k] + (to[k] - from[k]) * e)); await frame(45); } }
@@ -103,7 +108,7 @@ async function make(browser, url, lang) {
   }
   const step = async (id, name, input, ms) => { await pane.evaluate(([id, name, input]) => on.tool({ id, name, input }), [id, name, input]); await frame(ms); };
   async function answer(text) { await pane.evaluate(() => on.block({ kind: 'text' })); const parts = text.match(/\S+\s*/g); for (let i = 0; i < parts.length; i += 3) { await pane.evaluate(async t => { on.text({ text: t }); await settle(); }, parts.slice(i, i + 3).join('')); await frame(70); } }
-  async function light(rows, cols) { fresh = new Set(rows); fresh.cols = cols; for (const [g, ms] of [[.2, 1700], [.14, 80], [.09, 80], [.04, 80], [0, 0]]) { glow = g; if (ms) await frame(ms); } }
+  async function light(rows, cols) { fresh = typeof rows === 'string' ? rows : new Set(rows); if (cols) fresh.cols = cols; for (const [g, ms] of [[.2, 1700], [.14, 80], [.09, 80], [.04, 80], [0, 0]]) { glow = g; if (ms) await frame(ms); } }
 
   /* ---------- the story ---------- */
   await say('', T.open); await frame(1500);
@@ -115,16 +120,23 @@ async function make(browser, url, lang) {
   await say(1, T.rows); await light([7, 8, 9]);
   await pane.evaluate(() => { $('toast').className = ''; $('toast').hidden = true; }); await say(1, T.stay); await frame(2100);
 
-  await say(2, T.ask); await click(pane.locator('#tab-chat'), 300); await ask(T.q1);
+  await pane.evaluate(Monthly.add, { sql: Monthly.SQL, name: Monthly.NAME, ref: Monthly.REF, months: ['2026-08', '2026-09', '2026-10'], period: { at: '2026-11-02' } });
+  await say(2, T.range); await click(pane.locator('#tab-ranges'), 60); await turnTo('Monthly'); await frame(1100);
+  await click(pane.locator('#auto-list .item .btn').first()); await pane.evaluate(async () => { await until(() => document.querySelector('#auto-log .card')); document.activeElement.blur(); $('data').scrollTop = $('auto-log').offsetTop - 58; await settle(); }); await frame(1900);
+  await pane.evaluate(async () => { const b = document.querySelector('#auto-log .btn.main'); b.scrollIntoView({ block: 'end' }); $('data').scrollTop += 14; await settle(); }); await frame(300);
+  await click(pane.locator('#auto-log .card .btn.main')); await pane.evaluate(async () => { await until(() => !Auto.isRunning()); $('toast').className = ''; $('toast').hidden = true; $('data').scrollTop = 0; await settle(); });
+  await say(2, T.total); await light('2026-11'); await frame(900);
+
+  await say(3, T.ask); await click(pane.locator('#tab-chat')); await turnTo('Sales'); await frame(300); await ask(T.q1);
   await step('a', 'excel_overview', {}, 500); await step('b', 'excel_read', { sheet: 'Sales', range: 'A4:E13' }, 600); await answer(T.a1); await pane.evaluate(async () => { finish(); await settle(); }); await frame(900);
   await click(pane.locator('#log .ref').first(), 1500);
 
-  await say(3, T.card); await ask(T.q2); await step('c', 'excel_read', { sheet: 'Sales', range: 'D11:D13' }, 400);
+  await say(4, T.card); await ask(T.q2); await step('c', 'excel_read', { sheet: 'Sales', range: 'D11:D13' }, 400);
   await pane.evaluate(v => { window.done = XL.run('write', { sheet: 'Sales', cell: 'D11', values: v }); }, DATA['2026-11'].map(r => [Math.round(r[1] * 1.03)]));
   await pane.evaluate(async () => { await until(() => document.querySelector('#log .card')); closeSteps(); document.activeElement.blur(); await settle(); }); await frame(1900);
   await click(pane.locator('#log .card .btn.main')); await pane.evaluate(async () => { await done; await settle(); }); await light([7, 8, 9], [3, 4]);
   await answer(T.a2); await pane.evaluate(async () => { finish(); await settle(); }); await frame(700);
-  await say(3, T.undo); await click(pane.locator('#log .change .link').last()); await pane.evaluate(async () => { await until(() => document.querySelector('#log .undone')); await settle(); }); await frame(1700);
+  await say(4, T.undo); await click(pane.locator('#log .change .link').last()); await pane.evaluate(async () => { await until(() => document.querySelector('#log .undone')); await settle(); }); await frame(1700);
   await stage.evaluate(() => { document.getElementById('end').hidden = false; }); await frame(3200);
 
   /* ---------- frames -> GIF ---------- */

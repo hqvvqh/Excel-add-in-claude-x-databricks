@@ -14,14 +14,14 @@ Everything runs on the user's computer. The assistant is a local server on `http
 | Folder | What is in it |
 |---|---|
 | `addin/` | The .xll, in C# (Excel-DNA, .NET Framework 4.8). `AddIn.cs`: buttons, Ctrl+Alt+Q and one pane per Excel window. `Pane.cs`: the web page in the pane (WebView2) and the keyboard fixes. `Server.cs`: starts the assistant. `Bridge.cs`: carries out what the page asks for, on Excel's own thread, and waits while Excel is busy. `Steps.cs`: every step there is, for cells, tables and charts. `Objects.cs`: the steps for sheets, rows, filters, colour rules, checks, pivot tables, notes, names, shapes and the page setup. |
-| `pane/` | The page, without a framework. `bridge.js` gives the steps of the .xll the shape of Office.js (`Excel.run`, `load`, `sync`). `excel.js`: everything that touches the workbook, and Undo. `edit.js`: the operations for the steps in `Objects.cs`. `auto.js`: Auto tables. `connect.js`: the two ways to connect to Databricks. `app.js`: the chat. `attach.js`: pictures and files in a message. `more.js`: the choices below the message box, skills menu, settings, permission cards, Remote Control. `update.js`: new versions. `pick.js`: dropdowns and calendars. |
+| `pane/` | The page, without a framework. `bridge.js` gives the steps of the .xll the shape of Office.js (`Excel.run`, `load`, `sync`). `excel.js`: everything that touches the workbook, and Undo. `edit.js`: the operations for the steps in `Objects.cs`. `ranges.js`: Auto ranges, from reading the months in the headings to adding a column. `auto.js`: the tabs Auto tables and Auto ranges. `connect.js`: the two ways to connect to Databricks. `app.js`: the chat. `attach.js`: pictures and files in a message. `more.js`: the choices below the message box, skills menu, settings, permission cards, Remote Control. `update.js`: new versions. `pick.js`: dropdowns and calendars. |
 | `server/` | The assistant. `main.py`: FastAPI, one Claude Code session per pane over `/ws`, the tools, and the permission rules in `Pane.gate`. `edits.py`: the tools for the operations in `edit.js`. `connection.py`: the sign-in to Databricks. `db.py`: read-only queries. `update.py`: the version, and getting a newer one. `explain.py`: SQL errors in plain words. `prefs.py`: model, permissions, instructions, memory. `prompt.md`: the system prompt. |
 | `setup/` | `Install.cmd` and `Uninstall.cmd` start the scripts in here. `install.ps1` does the work. `window.ps1` is the window around it: it reads the output of `install.ps1 -Window`, so a new step or text there needs a look here too. `update.ps1` puts a new version in place, or the old one back. |
 | `docs/` | The guides, in English (`en`) and Vietnamese (`vi`), and their pictures. |
 | `test/` | See below. |
 | `home/` | Made on each computer, never in git: settings, the encrypted Databricks connection, the working folder of the chats, and the files attached to them (60 days). |
 
-The setup of the Auto tables lives in the workbook (custom XML part `urn:claude-x-databricks`). A mark in the comment of the Excel table finds it again after a rename.
+The setup of the Auto tables and Auto ranges lives in the workbook (custom XML part `urn:claude-x-databricks`), in one list: a range has a `kind`, and an add-in from before 2.6 leaves it alone. A mark in the comment of the Excel table finds it again after a rename, a name in the workbook, `AutoRange_...`, does the same for a range.
 
 Errors that nobody expected are in `server.log` (the assistant) and in `%LOCALAPPDATA%\Claude x Databricks`: `addin.log` (the .xll) and `setup.log` (the installer). `update.log` in the folder of the add-in is about the last update.
 
@@ -46,8 +46,8 @@ runs everything that needs no Excel, no Databricks and no Claude account. It use
 | | |
 |---|---|
 | `test_*.py` | The assistant: SQL guard, error texts, permission rules, who may connect, Stop, going from chat to chat, what the tools pass on, installing Claude Code and signing in to Claude, both ways to connect to Databricks, updating (with `update.ps1`, on Windows). `test_docs.py`: the links and pictures of the guides |
-| `fill_test.js` | Loading data into tables (`fill_cases.js`) and what Claude can change (`edit_cases.js`), on a stand-in for Excel (`mock-excel.js`). With `addin`: loading data through the C# code, on the made-up Excel in `addin/test` |
-| `pane_test.js` | The page in a browser: `chat_test.js`, `attach_test.js`, `connect_test.js`, `form_test.js`, `run_test.js`, `team_test.js`, `update_test.js` |
+| `fill_test.js` | Loading data into tables (`fill_cases.js`) and into auto ranges (`range_cases.js`), and what Claude can change (`edit_cases.js`), on a stand-in for Excel (`mock-excel.js`). With `addin`: loading data through the C# code, on the made-up Excel in `addin/test` |
+| `pane_test.js` | The page in a browser: `chat_test.js`, `attach_test.js`, `connect_test.js`, `form_test.js`, `range_test.js`, `run_test.js`, `team_test.js`, `update_test.js` |
 
 **Look at the page without Excel:** `python test/serve.py --demo`, then open http://localhost:47831/mock. It comes with a made-up workbook and a made-up Databricks (any workspace address, token `dapi-good`). Without `--demo` it uses your own Claude Code and Databricks.
 

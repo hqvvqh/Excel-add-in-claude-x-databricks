@@ -8,7 +8,7 @@
 Add-in miễn phí. Bạn cần một gói Claude trả phí, và những gì bạn hỏi được tính vào hạn mức của gói đó. Với tài khoản Anthropic Console, bạn trả theo lượng dùng. Phía Databricks, mỗi câu truy vấn tốn chi phí như khi công ty bạn chạy trực tiếp ở đó.
 
 **Claude có thấy hết dữ liệu của tôi không?**<br>
-Không. Với mỗi câu hỏi, Claude nhận tên file và địa chỉ các ô đang chọn. Sau đó nó đọc những ô cần để trả lời. Dữ liệu mà auto table tải về đi thẳng vào Excel. Danh sách đầy đủ ở [dữ liệu nào đi đâu](../SECURITY.md#what-goes-where) (tiếng Anh).
+Không. Với mỗi câu hỏi, Claude nhận tên file và địa chỉ các ô đang chọn. Sau đó nó đọc những ô cần để trả lời. Dữ liệu mà auto table hay auto range tải về đi thẳng vào Excel. Danh sách đầy đủ ở [dữ liệu nào đi đâu](../SECURITY.md#what-goes-where) (tiếng Anh).
 
 **Add-in có làm hỏng file của tôi không?**<br>
 Add-in hỏi trước khi ghi đè ô có dữ liệu, trừ khi bạn đã chọn [Accept all edits](user-guide.md#bớt-câu-hỏi). Phần lớn thay đổi hoàn tác được ngay trong chat, còn những gì không hoàn tác được thì luôn hỏi. Nó không bao giờ tự lưu file. Vì vậy bản trên ổ đĩa vẫn như cũ cho đến khi bạn nhấn **Ctrl+S**.
@@ -29,7 +29,7 @@ Không. Claude viết câu truy vấn cho bạn. Trước khi dùng số liệu,
 Không, chỉ dùng được với Excel cài trên Windows. Bạn có thể tiếp tục một chat [trên điện thoại](user-guide.md#tiếp-tục-trên-điện-thoại), trong lúc Excel vẫn mở trên máy tính.
 
 **Đồng nghiệp không có add-in có mở được file của tôi không?**<br>
-Được. Đó là file Excel bình thường. Chỉ khi muốn chạy lại auto table mới cần add-in.
+Được. Đó là file Excel bình thường. Chỉ khi muốn chạy lại auto table hay auto range mới cần add-in.
 
 **Tôi đang dùng phiên bản nào?**<br>
 Mở file `CHANGELOG.md` trong thư mục `docs` của add-in, ví dụ bằng Notepad. Số đầu tiên là phiên bản của bạn. Bản mới nhất xem ở [Có gì mới](../CHANGELOG.md) (tiếng Anh).
@@ -93,7 +93,7 @@ Nói chỗ nào sai và bạn nghĩ phải ra sao. Nêu định nghĩa bạn dù
 **Chat chậm hoặc quên những gì đã nói**<br>
 Mỗi chủ đề mới, hãy mở chat mới bằng dấu **+**. Chat dài mất nhiều thời gian hơn và tốn nhiều hạn mức hơn.
 
-## Databricks và auto tables
+## Databricks, auto tables và auto ranges
 
 **Không kết nối được**<br>
 Xem [Không kết nối được](connect-databricks.md#không-kết-nối-được).
@@ -113,8 +113,14 @@ Câu truy vấn đầu tiên trong ngày phải khởi động SQL warehouse, c�
 **Dòng dữ liệu bị trùng**<br>
 Bảng đang để **Add new rows only** và đã chạy hai lần cho cùng một kỳ. Bấm **Undo**. Rồi bấm **Edit** và chọn **Replace the same period**.
 
-**Các auto table biến mất**<br>
-Thiết lập của chúng nằm trong file Excel. Bạn đã lưu file sau khi tạo chưa? File **.csv** không chứa được: hãy dùng **.xlsx**. Thiết lập cũng mất khi có người dùng **Inspect Document** để xóa *Custom XML Data*.
+**Auto range dừng lại và không ghi gì**<br>
+Add-in gặp thứ không biết đặt vào đâu, ví dụ một tên chưa có dòng. Khung đỏ cho biết đó là gì và làm gì tiếp. Xem [Khi add-in dừng lại](user-guide.md#khi-add-in-dừng-lại).
+
+**Biểu đồ không có tháng mới**<br>
+Add-in không biết được biểu đồ lấy dữ liệu tới cột nào. Sau khi chạy, bấm **Ask Claude to add** kèm tên tháng mới, hoặc nhờ Claude trong chat.
+
+**Các auto table hoặc auto range biến mất**<br>
+Thiết lập của chúng nằm trong file Excel. Bạn đã lưu file sau khi tạo chưa? File **.csv** không chứa được: hãy dùng **.xlsx**. Thiết lập cũng mất khi có người dùng **Inspect Document** để xóa *Custom XML Data*, hoặc khi một script Python lưu file bằng *openpyxl*.
 
 ## Không có ở đây?
 
