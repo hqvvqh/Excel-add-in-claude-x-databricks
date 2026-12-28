@@ -115,13 +115,17 @@ def claude_status():
         return out
 
 
-def open_console(command):
-    subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
-                     creationflags=NEW_CONSOLE)
+INSTALL = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; "
+           "try { irm https://claude.ai/install.ps1 | iex } catch { \"$_\"; exit 1 }"]
+DOWNLOADS = Path.home() / ".claude" / "downloads"  # where that script keeps the program while it downloads
+helper = None  # the installation or the sign-in that runs now. It has no window: the pane shows how it goes
 
 
-INSTALL = ("Write-Host 'Installing Claude Code from claude.ai ...'; irm https://claude.ai/install.ps1 | iex; "
-           "Write-Host ''; Write-Host 'Done. You can close this window and go back to Excel.'; Start-Sleep 20")
+def end_helper():
+    global helper
+    old, helper = helper, None
+    if old and old.poll() is None:
+        old.kill()
 
 
 # ---------- one pane = one session ----------
@@ -156,6 +160,7 @@ class Pane:
         self.stale = False       # settings changed during an answer: restart before the next one
         self.sent_brief = ""     # instructions and memory this chat already knows
         self.remote = None       # the Claude Code window while the chat is on Remote Control
+        self.sign_in = None      # the sign-in to Claude that this pane waits for
 
     async def send(self, **msg):
         async with self.send_lock:
@@ -777,6 +782,27 @@ async def socket(ws: WebSocket):
         if s["loggedIn"]:
             await pane.warm()
 
+    async def set_up(p):
+        """Follow the installation of Claude Code, or the sign-in: how far it is, what it asks and why it failed."""
+        async def downloaded():
+            while True:
+                await asyncio.sleep(1)
+                newest = max((f.stat() for f in DOWNLOADS.glob("claude-*.exe")), key=lambda s: s.st_mtime, default=None)
+                if newest:
+                    await pane.send(t="setup", mb=newest.st_size // 10**6)
+        size, said = start(downloaded()) if p is not pane.sign_in else None, ""
+        while line := await asyncio.to_thread(p.stdout.readline):
+            if link := re.search(r"https://\S+/oauth/\S+", line):
+                await pane.send(t="setup", link=link[0])
+            said = re.sub(r"\x1b\[[\d;]*m", "", line).rpartition("prompted > ")[2].strip() or said
+        if size:
+            size.cancel()
+        if p is helper:  # not when the user has stopped it or started again
+            if await asyncio.to_thread(p.wait):
+                await pane.send(t="setup", error=said or "It stopped without a reason.")
+            else:
+                await status()
+
     async def remote():
         try:
             await pane.go_remote()
@@ -804,7 +830,7 @@ async def socket(ws: WebSocket):
             await pane.send(t="reply", rid=m["rid"], error=explain(e, sql, wrapped) | {"stopped": str(e) == STOPPED})
 
     async def handle(m):
-        global signed_in
+        global signed_in, helper
         t = m["t"]
         if t == "answer":
             fut, _ = pane.waiting.get(m["id"], (None, None))
@@ -820,12 +846,19 @@ async def socket(ws: WebSocket):
             pane.end_queries("sign_in")
         elif t == "status":
             start(status())
-        elif t == "install":
-            open_console(INSTALL)
-        elif t == "login" and claude_path():
+        elif t == "install" or t == "login" and claude_path():
+            end_helper()
             signed_in = None
-            exe = claude_path().replace("'", "''")
-            open_console(f"& '{exe}' auth login{' --console' if m.get('console') else ''}; Start-Sleep 5")
+            helper = subprocess.Popen(INSTALL if t == "install" else [claude_path(), "auth", "login", *(["--console"] if m.get("console") else [])],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+            pane.sign_in = helper if t == "login" else None
+            start(set_up(helper))
+        elif t == "code" and helper:  # the browser shows one when it cannot reach the sign-in on this computer
+            helper.stdin.write("".join(m["code"].split()) + "\n")
+            helper.stdin.flush()
+        elif t == "stop_login":
+            end_helper()
+            start(status())
         elif t == "call":
             start(call(m))
         elif t in ("new", "open", "resume"):
@@ -868,6 +901,8 @@ async def socket(ws: WebSocket):
             f.cancel()
         PANES.discard(pane)
         pane.end_queries("run", "form", "sign_in")
+        if helper and helper is pane.sign_in:
+            end_helper()
         for j in jobs:
             j.cancel()
         await pane.disconnect()

@@ -79,7 +79,7 @@ Another program uses this key. Right-click the cells and choose **Quote to Claud
 ## Claude
 
 **The browser opens, but I am not signed in to Claude**<br>
-Click **Sign in** once more and watch the black window: it says what is missing. Use an account that has a paid plan. If your company blocks claude.ai, only your IT can help.
+Click **Cancel** in the pane, then **Sign in** once more. If it fails, the pane says why. Does the browser show a code? Open **The browser did not open?** in the pane and paste it there. Use an account that has a paid plan. If your company blocks claude.ai, only your IT can help.
 
 **"You have used … of your Claude limit"**<br>
 Every Claude plan has a limit for a few hours and one for a week. The message says when it starts again. What Claude does in other programs counts too. [Claude plans](https://claude.com/pricing)

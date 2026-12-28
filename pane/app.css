@@ -137,7 +137,8 @@ option::checkmark { display: none; }
 .setup li { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
 .setup .mark { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--slate-3); color: var(--slate-3); display: grid; place-items: center; font-size: 12px; flex: none; }
 .setup .done .mark { background: var(--ok); border-color: var(--ok); color: #fff; } .setup .mark svg { width: 13px; height: 13px; stroke-width: 2.2; }
-.setup .wait { opacity: .55; } .setup div { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; } .setup p { color: var(--slate-2); }
+.setup .wait { opacity: .55; } .setup div { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; } .setup p { color: var(--slate-2); } .setup small { color: var(--slate-3); font-variant-numeric: tabular-nums; }
+.setup .oops { color: var(--bad); } .setup summary { color: var(--slate-2); cursor: pointer; } .setup details p { margin: 8px 0; } .setup details .link { padding: 0; } .setup .code { flex-direction: row; } .setup .code input { flex: 1; }
 #data, #history { padding-block: 8px 16px; overflow: auto; }
 .data-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
 .item { padding: 13px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 5px; }
@@ -165,7 +166,7 @@ blockquote { margin: 0 0 6px; padding: 0 0 0 9px; border-left: 2px solid var(--c
 #run-all { width: 100%; min-height: 36px; margin: 4px 0 12px; } #auto-log { display: flex; flex-direction: column; gap: 8px; } #auto-log:not(:empty) { margin-bottom: 12px; }
 .period { background: var(--oat); border-radius: 12px; padding: 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; } .period small { color: var(--slate-2); }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .field > span { font-size: 12px; color: var(--slate-2); }
-.pick, .field input, .period input { width: 100%; max-width: none; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: inherit; color: var(--slate); min-width: 0; }
+.pick, .field input, .period input, .code input { width: 100%; max-width: none; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: inherit; color: var(--slate); min-width: 0; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
 .item small.warn, small.warn { color: #8A5A12; }
 .going { display: flex; align-items: baseline; gap: 8px; color: var(--slate-2); } .item small.going { color: var(--slate-2); } .going::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--clay); animation: breathe 1.4s ease-in-out infinite; flex: none; }
@@ -174,7 +175,7 @@ blockquote { margin: 0 0 6px; padding: 0 0 0 9px; border-left: 2px solid var(--c
 .sqlin { position: relative; }  /* grows with the text; .sqlbox scrolls */
 .sqlbox { max-height: 340px; min-height: 80px; overflow: auto; resize: vertical; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
 .sqlbox[style*=height] { max-height: none; }  /* dragged taller by the user */
-.field input:focus-visible, .period input:focus-visible, .card input:focus-visible, .pick:focus-visible, .sqlbox:focus-within { outline: none; border-color: #D08A70; box-shadow: 0 0 0 3px rgba(198, 97, 63, .13); }
+.field input:focus-visible, .period input:focus-visible, .code input:focus-visible, .card input:focus-visible, .pick:focus-visible, .sqlbox:focus-within { outline: none; border-color: #D08A70; box-shadow: 0 0 0 3px rgba(198, 97, 63, .13); }
 .sqlbox .err { background: var(--bad-soft); } .sqlbox .err::before { color: var(--bad); font-weight: 700; }
 .sqlbox pre, .sql { margin: 0; border: 0; padding: 8px 9px 8px 42px; font: 12px/1.6 Consolas, monospace; letter-spacing: 0; tab-size: 4; white-space: pre-wrap; overflow-wrap: break-word; }
 .sqlbox pre { min-height: 152px; color: #3B3B3B; counter-reset: line; background: linear-gradient(#137DAE, #137DAE) 33px 0 / 1px 100% no-repeat; }

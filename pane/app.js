@@ -191,7 +191,7 @@ function closeSteps() {
 }
 function showError(t) {
   const box = el('div', 'oops', plain(t), ' ');
-  if (/[Ss]ign in/.test(box.textContent)) box.append(btn('Sign in', 'link', () => send({ t: 'login' })), ' ');
+  if (/[Ss]ign in/.test(box.textContent)) box.append(btn('Sign in', 'link', () => { showSetup({ installed: true, loggedIn: false }); signIn(); }), ' ');
   if (lastPrompt) box.append(btn('Retry', 'link', () => { box.remove(); submit(lastPrompt); }));
   put(box);
 }
@@ -386,32 +386,39 @@ function clearLog() { for (const n of [...log.children]) if (n !== $('empty')) n
 $('btn-new').onclick = () => { if (busy) return toast('Stop the current request before starting a new chat'); clearLog(); session = null; send({ t: 'new' }); tab('chat'); showSelection(); input.focus(); };
 
 /* ---------- setup: Claude Code installed and signed in? ---------- */
-let pollTimer;
-function showSetup(s) {
+let signIn, clock;
+function showSetup(s, problem) {
   ready = s.installed && s.loggedIn;
   tab($('data').hidden ? 'chat' : 'data');
-  clearTimeout(pollTimer);
+  clearInterval(clock);
   sync(); showSelection();
   if (goal) goTo(goal);
   if (ready) return;
-  const step = (n, state, title, text, action) => {
-    const li = el('li', state, el('span', 'mark', state === 'done' ? icon('check') : String(n)), el('div', '', el('b', '', title), text && el('p', '', text), action));
-    return li;
+  const step = (n, state, title, text, action) => el('li', state, el('span', 'mark', state === 'done' ? icon('check') : String(n)), el('div', '', el('b', '', title), text && el('p', '', text), action));
+  const work = el('div', ''), draw = (...now) => work.replaceChildren(...now), wrong = problem ? [el('p', 'oops', problem)] : [];
+  const wait = label => { const b = btn(label, 'btn main'); b.disabled = true; return b; };
+  on.setup = m => { if (m.error) showSetup(s, m.error); };
+  const install = () => {
+    const from = Date.now(), note = el('small', ''); let mb = 0;
+    const show = () => { const t = Math.floor((Date.now() - from) / 1000); note.textContent = `${mb ? `${mb} MB downloaded` : 'Getting ready'} · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+    on.setup = m => { if (m.error) showSetup(s, m.error); else if (m.mb) { mb = m.mb; show(); } };
+    clock = setInterval(show, 1000); show(); draw(wait('Installing…'), note); send({ t: 'install' });
   };
-  const act = (label, m, waiting, look = 'btn main') => btn(label, look, e => { send(m); e.target.disabled = true; e.target.textContent = waiting; poll(); });
+  /* The browser tells Claude Code by itself that the sign-in is done. Where it cannot, the user carries a code over */
+  signIn = more => {
+    const open = btn('Open the sign-in page', 'link'), code = Object.assign(el('input'), { placeholder: 'Code from the browser', ariaLabel: 'Code from the browser', spellcheck: false });
+    const go = btn('Continue', 'btn', () => { if (code.value.trim()) { send({ t: 'code', code: code.value }); go.disabled = true; } }), stop = btn('Cancel', 'link', () => { stop.disabled = true; send({ t: 'stop_login' }); });
+    code.onkeydown = e => { if (e.key === 'Enter') go.click(); };
+    open.disabled = true;
+    on.setup = m => { if (m.error) showSetup(s, m.error); else if (m.link) { open.disabled = false; open.onclick = () => window.open(m.link); } };
+    draw(el('div', 'acts', wait('Waiting for sign-in…'), stop), el('details', '', el('summary', '', 'The browser did not open?'), el('p', '', open, ' and sign in there. Then copy the code that you see, and paste it here:'), el('div', 'code', code, go)));
+    send({ t: 'login', ...more });
+  };
+  draw(...wrong, s.installed ? el('div', 'acts', btn('Sign in', 'btn main', () => signIn()), btn('Use an Anthropic Console account', 'link', () => signIn({ console: true }))) : btn('Install Claude Code', 'btn main', install));
   $('setup-steps').replaceChildren(
-    s.installed ? step(1, 'done', 'Claude Code is installed', `Version ${s.version}`)
-      : step(1, '', 'Install Claude Code', 'Downloads the official version from claude.ai. No admin rights needed. A window opens and shows the progress.', act('Install Claude Code', { t: 'install' }, 'Installing…')),
-    step(2, s.installed ? '' : 'wait', 'Sign in to Claude', 'Your browser opens. Sign in with your Claude account, then come back to Excel. You need a paid plan, such as Pro, Max or Team.',
-      s.installed ? el('div', 'acts', act('Sign in', { t: 'login' }, 'Waiting for sign-in…'), act('Use an Anthropic Console account', { t: 'login', console: true }, 'Waiting for sign-in…', 'link')) : null));
-}
-/* Keep the button in its waiting state; redraw only when something changed */
-function poll() {
-  clearTimeout(pollTimer);
-  const before = $('setup-steps').querySelectorAll('.done').length;
-  const original = on.status;
-  on.status = s => { on.status = original; if (s.installed && s.loggedIn || (s.installed ? 1 : 0) !== before) showSetup(s); else pollTimer = setTimeout(poll, 3000); };
-  send({ t: 'status' });
+    s.installed ? step(1, 'done', 'Claude Code is installed', s.version && `Version ${s.version}`)
+      : step(1, '', 'Install Claude Code', 'Downloads the official version from claude.ai, about 330 MB. No admin rights needed.', work),
+    step(2, s.installed ? '' : 'wait', 'Sign in to Claude', 'Your browser opens. Sign in with your Claude account, then come back to Excel. You need a paid plan, such as Pro, Max or Team.', s.installed ? work : null));
 }
 
 /* ---------- start ---------- */

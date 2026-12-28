@@ -79,7 +79,7 @@ Chương trình khác đang dùng phím này. Hãy bấm chuột phải vào cá
 ## Claude
 
 **Trình duyệt mở ra, nhưng tôi vẫn chưa đăng nhập được Claude**<br>
-Bấm **Sign in** lần nữa và nhìn cửa sổ đen: trong đó ghi còn thiếu gì. Hãy dùng tài khoản có gói trả phí. Nếu công ty bạn chặn claude.ai, chỉ IT mới giúp được.
+Bấm **Cancel** trong khung chat, rồi bấm **Sign in** lần nữa. Nếu không được, khung chat sẽ cho biết lý do. Trình duyệt hiện một mã? Mở mục **The browser did not open?** trong khung chat và dán mã vào đó. Hãy dùng tài khoản có gói trả phí. Nếu công ty bạn chặn claude.ai, chỉ IT mới giúp được.
 
 **"You have used … of your Claude limit"** (đã dùng … hạn mức Claude)<br>
 Gói Claude nào cũng có hạn mức cho vài giờ và hạn mức cho một tuần. Thông báo cho biết khi nào được tính lại. Những gì Claude làm trong chương trình khác cũng được tính vào. [Các gói Claude](https://claude.com/pricing) (tiếng Anh)

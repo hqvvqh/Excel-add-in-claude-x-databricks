@@ -49,7 +49,19 @@
   const sent = [], real = ws.send, setup = document.querySelector('#setup'); ws.send = x => sent.push(JSON.parse(x)); showSetup({ installed: true, version: '2', loggedIn: false });
   for (const b of [...setup.querySelectorAll('button')]) b.click();
   ws.send = real; const logins = JSON.stringify(sent.filter(m => m.t === 'login')); is('two ways to sign in to Claude', logins === '[{"t":"login"},{"t":"login","console":true}]' && !setup.hidden, logins);
-  clearTimeout(pollTimer);
+
+  // while the pane waits for the browser: a link and a place for the code. A reason when it fails, and the way back to the chat
+  ws.send = x => sent.push(JSON.parse(x)); const says = () => setup.innerText, press1 = label => [...setup.querySelectorAll('button')].find(b => b.textContent === label).click();
+  showSetup({ installed: true, version: '2', loggedIn: false }); press1('Sign in'); is('waiting for the browser', says().includes('Waiting for sign-in') && says().includes('Cancel'), says());
+  setup.querySelector('details').open = true; const page = [...setup.querySelectorAll('details button')][0], opened = [], open = window.open; is('no link yet', page.disabled, 'enabled');
+  window.open = u => opened.push(u); on.setup({ link: 'https://claude.example/oauth/a' }); page.click(); window.open = open; is('the link', opened[0] === 'https://claude.example/oauth/a', opened);
+  setup.querySelector('input').value = 'abc#1'; press1('Continue'); is('the code', sent.at(-1).t === 'code' && sent.at(-1).code === 'abc#1', JSON.stringify(sent.at(-1)));
+  on.setup({ error: 'Login failed: no' }); is('why it failed', setup.querySelector('.oops').textContent === 'Login failed: no' && !!setup.querySelector('.btn.main:enabled'), says());
+  press1('Sign in'); press1('Cancel'); is('cancel', sent.at(-1).t === 'stop_login', JSON.stringify(sent.at(-1)));
+  showSetup({ installed: false, loggedIn: false }); press1('Install Claude Code'); is('installing', sent.at(-1).t === 'install' && /Getting ready · 0:00/.test(says()), says());
+  on.setup({ mb: 120 }); is('how far the download is', /120 MB downloaded · 0:0/.test(says()), says()); on.setup({ error: 'No connection' }); is('why it was not installed', says().includes('No connection') && !!setup.querySelector('.btn.main:enabled'), says());
+  showError('Please sign in again'); [...document.querySelectorAll('#log .oops button')].at(-1).click(); is('sign in again from the chat', !setup.hidden && sent.at(-1).t === 'login', says()); clearLog(); ws.send = real;
+  showSetup({ installed: true, version: '2', loggedIn: false });
 
   // the menu of the ribbon button. Before Claude Code is ready, Settings shows the steps to get there
   const shown = () => ['chat', 'data', 'setup', 'settings', 'history', 'connect'].filter(n => !$(n).hidden).join(), press = async (event, want, what) => { Mock.press(event); await wait(20); is(what, shown() === want, shown()); };
