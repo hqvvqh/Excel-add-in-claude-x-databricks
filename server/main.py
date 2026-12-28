@@ -5,6 +5,7 @@ Excel is only touched by the pane (through the .xll, see addin/): tools here sen
 websocket and wait for the pane's answer.
 """
 import asyncio
+import base64
 import contextlib
 import itertools
 import json
@@ -36,13 +37,14 @@ from claude_agent_sdk import (
     PermissionResultDeny, ResultMessage, SystemMessage, TextBlock, ToolAnnotations, ToolResultBlock,
     ToolUseBlock, UserMessage, create_sdk_mcp_server, get_session_messages, list_sessions, tool)
 from claude_agent_sdk.types import RateLimitEvent, StreamEvent
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 
 import connection
 import db
+import edits
 import prefs
 from explain import explain
 
@@ -61,7 +63,8 @@ CHUNK = 4000
 
 # Built-in tools of a chat. Reading skills is free; everything else here asks the user first (see Pane.gate)
 TOOLS = ["Skill", "Read", "Glob", "Grep", "AskUserQuestion", "Bash", "PowerShell", "Write", "Edit", "WebSearch", "WebFetch"]
-READ_ROOTS = [*(p / "skills" for p in PLUGINS), *([TEAM / "claude-databricks" / "_kb"] if TEAM else []), USER_SKILLS, Path.home() / ".claude" / "plugins"]
+ATTACHED = HOME / "attachments"  # what the user put in a chat: one folder per file
+READ_ROOTS = [ATTACHED, *(p / "skills" for p in PLUGINS), *([TEAM / "claude-databricks" / "_kb"] if TEAM else []), USER_SKILLS, Path.home() / ".claude" / "plugins"]
 # Never opened or changed from a chat, whatever the user or a rule allows: sign-ins, and what controls this add-in
 SECRET = re.compile(r"databricks\.(?:bin|new)|databrickscfg|token_cache|remote-mcp|\.credentials|(?:^|[\\/\s\"'=])\.env\b|\bid_(?:rsa|ed25519)|\.ssh\b|(?:cookies?|session)\.(?:bin|dat|json|sqlite)", re.I)
 PROTECTED = [prefs.FILE, Path.home() / ".claude" / "settings.json", Path.home() / ".claude" / "settings.local.json", Path.home() / ".claude.json"]
@@ -369,6 +372,11 @@ class Pane:
             r = await self.excel("look", **args)
             return {"content": [{"type": "image", "data": r["png"], "mimeType": "image/png"}]}
 
+        async def shape(args):
+            if args.get("action") == "add_picture":
+                args["data"] = picture(args.pop("file", ""))
+            return text(await self.excel("shape", **args))
+
         async def query(args):
             cols, _, rows, more = await self.query(args["sql"], PREVIEW_ROWS)
             return text({"columns": cols, "rows": rows, "more_rows_exist": more,
@@ -397,11 +405,11 @@ class Pane:
 
         return [
             excel_tool("excel_overview", "overview",
-                       "List the workbook's sheets (used range, visibility), tables, charts and named ranges.", {}, read=True),
+                       "List the workbook's sheets (used range, visibility), tables, charts, pivot tables, shapes and named ranges.", {}, read=True),
             excel_tool("excel_read", "read",
                        "Read values and formulas of a range. At most 5000 cells per call. Empty cells at the end of a row are "
                        "left out. A formula copied over a range is listed once, as it is in the first cell of that range.",
-                       {"sheet": sheet, "range": rng}, ["range"], read=True),
+                       {"sheet": sheet, "range": rng, "formats": {**B, "description": "Also how the cells look: colours, fonts, number formats, widths"}}, ["range"], read=True),
             excel_tool("excel_search", "search",
                        "Find cells whose value or formula contains a text (case-insensitive), e.g. a label or an account code. "
                        "'#' finds every formula error in the workbook at once, '#REF!' one kind. Counts the hits per sheet and shows at most 100.",
@@ -412,27 +420,33 @@ class Pane:
                        {"sheet": sheet, "cell": {"type": "string", "description": "Top-left cell, e.g. B2"},
                         "values": {"type": "array", "items": {"type": "array", "items": {}}}}, ["cell", "values"]),
             excel_tool("excel_format", "format", "Format a range. Only the given properties change.",
-                       {"sheet": sheet, "range": rng, "bold": B, "italic": B, "font_name": S, "font_size": N,
+                       {"sheet": sheet, "range": rng, "bold": B, "italic": B, "underline": B, "strikethrough": B, "font_name": S, "font_size": N,
                         "font_color": S, "fill": {"type": "string", "description": "Hex colour, or 'none'"},
                         "number_format": {"type": "string", "description": "e.g. #,##0;(#,##0) or 0.0%"},
-                        "align": {"type": "string", "enum": ["Left", "Center", "Right"]}, "wrap": B,
-                        "border": {"type": "string", "enum": ["none", "all", "bottom", "top"]},
-                        "autofit": B, "column_width": {**N, "description": "In characters, as Excel shows it"}, "freeze_rows": N}, ["range"]),
+                        "align": {"type": "string", "enum": ["Left", "Center", "Right"]}, "vertical_align": {"type": "string", "enum": ["Top", "Center", "Bottom"]},
+                        "indent": N, "wrap": B, "border": {"type": "string", "enum": ["none", "all", "outline", "bottom", "top", "left", "right"]},
+                        "border_style": {"type": "string", "enum": ["thin", "medium", "thick", "double", "dotted"]}, "border_color": S,
+                        "autofit": B, "column_width": {**N, "description": "In characters, as Excel shows it"}, "row_height": {**N, "description": "In points"},
+                        "freeze_rows": N}, ["range"]),
             excel_tool("excel_chart", "chart",
                        "Create a native chart, or update it when 'name' already exists on the sheet.",
                        {"sheet": sheet, "name": S,
                         "type": {"type": "string", "enum": ["ColumnClustered", "ColumnStacked", "ColumnStacked100", "BarClustered",
                                                             "BarStacked", "Line", "LineMarkers", "Pie", "Doughnut", "Area",
-                                                            "AreaStacked", "XYScatter", "Waterfall"]},
+                                                            "AreaStacked", "XYScatter", "Bubble", "Radar", "Waterfall", "Funnel", "Treemap",
+                                                            "Sunburst", "Histogram", "Pareto", "BoxWhisker"]},
                         "source": {"type": "string", "description": "Data range with headers, e.g. A1:C13"},
                         "source_sheet": S, "series_by": {"type": "string", "enum": ["Auto", "Columns", "Rows"]},
                         "title": S, "position": {"type": "string", "description": "Cells the chart covers, e.g. H2:P20"},
                         "legend": {"type": "string", "enum": ["none", "Top", "Bottom", "Right"]}, "gridlines": B,
-                        "axis_format": S, "labels": B, "label_format": S, "gap_width": N,
+                        "axis_format": S, "axis_min": {"type": ["number", "null"], "description": "null: Excel chooses"}, "axis_max": {"type": ["number", "null"]},
+                        "value_title": S, "category_title": S, "labels": B, "label_format": S, "gap_width": N,
                         "series": {"type": "array", "description": "Per series, in order",
                                    "items": {"type": "object", "properties": {
-                                       "color": S, "type": S, "secondary_axis": B, "name": S}}},
+                                       "color": S, "type": S, "secondary_axis": B, "name": S, "trendline": B}}},
                         "delete": B}, ["name"]),
+            *(excel_tool(*t, read=False) for t in edits.TOOLS if t[0] != "excel_shape"),
+            *(tool(name, desc, {"type": "object", "properties": props, "required": needed})(guarded(shape)) for name, _, desc, props, needed in edits.TOOLS if name == "excel_shape"),
             tool("excel_look", "See a range or a chart as an image, to check how it looks.",
                  {"type": "object", "properties": {"sheet": sheet, "range": rng, "chart": S}},
                  annotations=ToolAnnotations(readOnlyHint=True))(guarded(look)),
@@ -621,17 +635,24 @@ class Pane:
 
     # ---------- a turn ----------
 
-    async def run_turn(self, prompt, context, skill=None):
+    async def run_turn(self, prompt, context, skill=None, files=None):
         try:
+            files = attached(files)
             await self.ensure()
             self.workbook = context.get("workbook")
+            if files:
+                context["attachments"] = [{"name": f.name, "path": str(f)} for f in files]
             about = f"<excel_context>\n{json.dumps(context, ensure_ascii=False)}\n</excel_context>" if context else ""
             brief = prefs.brief(self.workbook)
             if brief != self.sent_brief and context:
                 about = f"<user_settings>\n{brief or '(all instructions and memories were deleted)'}\n</user_settings>\n{about}"
                 self.sent_brief = brief
             # a skill is only recognised at the very start of a message
-            await self.client.query(f"/{skill} {prompt}\n\n{about}" if skill else f"{about}\n\n{prompt}".strip())
+            say = f"/{skill} {prompt}\n\n{about}" if skill else f"{about}\n\n{prompt}".strip()
+
+            async def message():
+                yield {"type": "user", "message": {"role": "user", "content": await asyncio.to_thread(content, say, files)}, "parent_tool_use_id": None}
+            await self.client.query(message() if files else say)
             async for m in self.client.receive_response():
                 await self.forward(m)
         except asyncio.CancelledError:
@@ -760,6 +781,45 @@ def save_setup(name, data):
     return path.name
 
 
+# ---------- files in the chat ----------
+
+IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+FILE_MAX = 30 * 10**6
+
+
+def attached(files):
+    """The files of a message. The page only knows the names that this server gave it: folder/file."""
+    out = []
+    for f in files or []:
+        path = (ATTACHED / f).resolve()
+        if path.parent.parent != ATTACHED.resolve() or not path.is_file():
+            raise RuntimeError("An attached file is gone. Attach it again.")
+        out.append(path)
+    return out
+
+
+def content(prompt, paths):
+    """A message with files: Claude sees images at once, and the text has the path of everything. It goes last, a skill is only recognised there."""
+    return [{"type": "image", "source": {"type": "base64", "media_type": IMAGES[p.suffix.lower()], "data": base64.b64encode(p.read_bytes()).decode()}}
+            for p in paths if p.suffix.lower() in IMAGES] + [{"type": "text", "text": prompt}]
+
+
+def picture(file):
+    """An image for a sheet, as base64. Only from the working folder of the chats, where the attached files are too."""
+    path = (HOME / file).resolve()
+    if not file or not path.is_relative_to(HOME) or path.suffix.lower() not in IMAGES or not path.is_file():
+        raise RuntimeError("Give file: the path of an image that the user attached, or that is in the working folder.")
+    return base64.b64encode(path.read_bytes()).decode()
+
+
+def tidy():
+    """Attached files go after 60 days."""
+    for f in ATTACHED.glob("*"):
+        with contextlib.suppress(OSError):
+            if time.time() - f.stat().st_mtime > 60 * 24 * 3600:
+                shutil.rmtree(f)
+
+
 # ---------- history ----------
 
 CONTEXT = re.compile(r"\s*<(excel_context|user_settings)>.*?</\1>\s*", re.S)
@@ -767,7 +827,7 @@ COMMAND = re.compile(r"<command-name>(/[^<]*)</command-name>.*?<command-args>(.*
 
 
 def history():
-    return [{"id": s.session_id, "title": CONTEXT.sub("", s.custom_title or s.first_prompt or s.summary)[:90],
+    return [{"id": s.session_id, "title": CONTEXT.sub("", s.custom_title or s.first_prompt or s.summary)[:90] or "Attached file",
              "at": s.last_modified} for s in list_sessions(directory=str(HOME), limit=30)]
 
 
@@ -777,11 +837,15 @@ def transcript(session_id):
         content = m.message.get("content")
         blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content or []
         text = "\n\n".join(b["text"] for b in blocks if b.get("type") == "text")
+        files = []
         if m.type == "user":
+            about = re.search(r"<excel_context>(.*?)</excel_context>", text, re.S)
+            with contextlib.suppress(ValueError):
+                files = about and json.loads(about[1]).get("attachments") or []
             command = COMMAND.search(text)
             text = f"/{command[1].split(':')[-1].lstrip('/')} {CONTEXT.sub('', command[2])}" if command else CONTEXT.sub("", text) if CONTEXT.search(text) else ""
-        if text.strip():
-            out.append({"role": m.type, "text": text})
+        if text.strip() or files:
+            out.append({"role": m.type, "text": text, "files": [{"name": f["name"], "id": "/".join(Path(f["path"]).parts[-2:])} for f in files]})
     return out
 
 
@@ -815,6 +879,32 @@ app.mount("/mcp", remote_tools)
 @app.get("/")
 def index():
     return HTMLResponse((PANE / "index.html").read_text(encoding="utf-8").replace("__TOKEN__", TOKEN))
+
+
+@app.post("/attach")
+async def attach(request: Request, name: str = "file"):
+    """A file that the user puts in the chat. It stays on this computer; Claude gets it with the message."""
+    if not secrets.compare_digest(request.headers.get("x-token", ""), TOKEN):
+        return JSONResponse({"error": "forbidden"}, status_code=403)
+    data = bytearray()
+    async for part in request.stream():
+        data += part
+        if len(data) > FILE_MAX:
+            return JSONResponse({"error": "too large"}, status_code=413)
+    path = ATTACHED / secrets.token_hex(8) / (re.sub(r'[\\/:*?"<>|\x00-\x1f]', " ", name).strip(" .")[-100:] or "file")
+    path.parent.mkdir(parents=True)
+    path.write_bytes(data)
+    return {"id": f"{path.parent.name}/{path.name}", "name": path.name}
+
+
+@app.get("/attached/{folder}/{name}")
+def show_attached(folder: str, name: str):
+    """The small pictures in the chat."""
+    try:
+        path = attached([f"{folder}/{name}"])[0]
+    except RuntimeError:
+        path = None
+    return FileResponse(path, media_type=IMAGES[path.suffix.lower()]) if path and path.suffix.lower() in IMAGES else JSONResponse({"error": "not found"}, status_code=404)
 
 
 @app.websocket("/ws")
@@ -924,7 +1014,7 @@ async def socket(ws: WebSocket):
             if fut and not fut.done():
                 fut.set_result(m["value"])
         elif t == "prompt" and (not pane.turn or pane.turn.done()):
-            pane.turn = start(pane.run_turn(m["text"], m.get("context") or {}, m.get("skill")))
+            pane.turn = start(pane.run_turn(m["text"], m.get("context") or {}, m.get("skill"), m.get("files")))
         elif t == "stop":
             await pane.stop()
         elif t == "stop_check":
@@ -1008,6 +1098,7 @@ async def socket(ws: WebSocket):
 
 app.mount("/", StaticFiles(directory=PANE), name="pane")
 threading.Thread(target=claude_status, daemon=True).start()
+threading.Thread(target=tidy, daemon=True).start()
 
 if __name__ == "__main__":
     listen = []  # both addresses of "localhost", or Windows waits 2 seconds on the one that does not answer

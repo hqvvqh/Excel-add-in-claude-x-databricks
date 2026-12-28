@@ -58,10 +58,12 @@ const Excel = (() => {
   const areas = (of, step, ...args) => { const a = new Areas(of.ctx, 0); of.ctx.step(step, 0, of.id, args, v => { a.got = { isNullObject: !v, ...v }; }); return a; };
 
   class Workbook extends Thing {
-    constructor(...a) { super(...a); this.worksheets = new Sheets(this, 'sheets', Sheet); this.tables = new Tables(this, 'tables', Table); this.names = new List(this, 'names', Name); }
+    constructor(...a) { super(...a); this.worksheets = new Sheets(this, 'sheets', Sheet); this.tables = new Tables(this, 'tables', Table); this.names = new List(this, 'names', Name); this.pivotTables = new Pivots(this, 'pivots', Pivot); }
     getActiveChartOrNullObject() { return this.make(Chart, 'chart.active'); }
     getSelectedRanges() { return this.make(Range, 'selection'); }
     getActiveCell() { return this.make(Range, 'cell.active'); }
+    setName(name, formula) { this.do('name.set', name, formula); }
+    deleteName(name) { this.do('name.delete', name); }
   }
   class Name extends Thing {}
   class Sheets extends List {
@@ -76,6 +78,16 @@ const Excel = (() => {
     getItemOrNullObject(name) { return this.of.make(Table, 'table', name, true); }
     add(range, headers) { return this.of.make(Table, 'table.add', range, headers); }
   }
+  class Pivots extends List {
+    getItem(name) { return this.of.make(Pivot, 'pivot', name); }
+    getItemOrNullObject(name) { return this.of.make(Pivot, 'pivot', name, true); }
+    add(cell, source, name) { return this.of.make(Pivot, 'pivot.add', cell, source, name); }  // source: a range, or the name of a table
+  }
+  class Shapes extends List {
+    getItem(name) { return this.of.make(Shape, 'shape', name); }
+    add(kind, content, place) { return this.of.make(Shape, 'shape.add', kind, content, place); }  // 'text', or 'picture' with a base64 content
+    addSlicer(of, field, place) { return this.of.make(Shape, 'slicer.add', of, field, place); }  // of a table or a pivot table
+  }
   class Charts extends List {
     getItem(name) { return this.of.make(Chart, 'chart', name); }
     getItemOrNullObject(name) { return this.of.make(Chart, 'chart', name, true); }
@@ -83,14 +95,23 @@ const Excel = (() => {
   }
 
   class Sheet extends Thing {
-    constructor(...a) { super(...a); this.tables = new Tables(this, 'tables', Table); this.charts = new Charts(this, 'charts', Chart); }
+    constructor(...a) { super(...a); this.tables = new Tables(this, 'tables', Table); this.charts = new Charts(this, 'charts', Chart); this.pivotTables = new Pivots(this, 'pivots', Pivot); this.shapes = new Shapes(this, 'shapes', Shape); }
     getRange(address = null) { return this.make(Range, 'range', address); }
     getRangeByIndexes(row, column, rows, columns) { return this.make(Range, 'range.at', row, column, rows, columns); }
     getUsedRange() { return this.make(Range, 'used'); }
     getUsedRangeOrNullObject() { return this.make(Range, 'filled'); }
     findAllOrNullObject(text) { return areas(this, 'find', text); }
     findErrorsOrNullObject(kind) { return areas(this, 'errors', kind); }  // 'Formulas' or 'Constants'
-    freezeRows(n) { this.do('freeze', n); }
+    freezeRows(n) { this.do('freeze', n, 0); }
+    freeze(rows, columns) { this.do('freeze', rows, columns); }
+    copy(name) { return this.make(Sheet, 'sheet.copy', name); }  // comes right after this one
+    showLevels(rows, columns) { this.do('outline', rows, columns); }  // of grouped rows and columns
+    removeFilter() { this.do('autofilter.off'); }
+    showAll() { this.do('showall'); }
+    getPage() { return this.ask('page.get'); }
+    setPage(o) { this.do('page.set', o); }
+    getNotes() { return this.ask('notes'); }
+    getLinks() { return this.ask('links'); }
     activate() { this.do('activate'); }
     protect() { this.do('protect'); }
     unprotect() { this.do('unprotect'); }
@@ -112,14 +133,34 @@ const Excel = (() => {
     getMergedAreasOrNullObject() { return areas(this, 'merged'); }
     getTables() { return new List(this, 'tables', Table); }
     get worksheet() { return this.make(Sheet, 'sheet.of'); }
-    look(looks) { for (const [k, v] of Object.entries(looks)) this.do('range.look', k, v); }  // bold, italic, name, size, color, fill, align, wrap, numberFormat, columnWidth
-    border(edge, style, color) { this.do('border', edge, style, color); }
+    look(looks) { for (const [k, v] of Object.entries(looks)) this.do('range.look', k, v); }  // bold, italic, underline, strike, name, size, color, fill, align, valign, indent, wrap, numberFormat, columnWidth, rowHeight, rowHidden, columnHidden
+    border(edge, style, color, weight = null) { this.do('border', edge, style, color, weight); }
     getLooks(names) { return this.ask('looks.get', ...names); }  // for setLooks, to undo
     setLooks(looks) { this.do('looks.set', looks); }
     autofitColumns() { this.do('autofit'); }
     clear(what) { this.do('clear', what === 'Contents'); }
-    insert() { this.do('insert'); }  // the cells move down
+    getEntireRow() { return this.make(Range, 'entire.row'); }
+    insert(right = false) { this.do('insert', right); }  // the cells move down, or to the right
+    remove(left = false) { this.do('remove', left); }  // the cells below move up, or those on the right to the left
+    group(on, rows) { this.do('group', on, rows); }
     merge() { this.do('merge'); }
+    unmerge() { this.do('unmerge'); }
+    clearFormats() { this.do('clear.formats'); }
+    copyTo(range, what = 'All', transpose = false) { this.do('copy', range, what, transpose); }  // All, Values, Formulas, Formats, ColumnWidths, ValuesAndNumberFormats
+    moveTo(range) { this.do('cut', range); }
+    sort(keys, headers) { this.do('sort', keys, headers); }  // [[column from 0, descending], …]
+    filter(column, criteria) { this.do('range.filter', column, criteria); }
+    getShownRows() { return this.ask('shown'); }  // how many rows a filter leaves
+    removeDuplicates(columns, headers) { this.do('duplicates', columns, headers); }
+    setNote(text) { this.do('note.set', text); }  // null takes it away, and a comment too
+    setLink(o) { this.do('link.set', o); }  // address or place, text, tip
+    clearLinks() { this.do('link.clear'); }
+    getRules() { return this.ask('rules'); }  // conditional formatting
+    addRule(o) { this.do('rule.add', o); }
+    deleteRule(i) { this.do('rule.delete', i); }
+    clearRules() { this.do('rules.clear'); }
+    getValidation() { return this.ask('validation.get'); }  // null: none, or not the same in all cells
+    setValidation(o) { this.do('validation.set', o); }
     select() { this.do('select'); }
     getImage() { return this.ask('picture'); }
   }
@@ -135,13 +176,27 @@ const Excel = (() => {
     deleteColumn(name) { this.do('column.delete', name); }
     filter(column, criteria) { this.do('filter', column, criteria); }  // a name, or a place from 0
     clearFilters() { this.do('filter.clear'); }
+    sort(keys) { this.do('table.sort', keys); }
+    setTotal(column, how) { this.do('total.set', column, how); }  // None, Sum, Average, Count, CountNumbers, Min, Max
+    toRange() { this.do('table.unlist'); }
     delete() { this.do('table.delete'); }
   }
 
-  class Series extends Thing { set(o) { for (const [k, v] of Object.entries(o)) this.do('series.set', k, v); } }  // chartType, axisGroup, name, line, fill, labels, labelFormat
+  class Pivot extends Thing {
+    getRange() { return this.ctx.workbook.worksheets.getItem(this.cells.slice(0, this.cells.lastIndexOf('!')).replace(/^'|'$/g, '').replace(/''/g, "'")).getRange(this.cells.slice(this.cells.lastIndexOf('!') + 1)); }  // after load('cells')
+    setFields(place, fields) { this.do('pivot.fields', place, fields); }  // 'rows', 'columns', 'filters': [{field, items}], 'values': [{field, function, name, format}]
+    set(o) { for (const [k, v] of Object.entries(o)) this.do('pivot.set', k, v); }  // name, source, layout, style, grandRows, grandColumns, subtotals, repeatLabels
+    refresh() { this.do('pivot.refresh'); }
+    delete() { this.do('pivot.delete'); }
+  }
+  class Shape extends Thing {
+    set(o) { for (const [k, v] of Object.entries(o)) this.do('shape.set', k, v); }  // name, text, place, fill, border, color, size, bold
+    delete() { this.do('shape.delete'); }
+  }
+  class Series extends Thing { set(o) { for (const [k, v] of Object.entries(o)) this.do('series.set', k, v); } }  // chartType, axisGroup, name, line, fill, labels, labelFormat, trendline
   class Chart extends Thing {
     constructor(...a) { super(...a); this.series = new List(this, 'series', Series); }
-    set(o) { for (const [k, v] of Object.entries(o)) this.do('chart.set', k, v); }  // name, chartType, title, titleSize, titleBold, legend, legendPosition, gridlines, axisFormat, gapWidth
+    set(o) { for (const [k, v] of Object.entries(o)) this.do('chart.set', k, v); }  // name, chartType, title, titleSize, titleBold, legend, legendPosition, gridlines, axisFormat, axisMin, axisMax, valueTitle, categoryTitle, gapWidth
     setData(range, by) { this.do('chart.data', range, by); }
     setPosition(from, to) { this.do('chart.place', from, to); }
     getImage() { return this.ask('chart.picture'); }
@@ -151,10 +206,13 @@ const Excel = (() => {
   const content = p => function (v) { this.do('range.set', p, v); };  // one value for every cell, or rows; null leaves a cell as it is
   const table = p => function (v) { this.do('table.set', p, v); };
   props(Workbook, 'book.get', 'name,protected,calculationMode', { calculationMode(v) { this.do('book.calculation', v); } });
-  props(Sheet, 'sheet.get', 'name,visibility,protected');
+  const sheetSet = p => function (v) { this.do('sheet.set', p, v); };
+  props(Sheet, 'sheet.get', 'name,visibility,protected,position,tabColor,gridlines,filter,isFiltered', Object.fromEntries(['name', 'visibility', 'position', 'tabColor', 'gridlines'].map(p => [p, sheetSet(p)])));  // position counts from 1
   props(Range, 'range.get', 'address,rowIndex,columnIndex,rowCount,columnCount,cellCount,values,formulas,formulasR1C1,text,numberFormat,columnWidth',
     { values: content('values'), formulas: content('formulas'), formulasR1C1: content('formulasR1C1'), numberFormat(v) { this.look({ numberFormat: v }); } });
   props(Table, 'table.get', 'name,mark,style,showHeaders,showTotals,isDataFiltered,criteria', { name: table('name'), mark: table('mark'), showTotals: table('showTotals'), style: table('style') });
+  props(Pivot, 'pivot.get', 'name,cells,source,fields,rows,columns,filters,values');
+  props(Shape, 'shape.get', 'name,kind,cells,text');
   props(Chart, 'chart.get', 'name,chartType');
   props(Series, '', 'name');
   props(Name, '', 'name,formula,visible');

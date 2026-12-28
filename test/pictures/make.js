@@ -189,6 +189,15 @@ const PICTURES = {
       talk(); finish(); input.value = '/'; sync(); Skills.show(); await frames2();
     }), 372);
   },
+  async edits() {
+    return alone(await pane(372, 430, async p => {
+      await p.evaluate(async () => {
+        on.caps({ skills: [], models: [{ value: 'default', name: 'Default (recommended)', note: '', efforts: ['low', 'medium', 'high'] }] });
+        talk(); finish(); await frames2();
+      });
+      await p.click('#edits');
+    }), 372);
+  },
   async settings() {
     return alone(await page(372, 700, async () => {
       on.caps({ skills: [], models: [{ value: 'default', name: 'Default (recommended)', note: '', efforts: ['low', 'medium', 'high'] }] });

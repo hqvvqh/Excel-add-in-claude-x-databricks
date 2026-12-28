@@ -1,0 +1,214 @@
+/* What Claude can change besides cells, charts and auto tables (pane/edit.js). node test/fill_test.js runs these on the stand-in for Excel,
+   node test/fill_test.js excel on the real one: only that shows what Excel does. The stand-ins skip the groups that they do not know. */
+globalThis.editCases = async ({ where, only }) => {
+  const isReal = where === 'excel', changes = [], asked = [], own = { approve: UI.approve, changed: UI.changed };
+  let answer = true, fails = 0, count = 0, group = '';
+  const log = [], is = (what, a, b) => { count++; const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) { fails++; log.push(`FAIL ${group}: ${what}\n  got  ${x}\n  want ${y}`); } };
+  UI.approve = async q => { asked.push(q); return answer; }; UI.changed = c => { changes.push(c); };
+  const X = f => Excel.run(f), at = c => c.workbook.worksheets.getItem('Edits'), go = (op, a) => XL.run(op, { sheet: 'Edits', ...a });
+  const wrong = (op, a) => go(op, a).then(() => 'no error', e => e.message);
+  const cells = (addr = 'A1:G8', what = 'formulas') => X(async c => { const r = at(c).getRange(addr); r.load(what); await c.sync(); return r[what]; });
+  const looks = (addr, ...names) => X(async c => { const l = at(c).getRange(addr).getLooks(names); await c.sync(); return names.map(n => l.value[n].map(b => b[4])); });
+  const sheets = () => X(async c => { const l = c.workbook.worksheets; l.load('items/name'); await c.sync(); return l.items.map(s => s.name); });
+  const undo = () => changes.pop().undo(), last = () => changes.at(-1);
+  const DATA = [['Month', 'Store', 'Sales', 'Cost'], ['2026-10', 'S1', 30, 3], ['2026-10', 'S2', 10, 1], ['2026-11', 'S1', 20, 2], ['2026-11', 'S2', 40, 4], ['2026-11', 'S2', 40, 4], ['2026-12', 'S3', 50, 5]];
+  const fresh = () => X(async c => {
+    const old = c.workbook.worksheets.getItemOrNullObject('Edits'); await c.sync(); if (!old.isNullObject) old.delete();
+    const w = c.workbook.worksheets.add('Edits'); w.getRange('A1:D7').formulas = DATA.map(r => r.map((v, j) => j === 0 && v[0] === '2' ? "'" + v : v)); w.getRange('F1:G1').formulas = [['Total', '=SUM(C2:C7)']];
+    if (isReal) { w.activate(); w.getRange('D9').select(); const d = c.workbook.worksheets.getItem('Data'); d.activate(); d.getRange('F12').select(); }  // the user is on another sheet
+    await c.sync(); changes.length = asked.length = 0; answer = true;
+  });
+  const T = async (name, real, f) => { if (only ? !new RegExp(only).test(name) : real && !isReal) return; group = name; const t = Date.now(), n = log.length; try { await fresh(); await f(); } catch (e) { fails++; log.push(`CRASH ${name}: ${e.stack || e}`); } if (isReal) console.log(`${name}: ${log.length === n ? 'ok' : log.slice(n).join('\n')} (${Math.round((Date.now() - t) / 1000)} s)`); };
+
+  await T('sheets', false, async () => {
+    const all = await sheets();
+    await go('sheet', { action: 'add', new_name: 'New one', tab_color: '#1F4E79' }); is('add', (await sheets()).includes('New one'), true); await undo(); is('add, undo', await sheets(), all);
+    is('copy', await go('sheet', { action: 'copy', new_name: 'Edits copy' }), { done: true, sheet: 'Edits copy' });
+    is('copy has the data', await X(async c => { const r = c.workbook.worksheets.getItem('Edits copy').getRange('G1'); r.load('values'); await c.sync(); return r.values; }), [[190]]);
+    await undo(); is('copy, undo', await sheets(), all); is('copy, undo asks nothing', asked.length, 0);
+    await go('sheet', { action: 'change', new_name: 'Edits 2', tab_color: '#FF0000', gridlines: false, position: 1 });
+    is('renamed and moved', await X(async c => { const l = c.workbook.worksheets; l.load('items/name,items/tabColor,items/gridlines'); await c.sync(); const s = l.items[0]; return [s.name, s.tabColor, s.gridlines]; }), ['Edits 2', 255, false]);
+    await undo(); is('change, undo', await X(async c => { const s = at(c); s.load('tabColor,gridlines,position'); await c.sync(); return [s.tabColor, s.gridlines, s.position]; }), ['none', true, all.length]); is('order, undo', await sheets(), all);
+    await go('sheet', { action: 'change', visible: false }); is('hidden', await X(async c => { const s = at(c); s.load('visibility'); await c.sync(); return s.visibility; }), 'Hidden'); await undo();
+    await X(async c => { c.workbook.worksheets.getItem('Report').getRange('D1').formulas = [['=Edits!C2*2']]; });
+    answer = false; is('delete, no', (await go('sheet', { action: 'delete' })).done, false); is('still there', await sheets(), all);
+    is('delete tells', [/A1:G7/, /formula.* on Report/, /cannot be undone/].map(r => r.test(asked.at(-1).note)), [true, true, true]); is('delete is always asked', asked.at(-1).safe, false);
+    answer = true; const gone = await go('sheet', { action: 'delete' }); is('delete', (await sheets()).includes('Edits'), false); if (isReal) is('broken formulas are told', gone.formulas_now_broken, 1);
+    await X(async c => { c.workbook.worksheets.getItem('Report').getRange('D1').clear(); });
+    is('no such sheet', await XL.run('sheet', { action: 'delete', sheet: 'Nope' }).catch(e => e.message), 'There is no sheet named Nope');
+  });
+
+  await T('protection', false, async () => {
+    await go('sheet', { action: 'protect' }); is('protected', /protected|protect/i.test(await wrong('cells', { action: 'clear', range: 'A1' })), true);
+    await go('sheet', { action: 'unprotect' }); is('asks', asked.at(-1).title, 'Unprotect the sheet “Edits”?'); is('unprotected', (await go('cells', { action: 'clear', range: 'A1' })).done, true);
+  });
+
+  await T('rows and columns', false, async () => {
+    const was = await cells();
+    await go('lines', { action: 'insert', range: '3:4' }); is('insert rows', (await cells()).map(r => r[2]), ['Sales', 30, '', '', 10, 20, 40, 40]); is('formula follows', (await cells())[0][6], '=SUM(C2:C9)'); await undo(); is('insert, undo', await cells(), was);
+    await go('lines', { action: 'insert', range: 'B:B' }); is('insert column', (await cells())[1].slice(0, 4), ['2026-10', '', 'S1', 30]); await undo(); is('insert column, undo', await cells(), was);
+    await go('lines', { action: 'delete', range: '2:3' }); is('delete rows', (await cells()).map(r => r[2]), ['Sales', 20, 40, 40, 50, '', '', '']); is('asked', [asked.length, asked[0].safe], [1, undefined]);
+    await go('lines', { action: 'hide', range: 'C' }); is('hidden', await looks('C1', 'columnHidden'), [[true]]); await undo(); is('hide, undo', await looks('C1', 'columnHidden'), [[false]]);
+    await go('lines', { action: 'resize', range: '1:1', size: 30 }); is('height', await looks('A1', 'rowHeight'), [[30]]); await undo();
+    await go('lines', { action: 'autofit', range: 'A:D' }); await go('lines', { action: 'group', range: '2:3' }); await undo(); await go('lines', { action: 'freeze', range: 'B2' }); await go('lines', { action: 'unfreeze' });
+    is('wrong range', await wrong('lines', { action: 'delete', range: 'A1:B2' }), 'range must be whole rows such as 5:8, or whole columns such as C:D.');
+  });
+  await T('rows that are used elsewhere', true, async () => { const r = await go('lines', { action: 'delete', range: 'C:C' }); is('told', [r.formulas_now_broken, r.examples.map(h => h.cell || h.cells)], [1, ['Edits!F1']]); });
+  await T('rows of a table', false, async () => {
+    await go('table', { action: 'create', range: 'A1:D7', new_name: 'tblE' }); is('all rows', await wrong('lines', { action: 'delete', range: '2:7' }), 'These are all the rows of table tblE. Leave one row, or clear the contents instead.');
+    is('all rows, cells', await wrong('cells', { action: 'delete', range: 'A2:D7' }), 'These are all the rows of table tblE. Leave one row, or clear the contents instead.');
+    await go('lines', { action: 'delete', range: '3:7' }); is('all but one', (await cells('A1:D3')).map(r => r[2]), ['Sales', 30, '']);
+  });
+
+  await T('clear, copy, move', false, async () => {
+    const was = await cells('A1:J20'), back = async what => { await undo(); is(`${what}, undo`, await cells('A1:J20'), was); };
+    await go('format', { range: 'A1:D1', bold: true, fill: '#1F4E79' });
+    await go('cells', { action: 'clear', range: 'A2:B3' }); is('clear', (await cells('A2:B3')).flat(), ['', '', '', '']); is('clear is asked, can be undone', asked.at(-1).safe, true); await back('clear');
+    await go('cells', { action: 'clear', range: 'A1:D2', what: 'all' }); is('clear all', await looks('A1', 'bold'), [[false]]); await back('clear all'); is('clear all, looks', await looks('A1:D1', 'bold'), [[true]]);
+    await go('cells', { action: 'clear', range: 'A1:D2', what: 'formats' }); is('clear formats', [await looks('A1', 'bold'), (await cells('A1'))[0][0]], [[[false]], 'Month']); await undo(); is('clear formats, undo', await looks('A1:D1', 'bold'), [[true]]);
+    const n = asked.length; await go('cells', { action: 'copy', range: 'C1:D7', to: 'I10' }); is('copy', (await cells('I10:J11')), [['Sales', 'Cost'], [30, 3]]); is('copy to empty cells asks nothing', asked.length, n); await back('copy');
+    await go('cells', { action: 'copy', range: 'A1:B2', to: 'C2' }); is('copy over data asks', asked.at(-1).title, 'Overwrite 4 cells?'); await back('copy over data');
+    await go('cells', { action: 'move', range: 'A1:D7', to: 'Edits!F10' }); is('move', [(await cells('F10'))[0][0], (await cells('A1'))[0][0], (await cells('G1'))[0][0]], ['Month', '', '=SUM(H11:H16)']); await back('move');
+  });
+  await T('copy a part', true, async () => {
+    await go('cells', { action: 'copy', range: 'G1', to: 'I1', what: 'values' }); is('values', await cells('I1'), [[190]]); await undo();
+    await go('cells', { action: 'copy', range: 'A1:D2', to: 'I1', transpose: true }); is('transpose', await cells('I1:J4'), [['Month', '2026-10'], ['Store', 'S1'], ['Sales', 30], ['Cost', 3]]); await undo(); is('transpose, undo', (await cells('I1:J4')).flat().join(''), '');
+    await go('format', { range: 'C2', number_format: '0.00', bold: true }); await go('cells', { action: 'copy', range: 'C2', to: 'C3:C7', what: 'formats' }); is('formats', [await looks('C3:C7', 'numberFormat', 'bold'), (await cells('C3'))[0][0]], [[['0.00'], [true]], 10]); await undo(); is('formats, undo', await looks('C3:C7', 'bold'), [[false]]);
+    await go('format', { range: 'A1', column_width: 33 }); await go('cells', { action: 'copy', range: 'A:A', to: 'K:K', what: 'column_widths' }); is('widths', Math.round((await looks('K1', 'columnWidth'))[0][0]), 33);
+    await go('cells', { action: 'copy', range: 'G1', to: 'G2:G4', what: 'formulas' }); is('fill down', await cells('G2:G4'), [['=SUM(C3:C8)'], ['=SUM(C4:C9)'], ['=SUM(C5:C10)']]);
+  });
+  await T('merge', true, async () => {
+    const was = await cells(); await go('cells', { action: 'merge', range: 'A1:B2' }); is('merged', (await cells('A1:B2')).flat(), ['Month', '', '', '']); is('asks', asked.at(-1).note, 'Only the first value stays, the other 3 are lost.'); await undo(); is('merge, undo', await cells(), was);
+    await go('cells', { action: 'merge', range: 'A1:B2' }); const r = await go('cells', { action: 'unmerge', range: 'A1:D7' }); is('unmerge', r.was_merged, ['A1:B2']); await undo(); is('unmerge, undo', (await go('cells', { action: 'unmerge', range: 'A1:D7' })).was_merged, ['A1:B2']);
+    await go('cells', { action: 'merge', range: 'A10:C10' }); await go('cells', { action: 'copy', range: 'A1:D7', to: 'A10' }).then(() => {}, e => is('copy over merged', e.message, '')); await undo(); is('copy over merged, undo', (await go('cells', { action: 'unmerge', range: 'A9:D20' })).was_merged, ['A10:C10']);
+  });
+  await T('cells in and out', false, async () => {
+    const was = await cells(); await go('cells', { action: 'insert', range: 'C2:C3' }); is('insert', (await cells()).map(r => r[2]), ['Sales', '', '', 30, 10, 20, 40, 40]); await undo(); is('insert, undo', await cells(), was);
+    await go('cells', { action: 'insert', range: 'A2', shift: 'right' }); is('insert to the right', (await cells())[1].slice(0, 3), ['', '2026-10', 'S1']); await undo(); is('insert to the right, undo', await cells(), was);
+    await go('cells', { action: 'delete', range: 'C2:C3' }); is('delete', (await cells()).map(r => r[2]), ['Sales', 20, 40, 40, 50, '', '', '']);
+  });
+  await T('replace', false, async () => {
+    const was = await cells(); is('replace', (await go('cells', { action: 'replace', find: 's2', replace_with: 'North' })).replaced, 3); is('replaced', (await cells('B1:B7')).flat(), ['Store', 'S1', 'North', 'S1', 'North', 'North', 'S3']); is('shows old and new', asked.at(-1).diff[0], { cell: 'B3', before: 'S2', after: 'North' }); await undo(); is('replace, undo', await cells(), was);
+    is('in formulas', [(await go('cells', { action: 'replace', find: 'C2:C7', replace_with: 'D2:D7' })).replaced, (await cells('G1'))[0][0]], [1, '=SUM(D2:D7)']); is('match case', (await go('cells', { action: 'replace', find: 's2', replace_with: 'x', match_case: true })).replaced, 0);
+    is('whole number', [(await go('cells', { action: 'replace', find: '40', replace_with: '41', range: 'C1:C7' })).replaced, (await cells('C5:C6')).flat()], [2, [41, 41]]);
+    answer = false; is('no', (await go('cells', { action: 'replace', find: 'S1', replace_with: 'x' })).done, false);
+  });
+  await T('duplicates', true, async () => {
+    const was = await cells(); is('removed', (await go('cells', { action: 'remove_duplicates', range: 'A1:D7' })).removed, 1); await undo(); is('undo', await cells(), was);
+    is('by column', (await go('cells', { action: 'remove_duplicates', range: 'A1:D7', columns: ['Store'] })).removed, 3); await undo(); is('by column, undo', await cells(), was);
+    await go('table', { action: 'create', range: 'A1:D7', new_name: 'tblE' }); await X(async c => { at(c).getRange('A9').values = [['below']]; });
+    is('table', (await go('cells', { action: 'remove_duplicates', range: 'A1:D7', columns: ['Month', 'Store'] })).removed, 1); await undo(); is('table, undo', await cells(), was.map((r, i) => i === 0 ? r : r)); is('below the table', (await cells('A9'))[0][0], 'below');
+    is('table size', (await X(async c => { const r = c.workbook.tables.getItem('tblE').getRange(); r.load('address'); await c.sync(); return r.address; })), 'Edits!A1:D7');
+  });
+  await T('links', true, async () => {
+    await go('cells', { action: 'link', range: 'A10', address: 'https://example.com', text: 'Site' }); is('link', await X(async c => { const l = at(c).getLinks(); await c.sync(); return l.value; }), [{ cell: 'A10', address: 'https://example.com/', place: null }]); is('text', (await cells('A10'))[0][0], 'Site');
+    await go('cells', { action: 'unlink', range: 'A10' }); is('unlinked', await X(async c => { const l = at(c).getLinks(); await c.sync(); return l.value.length; }), 0); await undo(); is('unlink, undo', await X(async c => { const l = at(c).getLinks(); await c.sync(); return l.value.length; }), 1);
+    await go('cells', { action: 'link', range: 'B10', place: 'Report!A1' }); await undo(); is('link, undo', (await cells('B10'))[0][0], '');
+  });
+
+  await T('sort', true, async () => {
+    const was = await cells(); await go('sort', { range: 'A1:D7', by: [{ column: 'Store' }, { column: 'Sales', descending: true }] }); is('sorted', (await cells('B2:C7')).map(r => r.join(' ')), ['S1 30', 'S1 20', 'S2 40', 'S2 40', 'S2 10', 'S3 50']); is('asks', asked.at(-1).title, 'Sort 6 rows by Store, then Sales (high to low)?'); await undo(); is('sort, undo', await cells(), was);
+    is('torn rows', /Column C next to A1:B7 is filled too/.test(await wrong('sort', { range: 'A1:B7', by: [{ column: 'Store' }] })), true);
+    is('no such column', /no column Region here. Columns: A Month, B Store/.test(await wrong('sort', { range: 'A1:D7', by: [{ column: 'Region' }] })), true);
+    await go('table', { action: 'create', range: 'A1:D7', new_name: 'tblE' }); await go('sort', { table: 'tblE', by: [{ column: 'Sales' }] }); is('table', (await cells('C2:C7')).flat(), [10, 20, 30, 40, 40, 50]); await undo(); is('table, undo', (await cells('C2:C7')).flat(), [30, 10, 20, 40, 40, 50]);
+    await go('sort', { range: 'A1:D7', by: [{ column: 'C', descending: true }] }); is('a range that is a table', (await cells('C2:C7')).flat(), [50, 40, 40, 30, 20, 10]);
+  });
+  await T('filter', true, async () => {
+    const shown = async a => (await go('filter', { range: 'A1:D7', ...a })).rows_shown;
+    is('values', await shown({ column: 'Store', values: ['S1', 'S3'] }), 3); await undo(); is('filter gone', await X(async c => { const s = at(c); s.load('filter'); await c.sync(); return s.filter; }), null);
+    is('greater', await shown({ column: 'Sales', operator: '>', value: 25 }), 4); is('and', await shown({ column: 'Store', operator: 'contains', value: '2' }), 2); await go('filter', { clear: true }); is('between', await shown({ column: 'Sales', operator: 'between', value: 20, value2: 30 }), 2);
+    is('another range', (await go('filter', { range: 'F1:G1', column: 'Total', operator: 'not_blank' }).catch(e => e.message)) !== undefined, true);
+    await fresh(); await go('table', { action: 'create', range: 'A1:D7', new_name: 'tblE' });
+    is('table', (await go('filter', { table: 'tblE', column: 'Store', values: ['S2'] })).rows_shown, 3); is('second', (await go('filter', { table: 'tblE', column: 'Sales', operator: 'top', value: 2 })).rows_shown, 2); await undo(); is('table, undo keeps the first', (await go('filter', { table: 'tblE', column: 'Month', values: ['2026-10'] })).rows_shown, 1);
+    await go('filter', { table: 'tblE', clear: true }); is('cleared', (await go('filter', { table: 'tblE', column: 'Month', operator: 'begins_with', value: '2026' })).rows_shown, 6);
+  });
+
+  await T('colour rules', true, async () => {
+    const add = async (range, o) => (await go('rules', { action: 'add', range, ...o })).rules.at(-1), list = async () => (await go('rules', { action: 'list' })).rules;
+    is('cell', await add('C2:C7', { kind: 'cell', operator: '>', value: 25, fill: '#C6EFCE', color: '#006100', bold: true }), { index: 1, kind: 'cell', cells: 'C2:C7', operator: '>', value: 25, fill: '#C6EFCE', color: '#006100', bold: true });
+    is('formula starts at the first cell', (await add('A2:D7', { kind: 'formula', formula: '=AND($C2>20,$D2<4.5)', fill: '#FFEB9C' })).formula, '=AND($C2>20,$D2<4.5)');
+    is('between', await add('D2:D7', { kind: 'cell', operator: 'between', value: 1.5, value2: 3.5, fill: '#FF0000' }).then(r => [r.value, r.value2]), [1.5, 3.5]);
+    is('text', (await add('B2:B7', { kind: 'text', text: 'S2', color: '#FF0000' })).text, 'S2');
+    for (const kind of ['top', 'bottom', 'duplicate', 'unique', 'above_average', 'below_average', 'blank', 'not_blank', 'error']) is(kind, (await add('C2:C7', { kind, rank: 2, fill: '#FFFF00' })).kind, /duplicate|unique/.test(kind) ? 'duplicate or unique' : kind);
+    is('scale', (await add('C2:C7', { kind: 'color_scale', colors: ['#F8696B', '#FFEB84', '#63BE7B'] })).kind, 'color_scale'); is('bar', (await add('C2:C7', { kind: 'data_bar', color: '#4C9F8B' })).kind, 'data_bar'); is('icons', (await add('C2:C7', { kind: 'icons', icons: 'traffic_lights' })).kind, 'icons');
+    is('all', (await list()).length, 16); await undo(); is('undo', (await list()).length, 15); await go('rules', { action: 'delete', index: 1 }); is('delete', (await list())[0].kind, 'formula');
+    is('wrong formula', await wrong('rules', { action: 'add', range: 'A1', kind: 'formula', formula: '=IF(' }), 'Excel does not accept this rule. Check its formula or values'); await go('rules', { action: 'clear' }); is('cleared', (await list()).length, 0);
+  });
+  await T('checks', true, async () => {
+    const get = async range => (await go('validation', { action: 'get', range })).validation;
+    await go('validation', { action: 'set', range: 'B2:B7', kind: 'list', items: ['S1', 'S2', 'S3'], error_message: 'Choose a store' }); is('list', await get('B2:B7').then(v => [v.kind, v.value, v.error_message]), ['list', ['S1', 'S2', 'S3'], 'Choose a store']); await undo(); is('list, undo', await get('B2'), null);
+    await go('validation', { action: 'set', range: 'B2:B7', kind: 'list', source: 'Report!A1:A3' }); is('list from cells', (await get('B2')).value, '=Report!$A$1:$A$3');
+    await go('validation', { action: 'set', range: 'C2:C7', kind: 'decimal', operator: 'between', value: 0.5, value2: 99.5 }); is('decimal', await get('C2').then(v => [v.operator, v.value, v.value2]), ['between', 0.5, 99.5]);
+    await go('validation', { action: 'set', range: 'C2:C7', kind: 'formula', formula: '=AND(C2>0,C2<D2*20)' }); is('formula starts at the first cell', (await get('C3:C7')).value, '=AND(C3>0,C3<D3*20)'); await undo(); is('decimal is back', await get('C2').then(v => [v.kind, v.value]), ['decimal', 0.5]);
+    await go('validation', { action: 'set', range: 'A2:A7', kind: 'date', operator: '>=', value: '2026-01-31' }); is('date', await get('A2').then(v => v.kind), 'date'); await go('validation', { action: 'clear', range: 'A2:D7' }); is('cleared', await get('A2'), null); await undo();
+  });
+
+  await T('names', true, async () => {
+    const get = async name => (await XL.run('overview')).names.find(n => n.startsWith(name + ' '));
+    await go('name', { action: 'set', name: 'Sales_total', refers_to: 'G1' }); is('set', await get('Sales_total'), 'Sales_total =Edits!$G$1'); await go('name', { action: 'set', name: 'Sales_total', refers_to: 'Report!A1:B2' }); is('changed', [await get('Sales_total'), asked.at(-1).title], ['Sales_total =Report!$A$1:$B$2', 'Change the name Sales_total?']); await undo(); is('undo', await get('Sales_total'), 'Sales_total =Edits!$G$1');
+    await go('name', { action: 'delete', name: 'sales_total' }); is('deleted', await get('Sales_total'), undefined); await undo(); is('delete, undo', await get('Sales_total'), 'Sales_total =Edits!$G$1'); await go('name', { action: 'delete', name: 'Sales_total' });
+  });
+  await T('tables', true, async () => {
+    const tables = async () => (await XL.run('overview')).tables.map(t => t.name + ' ' + t.address).filter(t => /Edits/.test(t));
+    await go('table', { action: 'create', range: 'A1:D7', new_name: 'tblE' }); await go('write', { cell: 'A1', values: DATA.map(r => r.map(v => typeof v === 'number' ? v + 1 : v)) }); is('written over, still a table', [await tables(), (await cells('C2'))[0][0]], [['tblE Edits!A1:D7'], 31]); await undo(); is('and after undo', [await tables(), (await cells('C2'))[0][0]], [['tblE Edits!A1:D7'], 30]);
+    await go('write', { cell: 'A1', values: DATA.map(r => [...r, 'x']) }); is('with more around it', (await tables()).length, 1); await fresh();
+    const was = await cells(); await go('format', { range: 'A1:D1', fill: '#1F4E79', color: '#FFFFFF' }); const l = await looks('A1:D7', 'fill', 'bold'); await go('table', { action: 'create', range: 'A1:D7', new_name: 'tblE', style: 'TableStyleMedium2' }); await undo(); is('create, undo', [await cells(), await looks('A1:D7', 'fill', 'bold')], [was, l]);
+    await go('table', { action: 'create', range: 'A1:D7', new_name: 'tblE' }); await go('table', { action: 'change', table: 'tblE', new_name: 'tblF', totals: { Sales: 'Sum', Cost: 'Average' } }); is('totals', (await cells('C8:D8'))[0], ['=SUBTOTAL(109,[Sales])', '=SUBTOTAL(101,[Cost])']); await undo(); is('change, undo', [(await cells('A8:D8'))[0].join(''), (await XL.run('overview')).tables.some(t => t.name === 'tblE')], ['', true]);
+    await go('table', { action: 'change', table: 'tblE', range: 'A1:D5' }); await undo(); is('size, undo', (await XL.run('overview')).tables.find(t => t.name === 'tblE').address, 'Edits!A1:D7');
+    await go('table', { action: 'to_range', table: 'tblE' }); is('normal cells', (await XL.run('overview')).tables.some(t => t.name === 'tblE'), false); await undo(); is('normal cells, undo', (await XL.run('overview')).tables.some(t => t.name === 'tblE'), true);
+  });
+
+  await T('pivot tables', true, async () => {
+    const made = await go('pivot', { action: 'create', name: 'pvtSales', source: 'A1:D7', rows: ['Store'], columns: ['Month'], values: [{ field: 'Sales', name: 'Net sales', format: '#,##0' }], layout: 'tabular' });
+    is('made', [made.cells, made.rows, made.columns, made.values], ['pvtSales!A3:E8', ['Store'], ['Month'], [{ field: 'Sales', function: 'Sum', name: 'Net sales', format: '#,##0' }]]); is('adds up', made.first_rows.at(-1), ['Grand Total', 40, 100, 50, 190]);
+    is('two values', await go('pivot', { action: 'change', name: 'pvtSales', columns: [], values: ['Sales', { field: 'Sales', function: 'Count' }, 'Cost'] }).then(r => [r.values.map(v => `${v.function} ${v.field}`), r.columns, r.first_rows.at(-1)]), [['Sum Sales', 'Count Sales', 'Sum Cost'], [], ['Grand Total', 190, 6, 19]]);
+    is('change, undo', await undo().then(() => go('pivot', { action: 'read', name: 'pvtSales' })).then(r => [r.columns, r.values.map(v => v.name), r.first_rows.at(-1)]), [['Month'], ['Net sales'], ['Grand Total', 40, 100, 50, 190]]);
+    is('filter', await go('pivot', { action: 'change', name: 'pvtSales', filters: [{ field: 'Month', items: ['2026-11', '2026-12'] }], columns: [] }).then(r => [r.filters, r.first_rows.at(-1)]), [[{ field: 'Month', items: ['2026-11', '2026-12'] }], ['Grand Total', 150]]);
+    is('order of rows', (await go('pivot', { action: 'change', name: 'pvtSales', filters: [], rows: ['Month', 'Store'] })).rows, ['Month', 'Store']); is('order changed', (await go('pivot', { action: 'change', name: 'pvtSales', rows: ['Store', 'Month'], total_row: false, subtotals: false, style: 'PivotStyleMedium2', repeat_labels: true })).rows, ['Store', 'Month']);
+    await X(async c => { at(c).getRange('C2').values = [[1000]]; }); is('refresh', await go('pivot', { action: 'refresh', name: 'pvtSales' }).then(r => r.first_rows.flat().includes(1000)), true);
+    is('overview', (await XL.run('overview')).pivot_tables.map(p => p.name), ['pvtSales']); is('wrong field', /no column named Region/.test(await wrong('pivot', { action: 'change', name: 'pvtSales', rows: ['Region'] })), true);
+    is('twice', await wrong('pivot', { action: 'create', name: 'pvtSales', source: 'A1:D7', rows: ['Store'] }), 'There is a pivot table named pvtSales already.');
+    await go('pivot', { action: 'create', name: 'pvtHere', source: 'A1:D7', rows: ['Store'], values: ['Cost'], to: 'I3' }); is('on this sheet', (await cells('I3:J7')).at(-1), ['Grand Total', 19]); is('asks nothing', asked.length, 0);
+    await go('shape', { action: 'add_slicer', of: 'pvtHere', field: 'Store', cells: 'L3:M10' }); is('slicer', (await go('shape', { action: 'list' })).shapes.map(s => s.kind), ['slicer']); await undo(); await undo(); is('create, undo', (await cells('I3:J7')).flat().join(''), '');
+    await go('pivot', { action: 'delete', name: 'pvtSales' }); is('deleted', (await XL.run('overview')).pivot_tables, undefined); await XL.run('sheet', { action: 'delete', sheet: 'pvtSales' });
+    await go('table', { action: 'create', range: 'A1:D7', new_name: 'tblE' }); is('of a table', await go('pivot', { action: 'create', name: 'pvtT', source: 'tblE', rows: ['Store'], values: ['Sales'] }).then(r => [r.source, r.first_rows.length]), ['tblE', 5]); await undo(); is('undo takes the sheet away', (await sheets()).includes('pvtT'), false);
+  });
+
+  await T('notes', true, async () => {
+    const list = async () => (await go('note', { action: 'list' })).notes.map(x => [x.cell, x.note ?? x.comment]);
+    await go('note', { action: 'set', cell: 'C2', text: 'Check this\nsecond line' }); is('set', await list(), [['C2', 'Check this\nsecond line']]); await go('note', { action: 'set', cell: 'C2', text: 'Newer' }); is('replace asks', asked.at(-1).title, 'Replace this note?'); await undo(); is('replace, undo', await list(), [['C2', 'Check this\nsecond line']]);
+    await go('note', { action: 'delete', cell: 'C2' }); is('deleted', await list(), []); await undo(); is('delete, undo', (await list()).length, 1);
+  });
+  await T('printing', true, async () => {
+    const was = await go('page', {}); is('before', [was.orientation, was.scale], ['Portrait', 100]);
+    is('set', (await go('page', { orientation: 'Landscape', paper: 'A4', print_area: 'A1:D7', title_rows: '1:1', fit_wide: 1, fit_tall: 0, footer_center: 'Page &P of &N', center: true })).page, { orientation: 'Landscape', paper: 'A4', print_area: '$A$1:$D$7', title_rows: '$1:$1', fit_wide: 1, center: true, footer_center: 'Page &P of &N' });
+    await undo(); is('undo', await go('page', {}), was);
+  });
+  await T('shapes', true, async () => {
+    const list = async () => (await go('shape', { action: 'list' })).shapes;
+    // Excel counts the arrow of a dropdown as a shape, once its cell is selected
+    await go('validation', { action: 'set', range: 'D2:D3', kind: 'list', items: ['Open', 'Closed'] }); if (isReal) await X(async c => { at(c).activate(); at(c).getRange('D2').select(); }); is('a dropdown is no shape', await list(), []);
+    const box = await go('shape', { action: 'add_text', text: 'Read me', cells: 'I2:K5', fill: '#FFF2CC', border: 'none', size: 12, bold: true, name: 'Hint' }); is('text', (await list())[0], { name: 'Hint', kind: 'text', cells: 'I2:K5', text: 'Read me' });
+    await XL.run('sheet', { action: 'add', new_name: 'Only a text' }); await XL.run('shape', { sheet: 'Only a text', action: 'add_text', text: 'Read me', cells: 'B2:D4' }); await XL.run('sheet', { sheet: 'Only a text', action: 'delete' }); is('a sheet with only a text box is not empty', [asked.at(-1).safe, /1 shape/.test(asked.at(-1).note), /empty/.test(asked.at(-1).note)], [false, true, false]);
+    await go('shape', { action: 'change', name: 'Hint', text: 'New text', cells: 'I8:K9' }); is('changed', (await list())[0].cells, 'I8:K9'); await undo(); is('change, undo', (await list())[0], { name: 'Hint', kind: 'text', cells: 'I2:K5', text: 'Read me' }); await go('shape', { action: 'delete', name: 'Hint' }); is('deleted', [box.done, (await list()).length], [true, 0]);
+    await go('shape', { action: 'add_picture', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', cells: 'I2:J5' }); is('picture', (await list())[0].kind, 'picture'); await undo(); is('picture, undo', (await list()).length, 0);
+  });
+  await T('long text', true, async () => {
+    await X(async c => { at(c).getRange('A9').formulas = [['x'.repeat(9000)]]; }); is('next to formulas', (await cells('A1:G9')).flat().filter(v => typeof v === 'string' && (v[0] === '=' || v.length === 9000)).map(v => v.length), [11, 9000]);
+    is('found', (await XL.run('search', { text: 'S3', sheet: 'Edits' })).total, 1); await go('cells', { action: 'clear', range: 'A1:G9' }); await undo(); is('clear, undo', [(await cells('A9'))[0][0].length, (await cells('G1'))[0][0]], [9000, '=SUM(C2:C7)']);
+  });
+  await T('looks', true, async () => {
+    await go('format', { range: 'A1:D1', underline: true, strikethrough: true, vertical_align: 'Center', indent: 1, row_height: 30, border: 'outline', border_style: 'medium', border_color: '#1F4E79' });
+    const seen = (await go('read', { range: 'A1:D2', formats: true })).formats; is('read', [seen.underline, seen.strike, seen.align, Object.keys(seen).sort()], [{ 'A1:D1': true }, { 'A1:D1': true }, { 'A1:D1': 'Left' }, ['align', 'columnWidth', 'name', 'size', 'strike', 'underline']]);
+    await undo(); is('undo', await looks('A1:D1', 'underline', 'rowHeight', 'borders'), [[false], [(await looks('A2', 'rowHeight'))[0][0]], await looks('A3:D3', 'borders').then(x => x[0])]);
+  });
+  await T('charts', true, async () => {
+    await go('chart', { name: 'c1', type: 'ColumnClustered', source: 'B1:C7', position: 'I2:P18', axis_min: 0, axis_max: 80, value_title: 'Sales', category_title: 'Store', series: [{ trendline: true }] }); is('made', (await XL.run('overview')).sheets.find(s => s.name === 'Edits').charts, ['c1']);
+    for (const type of ['Treemap', 'Sunburst', 'Funnel', 'Histogram', 'Pareto', 'BoxWhisker', 'Radar', 'Waterfall']) is(type, (await go('chart', { name: type, type, source: 'B1:C7', position: 'I20:P30' }).catch(e => ({ ok: e.message }))).ok, true);
+    is('picture', (await go('look', { chart: 'c1' })).png.length > 1000, true);
+  });
+
+  await X(async c => { const s = c.workbook.worksheets.getItemOrNullObject('Edits'); await c.sync(); if (!s.isNullObject) s.delete(); });
+  Object.assign(UI, own);
+  return `${fails ? `${fails} of ${count} FAILED` : `PASS ${count} checks`}${log.map(x => '\n' + x).join('')}`;
+};

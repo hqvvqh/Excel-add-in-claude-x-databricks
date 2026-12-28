@@ -6,7 +6,8 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 
 ## Rules
 - Only the pane touches Excel. Query rows go server → pane, never through Claude.
-- The page gets no general access to Excel: something new needs its own step in `Steps.cs`, a method in `bridge.js` and the same step in `test/mock-excel.js`.
+- The page gets no general access to Excel: something new needs its own step in `Steps.cs` or `Objects.cs`, a method in `bridge.js` and the same step in `test/mock-excel.js`.
+- What Undo cannot bring back (a sheet with data, columns that other formulas use, ...) always asks, also with "Accept all edits": `safe` in `app.js`.
 - Databricks is read-only (`check_sql` in `db.py`: SELECT / WITH and such). Tokens stay in `connection.py`: they never go to the page, to Claude, or into a log.
 - Permission rules are in `Pane.gate`: deny sign-in files and the add-in's own files, read skills freely, ask for the rest.
 - A skill is only recognised when the message starts with `/name`; the Excel context goes after it.
@@ -26,6 +27,10 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 - `CustomXMLParts.SelectByNamespace` keeps following the workbook: a part that is added later is in the list too. `WriteSetup` copies the list first, or it deletes what it has just saved.
 - A wrong formula gives 0x800A03EC in one cell, but OutOfMemoryException in a block of cells.
 - Text that nobody coloured has a colour of the theme. `Font.Color` gives 0 for it, the same as black, but writing 0 back makes a blue table header black (`Look`).
+- When all cells of a table are written at once, Excel turns the table into normal cells: `Fill` writes the first row apart. A block with a text above about 8,200 characters does not give its formulas: `Read` asks for it in halves.
+- `FormatConditions`: reading `DupeUnique` on a sheet that is not in front crashes Excel. The formulas of colour rules and checks are relative to the active cell and in the user's own separators, so `Objects.At` selects the first cell meanwhile and `English` / `Own` translate.
+- The arrow of a dropdown in a cell is in `Worksheet.Shapes` once its cell was selected, and refuses to say where it is (`IsArrow`).
+- A pivot filter that is set while `ManualUpdate` is on stays empty on a sheet that is not in front.
 - Excel remembers the shortcuts of Office.js add-ins in `%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\AggregatedCache`, and they win over the .xll, also when that add-in is gone.
 
 ## What others found, and the .xll allows for

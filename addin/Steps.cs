@@ -22,7 +22,7 @@ namespace ClaudeXDatabricks
     /// Everything the page can ask Excel to do, one short step at a time (pane/bridge.js sends them). Rows and columns count
     /// from 0 here and from 1 in Excel. The page has no other way into Excel: it cannot run macros or open files.
     /// </summary>
-    sealed class Steps
+    sealed partial class Steps
     {
         const string Setup = "urn:claude-x-databricks";
         const double Longest = 8000;  // Excel refuses a block of cells that holds a longer text, so those go one by one
@@ -47,6 +47,7 @@ namespace ClaudeXDatabricks
             "after", "entire.column", "filled", "merged", "looks.get", "sheet.of", "select", "picture", "table.get", "table.range", "table.header", "table.body",
             "table.total", "chart.get", "chart.picture", "series",
         };
+        static Steps() => Reads.UnionWith(MoreReads);
 
         public object Do(string step, object on, object[] a)
         {
@@ -79,17 +80,17 @@ namespace ClaudeXDatabricks
                 case "chart": return Chart(ws, (string)a[0], Yes(a, 1));
                 case "chart.add": return AddChart(ws, (string)a[0], Made<Excel.Range>(a, 1), (string)a[2]);
                 case "table.add": return ws.ListObjects.Add(Excel.XlListObjectSourceType.xlSrcRange, a[0] is string at ? Range(ws, at) : Made<Excel.Range>(a, 0), Skip, Yes(a, 1) ? Excel.XlYesNoGuess.xlYes : Excel.XlYesNoGuess.xlNo, Skip);
-                case "freeze": Freeze(ws, Int(a, 0)); return true;
+                case "freeze": Freeze(ws, Int(a, 0), a.Length > 1 ? Int(a, 1) : 0); return true;
                 case "activate": InFront(); ws.Activate(); return true;
                 case "sheet.delete": ws.Delete(); return true;
                 case "protect": ws.Protect(); return true;
-                case "unprotect": ws.Unprotect(); return true;
+                case "unprotect": ws.Unprotect(""); return true;  // with a password it stays protected. Without the "", Excel would ask for it in a window
 
                 // ---------- range ----------
                 case "range.get": return a.Select(p => RangeGet(r, (string)p)).ToArray();
                 case "range.set": Fill(r, a[1], (string)a[0] == "formulasR1C1"); return true;
                 case "range.look": Look(r, (string)a[0], a[1]); return true;
-                case "border": Border(r, (string)a[0], (string)a[1], a.Length > 2 ? (string)a[2] : null); return true;
+                case "border": Border(r, (string)a[0], (string)a[1], a.Length > 2 ? (string)a[2] : null, a.Length > 3 ? (string)a[3] : null); return true;
                 case "looks.get": return a.ToDictionary(p => (string)p, p => (object)Blocks(r, x => Look(x, (string)p)));
                 case "looks.set": Restore(r, (Dictionary<string, object>)a[0]); return true;
                 case "cell": return Part(r, Int(a, 0), Int(a, 1), 1, 1);
@@ -106,7 +107,7 @@ namespace ClaudeXDatabricks
                 case "merged": return Merged(r);
                 case "sheet.of": return r != null ? r.Worksheet : (Excel.Worksheet)(object)t.Parent;
                 case "clear": if (Yes(a, 0)) r.ClearContents(); else r.Clear(); return true;
-                case "insert": app.CutCopyMode = 0; Insert(r); return true;
+                case "insert": app.CutCopyMode = 0; Insert(r, Yes(a, 0)); return true;
                 case "select": InFront(); app.Goto(r, false); return true;
                 case "merge": r.Merge(); return true;
                 case "autofit": r.Columns.AutoFit(); return true;
@@ -123,7 +124,7 @@ namespace ClaudeXDatabricks
                 case "table.delete": t.Delete(); return true;
                 case "column.add": t.ListColumns.Add(Skip); return true;
                 case "column.delete": Column(t, a[0]).Delete(); return true;
-                case "filter": Filter(t, Column(t, a[0]).Index, (Dictionary<string, object>)a[1]); return true;
+                case "filter": Filter(t.Range, Column(t, a[0]).Index, (Dictionary<string, object>)a[1]); return true;
                 case "filter.clear": if (t.AutoFilter != null && t.AutoFilter.FilterMode) t.AutoFilter.ShowAllData(); return true;
 
                 // ---------- chart ----------
@@ -136,7 +137,7 @@ namespace ClaudeXDatabricks
                 case "series": return List(Series(c.Chart), a, (s, p) => ((Excel.Series)s).Name);
                 case "series.set": SeriesSet((Excel.Series)on, (string)a[0], a[1]); return true;
             }
-            throw new StepError("InvalidArgument", "Unknown step: " + step + ". The add-in and its page are not the same version: close Excel and open it again.");
+            return More(step, on, a);
         }
 
         // ---------- small helpers ----------
@@ -263,6 +264,11 @@ namespace ClaudeXDatabricks
                 case "name": return s.Name;
                 case "visibility": return s.Visible == Excel.XlSheetVisibility.xlSheetVisible ? "Visible" : s.Visible == Excel.XlSheetVisibility.xlSheetHidden ? "Hidden" : "VeryHidden";
                 case "protected": return s.ProtectContents;
+                case "position": return s.Index;
+                case "tabColor": object tab = s.Tab.Color; return tab is bool || Num((object)s.Tab.ColorIndex) == None ? "none" : tab;
+                case "gridlines": return View(s).DisplayGridlines;
+                case "filter": return s.AutoFilterMode ? Local(s.AutoFilter.Range) : null;
+                case "isFiltered": return s.FilterMode;
             }
             throw new StepError("InvalidArgument", "Unknown: sheet " + p);
         }
@@ -285,7 +291,7 @@ namespace ClaudeXDatabricks
         static Excel.Range Part(Excel.Range r, int row, int column, int rows, int columns) => Area(r.Worksheet, r.Row + row, r.Column + column, rows, columns);
         static Excel.Range Part(Excel.Range r, object[] block) => Part(r, Int(block, 0), Int(block, 1), Int(block, 2), Int(block, 3));
 
-        void Freeze(Excel.Worksheet s, int rows)
+        void Freeze(Excel.Worksheet s, int rows, int columns)
         {
             object open = book.ActiveSheet;
             Quietly(() =>
@@ -295,8 +301,8 @@ namespace ClaudeXDatabricks
                 {
                     window.FreezePanes = false;
                     window.ScrollRow = 1; window.ScrollColumn = 1;
-                    window.SplitColumn = 0; window.SplitRow = rows;
-                    window.FreezePanes = rows > 0;
+                    window.SplitColumn = columns; window.SplitRow = rows;
+                    window.FreezePanes = rows > 0 || columns > 0;
                 }
                 finally { Show(open); }
             });
@@ -373,13 +379,31 @@ namespace ClaudeXDatabricks
             var cells = Values(r);
             object has = r.HasFormula;
             if (has is bool some && !some) return cells;
-            var f = Grid(Formula(r, r1c1), x => x);
+            var f = new object[cells.GetLength(0), cells.GetLength(1)];
+            Read(r, r1c1, f, 0, 0, f.GetLength(0), f.GetLength(1));
             object spills = Late(r, "HasSpill");
             bool spilled = Mixed(spills) ? spills is DBNull : (bool)spills;
             for (int i = 0; i < cells.GetLength(0); i++)
                 for (int j = 0; j < cells.GetLength(1); j++)
                     if (f[i, j] is string s && s.StartsWith("=", StringComparison.Ordinal)) cells[i, j] = spilled && Spilled(Part(r, i, j, 1, 1)) ? "" : s;
             return cells;
+        }
+
+        /// <summary>Excel does not give the formulas of a block with a text of more than about 8,200 characters in it. Then in parts, until that text is alone.</summary>
+        static void Read(Excel.Range r, bool r1c1, object[,] to, int row, int column, int rows, int columns)
+        {
+            var part = Part(r, row, column, rows, columns);
+            if (false.Equals((object)part.HasFormula)) return;
+            object[,] f;
+            try { f = Grid(Formula(part, r1c1), x => x); }
+            catch (COMException e) when (!Bridge.IsBusy(e) && (rows > 1 || columns > 1))
+            {
+                int half = Math.Max(rows, columns) / 2;
+                Read(r, r1c1, to, row, column, rows >= columns ? half : rows, rows >= columns ? columns : half);
+                Read(r, r1c1, to, rows >= columns ? row + half : row, rows >= columns ? column : column + half, rows >= columns ? rows - half : rows, rows >= columns ? columns : columns - half);
+                return;
+            }
+            for (int i = 0; i < rows; i++) for (int j = 0; j < columns; j++) to[row + i, column + j] = f[i, j];
         }
 
         /// <summary>A cell that only shows a result of the formula next to it, such as =UNIQUE(…). Writing anything back there would break that formula.</summary>
@@ -542,7 +566,10 @@ namespace ClaudeXDatabricks
                 foreach (object[] b in Blocks(r, x => x.NumberFormat))
                     if ("@".Equals(b[4]))
                         for (int i = (int)b[0]; i < (int)b[0] + (int)b[2]; i++) for (int j = (int)b[1]; j < (int)b[1] + (int)b[3]; j++) cells[i, j] = Plain(cells[i, j]);
-            foreach (int[] b in Rectangles(cells))
+            // Excel takes a table away when all of it is written at once, so its first row goes apart
+            var cuts = new HashSet<int>();
+            if (rows.Length > 1) foreach (Excel.ListObject t in s.ListObjects) cuts.Add(t.Range.Row + 1 - top);
+            foreach (int[] b in Rectangles(cells, cuts))
             {
                 var part = new object[b[2], b[3]];
                 bool formulas = false;
@@ -575,14 +602,15 @@ namespace ClaudeXDatabricks
             catch (COMException e) when (!Bridge.IsBusy(e) && !r.Worksheet.ProtectContents) { throw new StepError("InvalidFormula", "Excel does not accept the formula in " + Address(r) + ": " + (s.Length > 300 ? s.Substring(0, 300) + "…" : s)); }
         }
 
-        /// <summary>The blocks of cells that hold something (not null), as row, column, rows, columns.</summary>
-        static IEnumerable<int[]> Rectangles(object[,] cells)
+        /// <summary>The blocks of cells that hold something (not null), as row, column, rows, columns. A new block starts at the rows in cuts.</summary>
+        static IEnumerable<int[]> Rectangles(object[,] cells, HashSet<int> cuts)
         {
             var done = new List<int[]>();
             var above = new List<int[]>();
             for (int i = 0; i < cells.GetLength(0); i++)
             {
                 var here = new List<int[]>();
+                if (cuts.Contains(i)) above.Clear();
                 for (int j = 0; j < cells.GetLength(1); j++)
                 {
                     if (cells[i, j] == null) continue;
@@ -598,9 +626,9 @@ namespace ClaudeXDatabricks
             return done;
         }
 
-        void Insert(Excel.Range r)
+        void Insert(Excel.Range r, bool right)
         {
-            try { r.Insert(Excel.XlInsertShiftDirection.xlShiftDown, Skip); }
+            try { r.Insert(right ? Excel.XlInsertShiftDirection.xlShiftToRight : Excel.XlInsertShiftDirection.xlShiftDown, Skip); }
             catch (COMException e) when (!Bridge.IsBusy(e) && !r.Worksheet.ProtectContents) { throw new StepError("InsertDeleteConflict", e.Message); }
         }
 
@@ -643,6 +671,13 @@ namespace ClaudeXDatabricks
                 case "align": return r.HorizontalAlignment;
                 case "wrap": return r.WrapText;
                 case "columnWidth": return r.ColumnWidth;
+                case "rowHeight": return r.RowHeight;
+                case "rowHidden": return r.EntireRow.Hidden;
+                case "columnHidden": return r.EntireColumn.Hidden;
+                case "underline": object under = r.Font.Underline; return Mixed(under) ? null : (object)(Num(under) != None);
+                case "strike": return r.Font.Strikethrough;
+                case "valign": return r.VerticalAlignment;
+                case "indent": return r.IndentLevel;
                 case "fill":
                     object pattern = r.Interior.Pattern, color = r.Interior.Color;
                     if (Mixed(pattern)) return null;
@@ -674,6 +709,13 @@ namespace ClaudeXDatabricks
                 case "align": r.HorizontalAlignment = v is string side ? (side == "Left" ? -4131 : side == "Right" ? -4152 : side == "Center" ? -4108 : 1) : (int)Num(v); return;
                 case "wrap": r.WrapText = v; return;
                 case "columnWidth": if (v != null) r.ColumnWidth = v; return;
+                case "rowHeight": if (v != null) r.RowHeight = v; return;
+                case "rowHidden": if (v != null) r.EntireRow.Hidden = v; return;
+                case "columnHidden": if (v != null) r.EntireColumn.Hidden = v; return;
+                case "underline": r.Font.Underline = true.Equals(v) ? 2 : None; return;
+                case "strike": r.Font.Strikethrough = v; return;
+                case "valign": r.VerticalAlignment = v is string high ? (high == "Top" ? -4160 : high == "Center" ? -4108 : -4107) : (int)Num(v); return;
+                case "indent": r.IndentLevel = v; return;
                 case "fill": if ("none".Equals(v)) r.Interior.Pattern = None; else if (v != null) r.Interior.Color = Colour(v); return;
                 case "borders":
                     var edges = (object[])v;
@@ -693,18 +735,19 @@ namespace ClaudeXDatabricks
         {
             foreach (var look in looks)
             {
-                if (look.Key == "borders") Border(r, "all", "None", null);  // two cells share the line between them, so all lines go first
+                if (look.Key == "borders") Border(r, "all", "None", null, null);  // two cells share the line between them, so all lines go first
                 foreach (object[] b in (object[])look.Value) if (look.Key != "borders" || b[4] is object[]) Look(Part(r, b), look.Key, b[4]);
             }
         }
 
-        static void Border(Excel.Range r, string edge, string style, string color)
+        static void Border(Excel.Range r, string edge, string style, string color, string weight)
         {
-            if (edge == "all") { foreach (string e in new[] { "EdgeLeft", "EdgeTop", "EdgeBottom", "EdgeRight", "InsideVertical", "InsideHorizontal" }) Border(r, e, style, color); return; }
+            if (edge == "all") { foreach (string e in new[] { "EdgeLeft", "EdgeTop", "EdgeBottom", "EdgeRight", "InsideVertical", "InsideHorizontal" }) Border(r, e, style, color, weight); return; }
             int i = edge == "EdgeLeft" ? 7 : edge == "EdgeTop" ? 8 : edge == "EdgeBottom" ? 9 : edge == "EdgeRight" ? 10 : edge == "InsideVertical" ? 11 : 12;
             if (i == 11 && r.Columns.Count == 1 || i == 12 && r.Rows.Count == 1) return;  // nothing inside
             var b = r.Borders[(Excel.XlBordersIndex)i];
-            b.LineStyle = style == "None" ? None : 1;
+            b.LineStyle = style == "None" ? None : style == "Double" ? -4119 : style == "Dotted" ? -4118 : 1;
+            if (weight != null) b.Weight = weight == "Thick" ? 4 : weight == "Medium" ? -4138 : 2;
             if (color != null) b.Color = Colour(color);
         }
 
@@ -753,6 +796,7 @@ namespace ClaudeXDatabricks
                 case "showTotals": return t.ShowTotals;
                 case "isDataFiltered": return t.AutoFilter != null && t.AutoFilter.FilterMode;
                 case "criteria": return Criteria(t);
+                case "style": object style = t.TableStyle; return style is Excel.TableStyle known ? known.Name : style as string ?? "";
             }
             throw new StepError("InvalidArgument", "Unknown: table " + p);
         }
@@ -791,12 +835,12 @@ namespace ClaudeXDatabricks
             return all;
         }
 
-        static void Filter(Excel.ListObject t, int column, Dictionary<string, object> c)
+        static void Filter(Excel.Range r, int column, Dictionary<string, object> c)
         {
             c.TryGetValue("operator", out object how); c.TryGetValue("values", out object values); c.TryGetValue("criterion1", out object one); c.TryGetValue("criterion2", out object two);
             if (values == null && one == null) throw new StepError("InvalidArgument", "This filter cannot be put back");
             var op = values != null ? Excel.XlAutoFilterOperator.xlFilterValues : how == null || Num(how) == 0 ? Excel.XlAutoFilterOperator.xlAnd : (Excel.XlAutoFilterOperator)(int)Num(how);
-            t.Range.AutoFilter(column, values != null ? ((object[])values).Select(v => (object)Say(v)).ToArray() : one is double d ? (int)d : one, op, two ?? Skip, Skip);
+            r.AutoFilter(column, values != null ? ((object[])values).Select(v => (object)Say(v)).ToArray() : one is double d ? (int)d : one, op, two ?? Skip, Skip);
         }
 
         // ---------- charts ----------
@@ -804,7 +848,7 @@ namespace ClaudeXDatabricks
         {
             ["ColumnClustered"] = 51, ["ColumnStacked"] = 52, ["ColumnStacked100"] = 53, ["BarClustered"] = 57, ["BarStacked"] = 58, ["BarStacked100"] = 59, ["Line"] = 4, ["LineStacked"] = 63,
             ["LineMarkers"] = 65, ["Pie"] = 5, ["Doughnut"] = -4120, ["Area"] = 1, ["AreaStacked"] = 76, ["AreaStacked100"] = 77, ["XYScatter"] = -4169, ["XYScatterLines"] = 74,
-            ["XYScatterSmooth"] = 72, ["Waterfall"] = 119,
+            ["XYScatterSmooth"] = 72, ["Bubble"] = 15, ["Radar"] = -4151, ["Treemap"] = 117, ["Histogram"] = 118, ["Waterfall"] = 119, ["Sunburst"] = 120, ["BoxWhisker"] = 121, ["Pareto"] = 122, ["Funnel"] = 123,
         };
         static Excel.XlChartType Kind(string name) => Kinds.TryGetValue(name, out int n) ? (Excel.XlChartType)n : throw new StepError("InvalidArgument", "Unknown chart type: " + name);
         static object PlotBy(string by) => by == "Rows" ? 1 : by == "Columns" ? 2 : Skip;
@@ -837,7 +881,8 @@ namespace ClaudeXDatabricks
             throw new StepError("InvalidArgument", "Unknown: chart " + p);
         }
 
-        static Excel.Axis Axis(Excel.Chart c) => (Excel.Axis)(object)c.Axes((int)Excel.XlAxisType.xlValue, Excel.XlAxisGroup.xlPrimary);
+        static Excel.Axis Axis(Excel.Chart c, Excel.XlAxisType which = Excel.XlAxisType.xlValue) => (Excel.Axis)(object)c.Axes((int)which, Excel.XlAxisGroup.xlPrimary);
+        static void Title(Excel.Axis x, string text) { x.HasTitle = text != ""; if (text != "") x.AxisTitle.Text = text; }
 
         static void ChartSet(Excel.ChartObject o, string p, object v)
         {
@@ -852,6 +897,10 @@ namespace ClaudeXDatabricks
                 case "legend": c.HasLegend = (bool)v; return;
                 case "legendPosition": c.HasLegend = true; c.Legend.Position = (string)v == "Top" ? Excel.XlLegendPosition.xlLegendPositionTop : (string)v == "Right" ? Excel.XlLegendPosition.xlLegendPositionRight : Excel.XlLegendPosition.xlLegendPositionBottom; return;
                 case "gridlines": Axis(c).HasMajorGridlines = (bool)v; return;
+                case "axisMin": if (v == null) Axis(c).MinimumScaleIsAuto = true; else Axis(c).MinimumScale = Num(v); return;
+                case "axisMax": if (v == null) Axis(c).MaximumScaleIsAuto = true; else Axis(c).MaximumScale = Num(v); return;
+                case "valueTitle": Title(Axis(c), (string)v); return;
+                case "categoryTitle": Title(Axis(c, Excel.XlAxisType.xlCategory), (string)v); return;
                 case "axisFormat": Axis(c).TickLabels.NumberFormat = (string)v; return;
                 case "gapWidth":
                     var groups = (Excel.ChartGroups)(object)c.ChartGroups(Skip);
@@ -876,6 +925,7 @@ namespace ClaudeXDatabricks
                 case "name": s.Name = (string)v; return;
                 case "line": s.Format.Line.Visible = Office.MsoTriState.msoTrue; s.Format.Line.ForeColor.RGB = Colour(v); return;
                 case "fill": s.Format.Fill.Visible = Office.MsoTriState.msoTrue; s.Format.Fill.Solid(); s.Format.Fill.ForeColor.RGB = Colour(v); return;
+                case "trendline": var trends = (Excel.Trendlines)(object)s.Trendlines(Skip); if (!(bool)v) while (trends.Count > 0) trends.Item(1).Delete(); else if (trends.Count == 0) trends.Add(Excel.XlTrendlineType.xlLinear, Skip, Skip, Skip, Skip, Skip, Skip, Skip, Skip); return;
                 case "labels": s.HasDataLabels = (bool)v; return;
                 case "labelFormat": ((Excel.DataLabels)(object)s.DataLabels(Skip)).NumberFormat = (string)v; return;
             }

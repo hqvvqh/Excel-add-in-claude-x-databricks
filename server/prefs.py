@@ -5,8 +5,8 @@ import time
 from pathlib import Path
 
 FILE = Path(__file__).resolve().parents[1] / "home" / "prefs.json"
-DEFAULT = {"model": None, "effort": None, "mode": "default", "connectors": False, "instructions": "", "memory": [],
-           "updates": True, "news_hidden": None, "update_failed": None}  # install new versions without asking; the version whose message was closed; the one that did not work here
+DEFAULT = {"model": None, "effort": None, "mode": "default", "edits": "ask", "connectors": False, "instructions": "", "memory": [],
+           "updates": True, "news_hidden": None, "update_failed": None}  # edits: "ask" before cells with data change, or "accept" what Undo can bring back; install new versions without asking; the version whose message was closed; the one that did not work here
 
 
 def load():

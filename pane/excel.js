@@ -31,13 +31,17 @@ const XL = (() => {
   const wantsNumbers = has => { let n = 0; for (const v of has) typeof v === 'number' ? n++ : plain(v) && n--; return n > 0; };
   /* What to write back so a cell returns to what it was */
   const keep = (v, f) => isF(f) && f !== v ? f : asText(f);
-  async function snapshot(ctx, r) {
+  async function snapshot(ctx, r, names = ['numberFormat']) {
     r.load('values,formulas');
-    const looks = r.getLooks(['numberFormat']);
+    const looks = r.getLooks(names);
     await ctx.sync();
     return { cells: r.formulas.map((row, i) => row.map((f, j) => keep(r.values[i][j], f))), looks: looks.value };
   }
-  const putBack = (r, before) => { r.setLooks(before.looks); r.formulas = before.cells; };
+  const putBack = (r, before) => {
+    if (before.merged) r.unmerge();
+    r.setLooks(before.looks); r.formulas = before.cells;
+    before.merged?.forEach(m => r.worksheet.getRangeByIndexes(m.rowIndex, m.columnIndex, m.rowCount, m.columnCount).merge());
+  };
 
   /* Undo. When somebody changed the cells since then, ask first */
   const restore = (name, addr, before, after) => run(async ctx => {
@@ -48,11 +52,11 @@ const XL = (() => {
     putBack(r, before);
     await ctx.sync();
   });
-  const dropSheet = (name, addr) => run(async ctx => {
+  const dropSheet = (name, addr, charts = 0) => run(async ctx => {
     const ws = ctx.workbook.worksheets.getItem(name), u = ws.getUsedRangeOrNullObject(true), c = ws.charts;
     u.load('address'); c.load('items/name');
     await ctx.sync();
-    if ((!u.isNullObject && bare(u.address) !== addr || c.items.length) && !await UI.approve({ title: `Delete the sheet “${name}”?`, yes: 'Delete', note: 'It now holds more than what this step added.' })) return false;
+    if ((!u.isNullObject && bare(u.address) !== addr || c.items.length > charts) && !await UI.approve({ title: `Delete the sheet “${name}”?`, yes: 'Delete', note: 'It now holds more than what this step added.' })) return false;
     ws.delete();
     await ctx.sync();
   });
@@ -124,17 +128,23 @@ const XL = (() => {
     });
     return done.map(b => { const a = at(...b.from), z = at(...b.to); return { ...b, cells: a === z ? a : a + ':' + z }; });
   }
+  /* How cells look, for Claude: per property the cells that differ from a plain sheet */
+  const hex = c => typeof c === 'number' ? '#' + [c & 255, c >> 8 & 255, c >> 16 & 255].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase() : c === 'none' ? 'none' : undefined;
+  const SEEN = { numberFormat: v => v !== 'General' && v, bold: v => v, italic: v => v, underline: v => v, strike: v => v, name: v => v, size: v => v, color: v => v !== 0 && hex(v), fill: v => v !== 'none' && hex(v),
+    align: v => ({ '-4131': 'Left', '-4108': 'Center', '-4152': 'Right' })[v], wrap: v => v, columnWidth: v => Math.round(v * 10) / 10, columnHidden: v => v, rowHidden: v => v };
+  const seen = (r, looks) => Object.fromEntries(Object.entries(looks).map(([k, all]) => [k, Object.fromEntries(all.map(([i, j, rows, columns, v]) => [`${colName(r.columnIndex + j)}${r.rowIndex + i + 1}` + (rows * columns > 1 ? `:${colName(r.columnIndex + j + columns - 1)}${r.rowIndex + i + rows}` : ''), v == null ? null : SEEN[k](v)]).filter(([, v]) => v))]).filter(([, o]) => Object.keys(o).length));
   const ops = {
     overview: () => run(async ctx => {
       const sheets = ctx.workbook.worksheets, tables = ctx.workbook.tables, names = ctx.workbook.names;
-      sheets.load('items/name,items/visibility'); tables.load('items/name'); names.load('items/name,items/formula,items/visible');
+      sheets.load('items/name,items/visibility,items/protected,items/filter'); tables.load('items/name'); names.load('items/name,items/formula,items/visible');
       await ctx.sync();
-      const S = sheets.items.map(s => { const u = s.getUsedRangeOrNullObject(true), c = s.charts; u.load('address'); c.load('items/name'); return [s, u, c]; });
+      const S = sheets.items.map(s => { const u = s.getUsedRangeOrNullObject(true), c = s.charts, x = s.shapes; u.load('address'); c.load('items/name'); x.load('items/name'); return [s, u, c, x]; }), P = ctx.workbook.pivotTables; P.load('items/name,items/cells');
       const T = tables.items.map(t => { const r = t.getRange(); r.load('address'); return [t, r]; });
       await ctx.sync();
       return {
-        sheets: S.map(([s, u, c]) => ({ name: s.name, used: u.isNullObject ? 'empty' : bare(u.address), visibility: s.visibility, charts: c.items.map(x => x.name) })),
+        sheets: S.map(([s, u, c, x]) => ({ name: s.name, used: u.isNullObject ? 'empty' : bare(u.address), visibility: s.visibility, charts: c.items.map(x => x.name), shapes: x.items.length ? x.items.map(y => y.name) : undefined, protected: s.protected || undefined, filter: s.filter || undefined })),
         tables: T.map(([t, r]) => ({ name: t.name, address: r.address })),
+        pivot_tables: P.items.length ? P.items.map(p => ({ name: p.name, address: p.cells })) : undefined,
         names: names.items.filter(n => n.visible && /![$A-Z]/i.test(n.formula) && !/#REF!|\[/.test(n.formula)).slice(0, 80).map(n => `${n.name} ${n.formula}`),
       };
     }),
@@ -145,8 +155,9 @@ const XL = (() => {
       if (r.isNullObject) return { address: a.range, empty: true };
       if (r.rowCount * r.columnCount > READ_MAX) throw new Error(`${bare(r.address)} has ${r.rowCount * r.columnCount} cells; read at most ${READ_MAX} at a time.`);
       r.load('values,formulas,formulasR1C1');
+      const looks = a.formats && r.getLooks(Object.keys(SEEN));
       await ctx.sync();
-      return { address: r.address, values: r.values.map(row => row.slice(0, row.findLastIndex(v => !isBlank(v)) + 1)), formulas: Object.fromEntries(blocks(r).map(b => [b.cells, b.f])) };
+      return { address: r.address, formats: looks ? seen(r, looks.value) : undefined, values: r.values.map(row => row.slice(0, row.findLastIndex(v => !isBlank(v)) + 1)), formulas: Object.fromEntries(blocks(r).map(b => [b.cells, b.f])) };
     }),
     search: a => run(async ctx => {
       const ws = ctx.workbook.worksheets, want = a.text.trim().toUpperCase();
@@ -211,7 +222,7 @@ const XL = (() => {
         const old = before.cells[i][j];
         if (v !== null && !isBlank(old) && String(old) !== String(v)) diff.push({ cell: colName(r.columnIndex + j) + (r.rowIndex + i + 1), before: old, after: v });
       }));
-      if (diff.length && !await UI.approve({ title: `Overwrite ${diff.length} cell${diff.length > 1 ? 's' : ''} with data?`, ref, diff: diff.slice(0, 4), more: Math.max(0, diff.length - 4) }))
+      if (diff.length && !await UI.approve({ title: `Overwrite ${diff.length} cell${diff.length > 1 ? 's' : ''} with data?`, safe: true, ref, diff: diff.slice(0, 4), more: Math.max(0, diff.length - 4) }))
         return { written: false, reason: 'The user declined to overwrite existing data.' };
       const fill = async () => {
         r.formulas = values;
@@ -228,13 +239,15 @@ const XL = (() => {
     }),
 
     format: a => run(async ctx => {
-      const r = range(ctx, a), look = { bold: a.bold, italic: a.italic, name: a.font_name, size: a.font_size, color: a.font_color, fill: a.fill, numberFormat: a.number_format, align: a.align, wrap: a.wrap, columnWidth: a.column_width };
+      const r = range(ctx, a), look = { bold: a.bold, italic: a.italic, name: a.font_name, size: a.font_size, color: a.font_color, fill: a.fill, numberFormat: a.number_format, align: a.align, wrap: a.wrap, columnWidth: a.column_width, underline: a.underline, strike: a.strikethrough, valign: a.vertical_align, indent: a.indent, rowHeight: a.row_height };
       for (const k in look) if (look[k] == null || look[k] === '') delete look[k];
       r.load('address,cellCount');
       await ctx.sync();
       const before = r.cellCount <= 5000 ? r.getLooks([...new Set([...Object.keys(look), ...(a.border ? ['borders'] : []), ...(a.autofit ? ['columnWidth'] : [])])]) : null;
       r.look(look);
-      if (a.border) for (const edge of { none: ['all'], all: ['all'], bottom: ['EdgeBottom'], top: ['EdgeTop'] }[a.border]) a.border === 'none' ? r.border(edge, 'None') : r.border(edge, 'Continuous', '#BFBFBF');
+      const line = a.border_style || 'thin';
+      if (a.border) for (const edge of { none: ['all'], all: ['all'], bottom: ['EdgeBottom'], top: ['EdgeTop'], left: ['EdgeLeft'], right: ['EdgeRight'], outline: ['EdgeTop', 'EdgeBottom', 'EdgeLeft', 'EdgeRight'] }[a.border])
+        a.border === 'none' ? r.border(edge, 'None') : r.border(edge, { double: 'Double', dotted: 'Dotted' }[line] || 'Continuous', a.border_color || '#BFBFBF', { medium: 'Medium', thick: 'Thick' }[line]);
       if (a.autofit) r.autofitColumns();
       if (a.freeze_rows) r.worksheet.freezeRows(a.freeze_rows);
       await ctx.sync();
@@ -271,6 +284,7 @@ const XL = (() => {
       const round = /^(Pie|Doughnut)/.test(type);
       if ('gridlines' in a && !round) c.set({ gridlines: a.gridlines });
       if (a.axis_format && !round) c.set({ axisFormat: a.axis_format });
+      if (!round) c.set(Object.fromEntries([['axis_min', 'axisMin'], ['axis_max', 'axisMax'], ['value_title', 'valueTitle'], ['category_title', 'categoryTitle']].filter(([k]) => k in a).map(([k, p]) => [p, a[k]])));
       c.series.load('items/name');
       await ctx.sync();
       c.series.items.forEach((s, i) => {
@@ -278,6 +292,7 @@ const XL = (() => {
         if (o.type) s.set({ chartType: o.type });
         if (o.secondary_axis) s.set({ axisGroup: 'Secondary' });
         if (o.name) s.set({ name: o.name });
+        if (o.trendline != null) s.set({ trendline: o.trendline });
         if (o.color) s.set({ [/Line|Scatter/.test(o.type || type) ? 'line' : 'fill']: o.color });
         if ('labels' in a) { s.set({ labels: a.labels }); if (a.labels && a.label_format) s.set({ labelFormat: a.label_format }); }
       });
@@ -494,7 +509,7 @@ const XL = (() => {
     let before = null, t;
     const full = there && !there.isNullObject, name = ws.name, addr = bare(area.address);
     if (full) {
-      if (!await UI.approve({ title: 'Overwrite the data in this area?', ref: refOf(area.address), note: `“${job.name}” needs ${l.data.length + 1} rows here.` })) return { rows: 0, written: false, reason: 'The user declined to overwrite existing data.' };
+      if (!await UI.approve({ title: 'Overwrite the data in this area?', safe: area.cellCount <= UNDO_MAX, ref: refOf(area.address), note: `“${job.name}” needs ${l.data.length + 1} rows here.` })) return { rows: 0, written: false, reason: 'The user declined to overwrite existing data.' };
       if (area.cellCount <= UNDO_MAX) before = await snapshot(ctx, area);
     }
     const clearArea = async (c, w) => {  // take the table away and put back what was there
@@ -690,7 +705,7 @@ const XL = (() => {
     const typed = filled.filter(([, u]) => !u.isNullObject).map(([j]) => j);
     const wasEmpty = r0 === 1 && first.values[0].every((v, j) => isBlank(v) || calc.has(j));
 
-    if (job.mode === 'replace' && !job.at && !wasEmpty && !await UI.approve({ title: `Replace the ${r0.toLocaleString('en-GB')} rows now in table ${t.name}?`, yes: 'Replace', note: 'Only asked on the first run. Formulas stay, and so does what you typed in other columns.' }))
+    if (job.mode === 'replace' && !job.at && !wasEmpty && !await UI.approve({ title: `Replace the ${r0.toLocaleString('en-GB')} rows now in table ${t.name}?`, safe: r0 * headers.length <= UNDO_MAX, yes: 'Replace', note: 'Only asked on the first run. Formulas stay, and so does what you typed in other columns.' }))
       return { rows: 0, written: false, note: 'Cancelled, the table was left as it was' };
 
     // what the table holds now, for undo and to know which rows leave
@@ -811,7 +826,7 @@ const XL = (() => {
   /* A sheet named "BS Overview " is also found without the space at the end, which nobody can see */
   const flat = s => s.trim().replace(/\s+/g, ' ').toLowerCase();
   async function realNames(a, mayBeNew) {
-    const names = ['sheet', 'source_sheet'], refs = ['range', 'cell', 'source'], asked = [...names.map(k => a[k]), ...refs.map(k => a[k] && split(a[k])[0])].filter(Boolean);
+    const names = ['sheet', 'source_sheet'], refs = ['range', 'cell', 'source', 'to', 'place', 'refers_to'].filter(k => typeof a[k] === 'string' && a[k][0] !== '='), asked = [...names.map(k => a[k]), ...refs.map(k => split(a[k])[0])].filter(Boolean);
     if (!asked.length) return a;
     const all = await run(async ctx => { const w = ctx.workbook.worksheets; w.load('items/name'); await ctx.sync(); return w.items.map(s => s.name); }), real = {};
     for (const n of asked) {
@@ -821,10 +836,11 @@ const XL = (() => {
     }
     const b = { ...a };
     for (const k of names) if (b[k]) b[k] = real[b[k]] ?? b[k];
-    for (const k of refs) if (b[k]) { const [s, r] = split(b[k]); if (s && real[s]) b[k] = quote(real[s]) + '!' + r; }
+    for (const k of refs) { const [s, r] = split(b[k]); if (s && real[s]) b[k] = quote(real[s]) + '!' + r; }
     return b;
   }
   const exec = async (op, a = {}) => ops[op](a.job ? { ...a, job: await realNames(a.job, true) } : await realNames(a, op === 'write'));
 
-  return { run: exec, start, context, selection, quoteSelection, go, goTable, store, saveJob, forget, exportSetup, importSetup, saveParam, resolveFor, resolveDate, paramNames, listTables, tableOf, tableSample, plain, wantsNumbers, addColumns, autoMap, norm, newKey, DATES, colName };
+  const kit = { ops, run, quiet, split, quote, bare, colName, sheet, range, snapshot, putBack, restore, dropSheet, sheetOrNew, refOf, asText, plain, isBlank, hex, UNDO_MAX };  // for edit.js
+  return { kit, run: exec, start, context, selection, quoteSelection, go, goTable, store, saveJob, forget, exportSetup, importSetup, saveParam, resolveFor, resolveDate, paramNames, listTables, tableOf, tableSample, plain, wantsNumbers, addColumns, autoMap, norm, newKey, DATES, colName };
 })();

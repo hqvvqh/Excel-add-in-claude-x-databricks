@@ -26,23 +26,26 @@ namespace ClaudeXDatabricks
             finally { File.Delete(file); }
         }
 
-        /// <summary>Excel only gives a picture of cells through the clipboard. What the user copied last is put back.</summary>
-        public static string Of(Excel.Range r)
+        /// <summary>Excel only gives a picture of cells through the clipboard.</summary>
+        public static string Of(Excel.Range r) => KeepClipboard(() =>
+        {
+            for (int i = 1; ; i++)
+                try
+                {
+                    r.CopyPicture(Excel.XlPictureAppearance.xlScreen, Excel.XlCopyPictureFormat.xlBitmap);
+                    using (var image = Clipboard.GetImage()) if (image != null) return Png(image);
+                    throw new StepError("GeneralException", "Excel gave no picture of these cells");
+                }
+                catch (Exception) when (i < 5) { Thread.Sleep(100); }  // another program is using the clipboard
+        });
+
+        /// <summary>For work that needs the clipboard: what the user copied last is put back.</summary>
+        public static T KeepClipboard<T>(Func<T> work)
         {
             var mine = Clipboard.GetDataObject();
             var keep = new DataObject();
             if (mine != null) foreach (string f in new[] { DataFormats.UnicodeText, DataFormats.Html, DataFormats.Rtf }) if (mine.GetData(f) is string text) keep.SetData(f, text);
-            try
-            {
-                for (int i = 1; ; i++)
-                    try
-                    {
-                        r.CopyPicture(Excel.XlPictureAppearance.xlScreen, Excel.XlCopyPictureFormat.xlBitmap);
-                        using (var image = Clipboard.GetImage()) if (image != null) return Png(image);
-                        throw new StepError("GeneralException", "Excel gave no picture of these cells");
-                    }
-                    catch (Exception) when (i < 5) { Thread.Sleep(100); }  // another program is using the clipboard
-            }
+            try { return work(); }
             finally
             {
                 try { if (keep.GetFormats().Length > 0) Clipboard.SetDataObject(keep, true); else Clipboard.Clear(); }

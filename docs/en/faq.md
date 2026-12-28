@@ -11,7 +11,10 @@ The add-in is free. You need a Claude plan that you pay for, and what you ask co
 No. With each question it gets the name of the workbook and the address of the selected cells. It then reads the cells that it needs to answer. Rows that an auto table loads go straight into Excel. The full list is in [what goes where](../SECURITY.md#what-goes-where).
 
 **Can it break my workbook?**<br>
-It asks before it overwrites cells with data, and most changes can be undone in the chat. It never saves your workbook. So the version on your disk stays as it was until you press **Ctrl+S**.
+It asks before it overwrites cells with data, unless you chose [Accept all edits](user-guide.md#fewer-questions). Most changes can be undone in the chat, and what cannot is always asked. It never saves your workbook. So the version on your disk stays as it was until you press **Ctrl+S**.
+
+**What can Claude do in Excel, and what not?**<br>
+It works with cells and formulas, sheets, rows and columns, formats, colour rules (conditional formatting), dropdowns (data validation), sorting and filters, tables, pivot tables and slicers, charts, pictures and text boxes, notes, names and the page setup. It cannot run or write macros, and it cannot open, save or close workbooks.
 
 **Can it change something in Databricks?**<br>
 No. It only reads, and only what your own account may see.

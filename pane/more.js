@@ -1,4 +1,4 @@
-/* Skills menu, permission cards, settings (model, permissions, instructions, memory) and Remote Control. Uses helpers from app.js. */
+/* Skills menu, permission cards, what is below the message box (edits, model, effort), settings and Remote Control. Uses helpers from app.js. */
 let caps = { skills: [], models: [] }, prefs = null, skill = null;
 const EFFORT = { low: ['Low', 'Quick answers'], medium: ['Medium', 'Balanced'], high: ['High', 'More careful'], xhigh: ['Very high', 'Slower'], max: ['Maximum', 'Slowest, most thorough'] };
 
@@ -60,11 +60,21 @@ function showModels() {
   const current = list.length > 7 ? 6 : list.length;  // current models first; older ones below the line, by name only
   const opts = list.map((m, i) => { const note = m.note.split(' · ')[0], o = el('option', '', el('span', '', m.name.replace(' (recommended)', '')), i < current && note ? el('small', '', m.value === 'default' ? `Recommended, now ${note}` : note) : null); o.value = m.value; return o; });
   if (current < list.length) opts.splice(current, 0, el('hr'));
-  const face = el('button'); face.type = 'button'; face.append(document.createElement('selectedcontent'));
-  s.replaceChildren(...opts); s.value = list.some(m => m.value === now) ? now : 'default'; s.prepend(face);
+  fill(s, opts, list.some(m => m.value === now) ? now : 'default');
+  const efforts = list.find(m => m.value === s.value)?.efforts || []; $('effort').hidden = !efforts.length;  // not every model has them
+  fill($('effort'), [['', 'Standard', 'What fits most work'], ...efforts.map(e => [e, ...(EFFORT[e] || [e, ''])])].map(([v, name, note]) => choice(v, note, el('span', '', name))), efforts.includes(prefs?.effort) ? prefs.effort : '');
+  fill($('edits'), [choice('ask', 'You see old and new values first', el('span', '', icon('hand'), el('i', '', 'Ask', el('i', '', ' before edits')))), choice('accept', 'Only asks about what Undo cannot bring back', el('span', '', icon('fast'), el('i', '', 'Accept all', el('i', '', ' edits'))))], prefs?.edits || 'ask');
+}
+const choice = (value, note, name) => { const o = el('option', '', name, note ? el('small', '', note) : null); o.value = value; return o; };
+function fill(s, opts, value) {
+  s.querySelectorAll('option, hr').forEach(o => o.remove());
+  if (!s.firstElementChild) { const face = el('button'); face.type = 'button'; face.append(document.createElement('selectedcontent')); s.replaceChildren(face); }  // stays: a second one would show no text
+  s.append(...opts); s.value = value;
 }
 const setPrefs = set => { Object.assign(prefs, set); send({ t: 'prefs', set }); };
-$('model').onchange = e => { setPrefs({ model: e.target.value === 'default' ? null : e.target.value }); if (!$('settings').hidden) Settings.draw(); };
+$('model').onchange = e => { setPrefs({ model: e.target.value === 'default' ? null : e.target.value }); showModels(); };
+$('effort').onchange = e => setPrefs({ effort: e.target.value || null });
+$('edits').onchange = e => setPrefs({ edits: e.target.value });
 
 /* ---------- settings ---------- */
 const Settings = (() => {
@@ -76,7 +86,6 @@ const Settings = (() => {
   function draw() {
     if (!prefs) return;
     const x = btn('', 'icon', close); x.ariaLabel = 'Close'; x.append(icon('x'));
-    const model = caps.models.find(m => m.value === (prefs.model || 'default')), efforts = model?.efforts || [];
     const say = el('textarea', 'text'); say.rows = 5; say.maxLength = 6000; say.value = prefs.instructions; say.placeholder = 'For example: Show amounts in thousands. Revenue always means net of returns. Answer in Vietnamese.'; say.ariaLabel = 'Instructions';
     const keep = el('small', '', kept); let timer;
     const store = () => { clearTimeout(timer); if (say.value !== prefs.instructions) { setPrefs({ instructions: say.value }); keep.textContent = kept = 'Saved. Used from your next message'; } };
@@ -93,8 +102,7 @@ const Settings = (() => {
       row('Memory', 'Facts Claude keeps between chats. Say “remember that…” in Chat, or add one here.',
         ...prefs.memory.map(m => { const d = btn('', 'icon', () => send({ t: 'forget', id: m.id })); d.ariaLabel = `Delete: ${m.text}`; d.append(icon('x')); return el('div', 'fact', el('span', '', m.text, m.workbook ? el('small', '', `Only for ${m.workbook}`) : null), d); }),
         el('div', 'addrow', add, btn('Add', 'btn', save))),
-      efforts.length ? row('Thinking', `How long ${model.value === 'default' ? 'Claude' : model.name} works on an answer.`, Pick.list([['', 'Standard'], ...efforts.map(e => [e, ...(EFFORT[e] || [e])])], prefs.effort || '', v => setPrefs({ effort: v || null }))) : null,
-      row('Commands and files', 'Some skills run scripts or save files. Changes to cells with data are always shown first.',
+      row('Commands and files', 'Some skills run scripts or save files. For changes to the workbook, choose below the message box.',
         opt('Ask me every time', 'You see each command and file before anything happens.', 'default'),
         opt('Let Claude decide', 'Claude Code checks each step itself and stops at risky ones. Faster for long skills.', 'auto')),
       row('Connectors', '', el('label', 'tick', connect, el('span', '', 'Use the connectors of my Claude account', el('small', '', 'Chats start slower. Claude asks before it uses one.')))),

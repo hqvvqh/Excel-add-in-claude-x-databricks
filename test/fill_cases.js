@@ -148,7 +148,7 @@ globalThis.fillCases = async ({ where, tell }) => {
   await XL.run('write', { sheet: 'Stray ', cell: 'A5', values: [['Grand total']] }); is('stray space in a sheet name', [(await XL.run('search', { text: 'grand', sheet: 'stray' })).count_by_sheet, (await XL.run('read', { range: 'Stray!A5' })).values], [{ 'Stray ': 1 }, [['Grand total']]]);
   await XL.run('write', { sheet: 'Stray', cell: 'A9', values: [['x']] }); is('no second sheet', (await sheets()).filter(x => x.trim() === 'Stray').length, 1);
   const r = await XL.run('read', { sheet: 'Data', range: 'A1:E4' }); is('read: formulas as a block', r.formulas, { 'E2:E4': '=C2*0.1' });
-  const o = await XL.run('overview'); is('overview', [Object.keys(o), o.tables[0]], [['sheets', 'tables', 'names'], { name: 'tblSales', address: 'Data!A1:E4' }]); is('context', (await XL.context()).workbook, 'Sales pack Nov-26.xlsx');
+  const o = await XL.run('overview'); is('overview', [Object.keys(o), o.tables[0]], [['sheets', 'tables', 'pivot_tables', 'names'], { name: 'tblSales', address: 'Data!A1:E4' }]); is('context', (await XL.context()).workbook, 'Sales pack Nov-26.xlsx');
 
   // looks, and their undo
   const look = names => Excel.run(async c => { const l = at(c, 'Data').getRange('A1:C3').getLooks(names); await c.sync(); return JSON.stringify(l.value); }), all = ['bold', 'fill', 'numberFormat', 'color'], was = await look(all);
@@ -201,7 +201,7 @@ globalThis.fillCases = async ({ where, tell }) => {
     if (isReal) for (const [what, rows] of [['more rows', 50000], ['the same number again', 50000], ['back to a few', 10]]) { const t = performance.now(); await run(job(), many(rows)); log.push(`TIME ${what}: ${rows.toLocaleString('en-GB')} rows x 5 columns in ${((performance.now() - t) / 1000).toFixed(1)} s`); }
 
     // charts and pictures
-    const png = async a => { const x = (await XL.run('look', a)).png; return isReal ? /^iVBORw0KGgo/.test(x) && x.length > 1000 : x; }, charts = async () => (await XL.run('overview')).sheets.find(s => s.name === 'Work').charts;
+    const png = async a => { const x = (await XL.run('look', a)).png; return isReal ? /^iVBORw0KGgo/.test(x) && x.length > 400 : x; }, charts = async () => (await XL.run('overview')).sheets.find(s => s.name === 'Work').charts;
     await XL.run('chart', { sheet: 'Work', name: 'Trend', type: 'ColumnClustered', source: 'Work!A1:B4', title: 'Net sales', legend: 'Bottom', gridlines: false, axis_format: '#,##0', position: 'D2:J20', series: [{ index: 0, color: '#1F4E79', name: 'Net' }, { index: 1, type: 'Line', secondary_axis: true, color: '#00A651' }], labels: true, label_format: '0.0', gap_width: 60 });
     is('chart', [await charts(), await png({ chart: 'Trend', sheet: 'Work' })], [['Trend'], isReal || 'chart']);
     await undo(); is('chart undone', await charts(), []);

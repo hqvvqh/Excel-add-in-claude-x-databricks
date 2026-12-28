@@ -10,6 +10,7 @@ Please tell us in private. Open the **Security** tab of this repository and clic
 |---|---|
 | Rows that an auto table loads | From Databricks into Excel. **Not to Claude**, unless you ask about them later |
 | Your messages, with the name of the workbook and the address of the selected cells. Cells that you quote, and cells that Claude reads or has written. Pictures of a range or chart that it checks | To Claude, with your own account |
+| Pictures and files that you attach to a message | To Claude, with your message. A copy stays on your computer for 60 days, in `home\attachments` |
 | Results of a query that Claude runs to answer you | To Claude, at most 50 rows each time |
 | Your instructions and memory (Settings) | On your computer, in `home\prefs.json`. To Claude with each new chat |
 | Your sign-in to Databricks | On your computer, in `home\databricks.bin`. Windows encrypts it, so that only your Windows account on this computer can read it. Never to Claude, to the page in the pane, or into a log |
@@ -23,7 +24,7 @@ What Anthropic does with the chats depends on your plan: [Data usage](https://co
 ## How it protects you
 
 - **Databricks is read-only.** Only statements that read, such as SELECT, are sent, and always with your own rights.
-- **You approve.** Before cells with data are overwritten you see old and new values. Before a command runs or a file is saved you see what it is. In Settings you can let Claude decide about commands and files; cells with data are always shown first.
+- **You approve.** Before cells with data are overwritten you see old and new values. Before a command runs or a file is saved you see what it is. You can choose to accept all edits: then only what cannot be undone is asked. In Settings you can let Claude decide about commands and files.
 - **Some doors stay closed, whatever you allow:** files with sign-in data, the files of the add-in itself, and the settings of Claude Code.
 - **Only the pane can talk to the assistant.** The assistant listens on your own computer only. It refuses every request that does not come from its own page.
 - **Updates come from one place:** the releases of this repository, over a secure connection. A file that did not arrive complete is not installed.

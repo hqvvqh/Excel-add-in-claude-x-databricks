@@ -5,7 +5,7 @@ const icon = n => { const s = document.createElementNS('http://www.w3.org/2000/s
 const btn = (label, cls, fn) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = fn; return b; };
 const vn = n => Number(n).toLocaleString('en-GB');
 
-let ws, busy = false, session = null, selection = null, lastPrompt = '', allowTurn = false, viaRemote = 0, ready = null;  // null: not known yet
+let ws, busy = false, session = null, selection = null, lastPrompt = '', lastFiles = [], allowTurn = false, viaRemote = 0, ready = null;  // null: not known yet
 const cards = new Set();  // open approval / question cards; closed when the user stops
 
 function toast(text) { const t = $('toast'); t.textContent = text; t.style.bottom = $('data').hidden ? '' : '16px'; t.classList.add('on'); clearTimeout(t.timer); t.timer = setTimeout(() => t.classList.remove('on'), 2600); }
@@ -52,7 +52,7 @@ const on = {
   },
   question: async m => send({ t: 'answer', id: m.id, value: await askQuestions(m.questions) }),
   history: m => showHistory(m.items),
-  transcript: m => { for (const x of m.messages) x.role === 'user' ? addMine(x.text) : (newReply(), addText(x.text), reply = null); toBottom(true); },
+  transcript: m => { for (const x of m.messages) x.role === 'user' ? addMine(x.text, [], x.files) : (newReply(), addText(x.text), reply = null); toBottom(true); },
   reply: m => { const c = calls.get(m.rid); calls.delete(m.rid); m.error ? c?.[1](Object.assign(new Error([m.error.title, m.error.text].filter(Boolean).join('. ')), { info: m.error })) : c?.[0](m.value); },
 };
 
@@ -84,8 +84,8 @@ function put(node) {
   if (target) { target.append(node); node.scrollIntoView({ block: 'nearest' }); return node; }
   $('empty').hidden = true; const stick = nearBottom(); log.append(node); if (stick) toBottom(true); return node;
 }
-function addMine(text, quotes = []) {
-  put(el('div', 'me', ...quotes.map(q => el('blockquote', '', refLink(q.ref), el('span', '', q.preview || ''))), text));
+function addMine(text, quotes = [], files = []) {
+  put(el('div', 'me', Attach.sent(files), ...quotes.map(q => el('blockquote', '', refLink(q.ref), el('span', '', q.preview || ''))), text));
 }
 
 function newReply() { closeSteps(); reply = put(el('div', 'reply')); raw = ''; }
@@ -168,6 +168,11 @@ const LABEL = {
   excel_chart: i => i.delete ? `Deleting chart ${i.name}` : `Drawing chart ${i.title || i.name}`, excel_look: () => 'Checking how it looks',
   auto_tables_list: () => 'Reading the auto tables', auto_table_save: i => `Setting up auto table “${i.name}”`,
   auto_tables_run: i => i.names?.length ? `Running ${i.names.join(', ')}` : 'Running all auto tables', auto_table_remove: i => `Unlinking “${i.name}”`,
+  excel_sheet: i => ({ add: `Adding sheet “${i.new_name}”`, copy: `Copying sheet ${i.sheet || ''}`, delete: `Deleting sheet ${i.sheet || ''}` }[i.action] || `Changing sheet ${i.sheet || ''}`),
+  excel_rows_columns: i => ({ insert: `Inserting at ${where(i)}`, delete: `Deleting ${where(i)}`, freeze: 'Freezing panes', unfreeze: 'Unfreezing panes' }[i.action] || `Arranging ${where(i)}`),
+  excel_cells: i => ({ clear: `Clearing ${where(i)}`, copy: `Copying ${where(i)}`, move: `Moving ${where(i)}`, replace: `Replacing “${i.find}”`, remove_duplicates: 'Removing duplicate rows', link: 'Adding a link', unlink: 'Removing links' }[i.action] || `Changing cells ${where(i)}`),
+  excel_sort: () => 'Sorting', excel_filter: () => 'Filtering', excel_conditional_format: () => 'Colour rules', excel_validation: () => 'Setting what may be typed', excel_table: i => `Table ${i.new_name || i.table || ''}`, excel_name: i => `Name ${i.name}`,
+  excel_pivot: i => `Pivot table ${i.name}`, excel_note: i => i.action === 'list' ? 'Reading the notes' : `Note in ${where(i)}`, excel_page_setup: () => 'Page setup', excel_shape: i => ({ add_text: 'Adding a text box', add_picture: 'Adding a picture', add_slicer: 'Adding a slicer', list: 'Looking at the shapes' }[i.action] || `Changing “${i.name}”`),
   databricks_query: () => 'Querying Databricks', databricks_to_excel: i => `Loading “${i.name}”`,
   Skill: i => i.skill ? `Using the skill “${i.skill.split(':').pop()}”` : 'Using a skill', Read: i => `Reading ${file(i)}`, Glob: () => 'Looking for files', Grep: () => 'Searching in files',
   Bash: i => i.description || 'Running a command', PowerShell: i => i.description || 'Running a command', Write: i => `Saving ${file(i)}`, Edit: i => `Changing ${file(i)}`,
@@ -204,16 +209,16 @@ function closeSteps() {
 function showError(t) {
   const box = el('div', 'oops', plain(t), ' ');
   if (/[Ss]ign in/.test(box.textContent)) box.append(btn('Sign in', 'link', () => { showSetup({ installed: true, loggedIn: false }); signIn(); }), ' ');
-  if (lastPrompt) box.append(btn('Retry', 'link', () => { box.remove(); submit(lastPrompt); }));
+  if (lastPrompt || lastFiles.length) box.append(btn('Retry', 'link', () => { box.remove(); Attach.put(lastFiles); submit(lastPrompt); }));
   put(box);
 }
 
 /* ---------- called by excel.js ---------- */
 let undos = [];  // newest first. An undo keeps the old cells in memory: beyond a million cells the oldest ones go
 const UI = {
-  /* Card that shows old and new values before cells with data are overwritten */
-  approve({ title, ref, diff = [], more = 0, yes = 'Overwrite', note }) {
-    if (allowTurn || viaRemote) return Promise.resolve(true);
+  /* Card that shows old and new values before cells with data are overwritten. safe: Undo can bring back what goes, so "Accept all edits" needs no card for it */
+  approve({ title, ref, diff = [], more = 0, yes = 'Overwrite', note, safe }) {
+    if (allowTurn || viaRemote || safe && busy && prefs?.edits === 'accept') return Promise.resolve(true);
     return new Promise(done => {
       const close = v => { cards.delete(cancel); card.remove(); done(v); };
       const cancel = () => close(false);
@@ -297,7 +302,7 @@ const input = $('input');
 function sync() {
   input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 160) + 'px';
   const b = $('send');
-  b.disabled = !ready || (!busy && !input.value.trim() && !skill);
+  b.disabled = !ready || (!busy && (Attach.loading() || !input.value.trim() && !skill && !Attach.any()));
   b.ariaLabel = busy ? 'Stop' : 'Send';
   b.querySelector('use').setAttribute('href', busy ? '#i-stop' : '#i-up');
 }
@@ -307,16 +312,16 @@ log.addEventListener('scroll', () => { atEnd = nearBottom(); });
 addEventListener('resize', () => { const end = atEnd; sync(); toBottom(end); });
 
 async function submit(text) {
-  if (busy || !text && !skill) return;
+  if (busy || Attach.loading() || !text && !skill && !Attach.any()) return;
   if (!$('remote').hidden) return toast('This chat is on Remote Control. Bring it back first');
   if (Auto.isRunning()) return toast('Wait for the auto tables to finish first');
   busy = true; allowTurn = false; lastPrompt = text; reply = null;
-  const sent = quotes, use = skill; quotes = []; skill = null; Skills.chip(); showQuotes();
-  addMine(use ? `/${use.label} ${text}`.trim() : text, sent); input.value = ''; sync(); working('Thinking'); toBottom(true);
+  const sent = quotes, use = skill, files = lastFiles = Attach.take(); quotes = []; skill = null; Skills.chip(); showQuotes();
+  addMine(use ? `/${use.label} ${text}`.trim() : text, sent, files); input.value = ''; sync(); working('Thinking'); toBottom(true);
   let context = {};
   try { context = await XL.context(); } catch (e) { context = { error: friendly(e) }; }
   if (sent.length) context.quotes = sent.map(({ preview, ...q }) => q);
-  if (!send({ t: 'prompt', text, context, skill: use?.name })) { showError('The message was not sent because the assistant is still starting.'); finish(); }
+  if (!send({ t: 'prompt', text, context, skill: use?.name, files: files.map(f => f.id) })) { showError('The message was not sent because the assistant is still starting.'); finish(); }
 }
 function finish() {
   busy = false; allowTurn = false;
@@ -394,7 +399,7 @@ function showHistory(items) {
     b.append(el('small', '', new Date(x.at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }))); return b;
   }) : [el('p', 'none', 'No chats yet.')]));
 }
-function clearLog() { for (const n of [...log.children]) if (n !== $('empty')) n.remove(); $('empty').hidden = false; reply = steps = null; lastPrompt = ''; stepItems.clear(); }
+function clearLog() { for (const n of [...log.children]) if (n !== $('empty')) n.remove(); $('empty').hidden = false; reply = steps = null; lastPrompt = ''; lastFiles = []; stepItems.clear(); }
 $('btn-new').onclick = () => { if (busy) return toast('Stop the current request before starting a new chat'); clearLog(); session = null; send({ t: 'new' }); tab('chat'); showSelection(); input.focus(); };
 
 /* ---------- setup: Claude Code installed and signed in? ---------- */

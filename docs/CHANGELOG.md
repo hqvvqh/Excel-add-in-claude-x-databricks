@@ -1,5 +1,13 @@
 # What is new
 
+## 2.4.0
+
+- **Much more of Excel:** Claude can delete, copy, move and rename sheets, insert, delete and hide rows and columns, freeze panes, sort and filter, and it can make dropdowns, colour rules, pivot tables, slicers, notes, names, text boxes and the page setup.
+- **Pictures and files:** paste a screenshot, drop a file on the pane, or click the paper clip.
+- **Fewer questions:** choose **Accept all edits** below the message box. Only what Undo cannot bring back is still asked.
+- **Effort** is now next to the model, below the message box.
+- **Fixed:** when Claude wrote all cells of a table at once, Excel turned the table back into normal cells. And a sheet with a very long text next to formulas could not be read.
+
 ## 2.3.0
 
 - **Updates by itself:** a new version is downloaded in the background and installs when you close Excel. If it does not work, the old one comes back. Claude Code is kept up to date too, so you always have the newest models.

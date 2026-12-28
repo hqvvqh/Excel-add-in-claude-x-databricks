@@ -27,6 +27,7 @@ main.subprocess.Popen = popen
 main.newest_claude = lambda: None  # nor change the Claude Code of this computer
 if DEMO:
     main.prefs.FILE = DEMO / "prefs.json"
+    main.READ_ROOTS[0] = main.ATTACHED = DEMO / "attachments"
     main.update.REPO, main.update.WORK, main.update.STATE = "http://localhost:9", DEMO / ".update", DEMO / ".update" / "state.json"  # no question to GitHub
     main.claude_status = lambda: {"installed": True, "version": "0", "loggedIn": True}  # also where the real one is signed out
 

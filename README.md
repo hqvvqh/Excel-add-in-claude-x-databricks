@@ -48,6 +48,8 @@ Some things to ask:
 - *Which region missed its budget, and why?*
 - *Find and fix the formula errors in this sheet*
 - *Build an actual vs budget table from these two sheets, with a chart*
+- *Make a pivot table of sales by store and month, and colour what is below budget*
+- *Build this table in a new sheet* (with a screenshot of it)
 - *Get last month's sales by region from Databricks and put them in a new sheet*
 
 ## What you need

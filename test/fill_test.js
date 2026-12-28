@@ -1,16 +1,23 @@
-/* node test/fill_test.js        the checks of test/fill_cases.js on the stand-in for Excel
-   node test/fill_test.js addin  the same and test/real_cases.js through the C# code of the add-in, on a made-up Excel (needs the .NET SDK) */
+/* node test/fill_test.js        the checks of test/fill_cases.js and test/edit_cases.js on the stand-in for Excel
+   node test/fill_test.js addin  test/fill_cases.js and test/real_cases.js through the C# code of the add-in, on a made-up Excel (needs the .NET SDK)
+   node test/fill_test.js excel  all of them on the real Excel of this computer, without the pane. A window of its own that nobody sees.
+                                 With "comma" after it: as on a computer that writes 0,5 and =IF(A1;1;2) */
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), store = new Map(), addin = process.argv[2] === 'addin' && require('./addin_host.js');
+const [, , where = 'mock', ...more] = process.argv, addin = where !== 'mock' && require('./addin_host.js')(where === 'excel', more.includes('comma'));
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), store = new Map();
 const w = { console, setTimeout, clearTimeout, performance, addEventListener() {}, UI: {}, Pick: { dmy: d => d.split('-').reverse().join('/') },
   localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) } };
 w.window = w; vm.createContext(w);
 if (addin) w.chrome = { webview: addin.webview };
 vm.runInContext(read('pane/app.js').match(/^function friendly[\s\S]*?^}/m)[0], w);
-for (const f of [...(addin ? [] : ['test/mock-excel.js']), 'pane/bridge.js', 'pane/excel.js', 'pane/auto.js', 'test/fill_cases.js']) vm.runInContext(read(f).replace(/^const (\w+) = \(\(\) =>/m, 'var $1 = (() =>'), w, { filename: f });
+const load = f => vm.runInContext(read(f).replace(/^const (\w+) = \(\(\) =>/m, 'var $1 = (() =>'), w, { filename: f });
+for (const f of [...(addin ? [] : ['test/mock-excel.js']), 'pane/bridge.js', 'pane/excel.js', 'pane/edit.js', 'pane/auto.js', 'test/fill_cases.js', 'test/edit_cases.js']) load(f);
 (async () => {
   await w.XL.start({ onSelection() {}, onQuote() {}, onGo() {}, onWorkbook() {}, onBusy() {} });
-  const said = [await w.fillCases({ where: addin ? 'addin' : 'mock', tell: addin?.tell })];
-  if (addin) { vm.runInContext(read('test/real_cases.js'), w, { filename: 'real_cases.js' }); while (!w.caseResult) await new Promise(r => setTimeout(r, 50)); said.push(w.caseResult); }
-  console.log(said.join('\n')); process.exit(said.every(x => /^PASS/.test(x)) ? 0 : 1);
-})().catch(e => { console.log('CRASH', e.stack); process.exit(1); });
+  const said = [], only = more.find(x => x !== 'comma'), data = !only || only === 'data';  // e.g. "pivot": only the checks of edit_cases.js with that name, or "data": all except those
+  if (data) said.push('Tables: ' + await w.fillCases({ where, tell: where === 'addin' && addin.tell }));
+  if (addin && data) { load('test/real_cases.js'); while (!w.caseResult) await new Promise(r => setTimeout(r, 50)); said.push('Hard cases: ' + w.caseResult); }
+  if (only !== 'data' && where !== 'addin') said.push('Edits: ' + await w.editCases({ where, only }));
+  if (addin) await addin.close();
+  console.log(said.join('\n')); process.exit(said.every(x => /^[^:]+: PASS/.test(x)) ? 0 : 1);
+})().catch(async e => { console.log('CRASH', e.stack); if (addin) await addin.close(); process.exit(1); });

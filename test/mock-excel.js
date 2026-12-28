@@ -1,7 +1,7 @@
 /* Stand-in for the add-in in tests: a small workbook in memory that carries out the steps of pane/bridge.js, as addin/Steps.cs does in Excel.
    It does not prove that real Excel behaves the same. */
 const Mock = (() => {
-  const wb = { name: 'Sales pack Nov-26.xlsx', sheets: [], tables: [], active: null, sel: null, setup: null, calc: 'Automatic', locked: false, behind: false };
+  const wb = { name: 'Sales pack Nov-26.xlsx', sheets: [], tables: [], names: [], active: null, sel: null, setup: null, calc: 'Automatic', locked: false, behind: false };
   const err = (code, text) => Object.assign(new Error(text), { code });
   const addSheet = name => { const s = { name, cells: new Map(), charts: [], visibility: 'Visible', locked: false }; wb.sheets.push(s); return s; };
   const k = (r, c) => r * 20000 + c, at = key => [Math.floor(key / 20000), key % 20000];
@@ -45,13 +45,36 @@ const Mock = (() => {
   const find = (list, name, orNull) => list.find(x => x.name.toLowerCase() === String(name).toLowerCase()) || (orNull ? null : (() => { throw err('ItemNotFound', `There is no “${name}”`); })());
   const free = s => { if (s.locked) throw err('AccessDenied', 'The sheet is protected'); };
 
+  /* Formulas on a sheet whose cells moved: to(row, column, last) says where a cell is now. last: the end of a range, of which a part may be gone. A range stays as it is when only a part of its width moves (among) */
+  const follow = (s, among, to) => {
+    const ref = (r, c) => colName(c) + (r + 1), read = a => { const p = parse(a); return [p.r, p.c]; };
+    for (const [key, v] of [...s.cells]) if (isF(v.x)) s.cells.set(key, { ...v, x: v.x.replace(/(?<![\w!$'.])([A-Z]{1,3}\d+)(?::([A-Z]{1,3}\d+))?(?![\w(])/g, (was, a, b) => { if (b && !(among(...read(a)) && among(...read(b)))) return was; const x = to(...read(a), false), y = b && to(...read(b), true); return !x || b && (!y || y[0] < x[0] || y[1] < x[1]) || !b && !to(...read(a), true) ? '#REF!' : ref(...x) + (b ? ':' + ref(...y) : ''); }) });
+  };
+  /* Put n rows or columns of cells in at a range (across: columns), or take them out when n is below 0. The rest moves */
+  const shift = (o, across, n) => {
+    free(o.s);
+    const s = o.s, from = across ? o.c : o.r, low = across ? o.r : o.c, high = low + (across ? o.nr : o.nc), [start, size, side, wide] = across ? ['c', 'nc', 'r', 'nr'] : ['r', 'nr', 'c', 'nc'];
+    const hit = t => t.s === s && t[start] + t[size] > from && t[side] < high && t[side] + t[wide] > low;
+    if (wb.tables.some(t => hit(t) && (t[side] < low || t[side] + t[wide] > high))) throw err('InsertDeleteConflict', "This won't work because it would move cells in a table on your worksheet.");
+    const moved = (r, c) => { const [m, x] = across ? [c, r] : [r, c]; return x >= low && x < high && m >= from; }, gone = (r, c) => n < 0 && (across ? c : r) < from - n;
+    follow(s, (r, c) => across ? r >= low && r < high : c >= low && c < high, (r, c, last) => !moved(r, c) ? [r, c] : gone(r, c) ? (across ? [r, last ? from - 1 : from] : [last ? from - 1 : from, c]) : across ? [r, c + n] : [r + n, c]);
+    const all = [...s.cells].filter(([key]) => moved(...at(key)));
+    for (const [key] of all) s.cells.delete(key);
+    for (const [key, v] of all) { const [r, c] = at(key); if (!gone(r, c)) s.cells.set(across ? k(r, c + n) : k(r + n, c), v); }
+    for (const t of wb.tables.filter(hit)) {
+      if (n > 0) t[t[start] >= from ? start : size] += n;
+      else { const end = t[start] + t[size]; t[size] -= Math.max(0, Math.min(end, from - n) - Math.max(t[start], from)); if (t[start] > from) t[start] -= Math.min(-n, t[start] - from); }
+    }
+  };
+
   /* what can be read */
   const book = { name: () => wb.name, protected: () => wb.locked, calculationMode: () => wb.calc };
-  const sheet = { name: s => s.name, visibility: s => s.visibility, protected: s => s.locked };
+  const sheet = { name: s => s.name, visibility: s => s.visibility, protected: s => s.locked, position: s => wb.sheets.indexOf(s) + 1, tabColor: s => s.tabColor ?? 'none', gridlines: s => s.gridlines ?? true, filter: () => null, isFiltered: () => false };
   const range = { address: addr, rowIndex: o => o.r, columnIndex: o => o.c, rowCount: o => o.nr, columnCount: o => o.nc, cellCount: o => o.nr * o.nc, columnWidth: () => 12,
     values: o => grid(o, value), text: o => grid(o, (...a) => { const v = value(...a); return typeof v === 'number' ? v.toLocaleString('en-US') : String(v); }),
     formulas: o => grid(o, (...a) => isF(cell(...a).x) ? cell(...a).x : value(...a)), formulasR1C1: o => grid(o, (s, r, c) => isF(cell(s, r, c).x) ? toR1C1(cell(s, r, c).x, r, c) : value(s, r, c)), numberFormat: o => grid(o, (...a) => cell(...a).nf) };
-  const table = { name: t => t.name, mark: t => t.mark ?? null, showHeaders: () => true, showTotals: () => false, isDataFiltered: () => false, criteria: () => [] };
+  const table = { name: t => t.name, mark: t => t.mark ?? null, style: t => t.style ?? 'TableStyleMedium2', showHeaders: () => true, showTotals: () => false, isDataFiltered: () => false, criteria: () => [] };
+  const PLAIN = { bold: false, italic: false, underline: false, strike: false, rowHidden: false, columnHidden: false, rowHeight: 15 };  // of a cell that nobody touched
   const list = (items, names, get) => items.map(x => [newId(x), ...names.map(n => get[n](x))]);
   let newId;
 
@@ -60,8 +83,12 @@ const Mock = (() => {
     sheets: (_, ...p) => list(wb.sheets, p, sheet), sheet: (_, n, orNull) => n === null ? wb.active : typeof n === 'number' ? wb.sheets[n - 1] : find(wb.sheets, n, orNull),
     'sheet.add': (_, n) => { if (wb.locked) throw err('AccessDenied', 'The workbook is protected'); return addSheet(n); },
     tables: (o, ...p) => list(wb.tables.filter(t => !o || (o.cells ? t.s === o : meet(t, o))), p, table), table: (_, n, orNull) => find(wb.tables, n, orNull),
-    names: () => [], 'chart.active': () => null, selection: () => wb.sel, 'cell.active': () => part(wb.sel, 0, 0, 1, 1), 'setup.get': () => wb.setup, 'setup.set': (_, s) => { wb.setup = s; },
-    'sheet.get': (s, ...p) => p.map(n => sheet[n](s)), range: (s, a) => ({ s, ...(a ? parse(a) : { r: 0, c: 0, nr: 10000, nc: 200 }) }), 'range.at': (s, r, c, nr, nc) => part({ s, r: 0, c: 0 }, r, c, nr, nc),
+    pivots: () => [], pivot: () => null, shapes: () => [], notes: () => [], links: () => [], rules: () => [], 'validation.get': () => null, unmerge() {},  // none of these in the stand-in
+    names: (_, ...p) => list(wb.names, p, { name: n => n.name, formula: n => n.formula, visible: () => true }), 'name.set': (_, name, formula) => { STEPS['name.delete'](_, name); wb.names.push({ name, formula }); }, 'name.delete': (_, name) => { wb.names = wb.names.filter(n => n.name !== name); }, 'chart.active': () => null, selection: () => wb.sel, 'cell.active': () => part(wb.sel, 0, 0, 1, 1), 'setup.get': () => wb.setup, 'setup.set': (_, s) => { wb.setup = s; },
+    'sheet.get': (s, ...p) => p.map(n => sheet[n](s)),
+    'sheet.set': (s, p, v) => { if (p === 'position') { wb.sheets = wb.sheets.filter(x => x !== s); wb.sheets.splice(v - 1, 0, s); } else s[p] = p === 'tabColor' && v !== 'none' ? parseInt(v.slice(5) + v.slice(3, 5) + v.slice(1, 3), 16) : v; },
+    'sheet.copy': (s, name) => { const n = addSheet(name); n.cells = new Map(s.cells); STEPS['sheet.set'](n, 'position', wb.sheets.indexOf(s) + 2); for (const t of wb.tables.filter(t => t.s === s)) STEPS['table.add'](n, addr(t).split('!')[1]); return n; },
+    range: (s, a) => ({ s, ...(a ? parse(a) : { r: 0, c: 0, nr: 10000, nc: 200 }) }), 'range.at': (s, r, c, nr, nc) => part({ s, r: 0, c: 0 }, r, c, nr, nc),
     used: s => used(s) || { s, r: 0, c: 0, nr: 1, nc: 1 }, filled: o => o.cells ? used(o) : used(o.s, o),
     find: (s, text) => { const n = text.toLowerCase(); return found(s, (v, x) => String(v).toLowerCase().includes(n) || String(x).toLowerCase().includes(n)); },
     errors: (s, kind) => found(s, (v, x) => typeof v === 'string' && v[0] === '#' && isF(x) === (kind === 'Formulas')), merged: () => null,
@@ -77,20 +104,25 @@ const Mock = (() => {
     },
     'range.look': (o, name, v) => { free(o.s); if (name === 'columnWidth') return; if (o.nr > 5000) o = { ...o, nr: 50 }; each(o, (r, c) => put(o.s, r, c, name === 'numberFormat' ? { nf: v } : { looks: { ...cell(o.s, r, c).looks, [name]: v } })); },
     border: o => free(o.s), autofit() {}, merge() {},
-    'looks.get': (o, ...names) => Object.fromEntries(names.map(n => { const all = []; each(o, (r, c, i, j) => all.push([i, j, 1, 1, n === 'numberFormat' ? cell(o.s, r, c).nf : cell(o.s, r, c).looks?.[n] ?? null])); return [n, all]; })),
+    'looks.get': (o, ...names) => Object.fromEntries(names.map(n => { const all = []; each(o, (r, c, i, j) => all.push([i, j, 1, 1, n === 'numberFormat' ? cell(o.s, r, c).nf : cell(o.s, r, c)?.looks?.[n] ?? PLAIN[n] ?? null])); return [n, all.every(b => b[4] === all[0][4]) ? [[0, 0, o.nr, o.nc, all[0][4]]] : all]; })),
     'looks.set': (o, looks) => { for (const [n, all] of Object.entries(looks)) for (const [i, j, nr, nc, v] of all) STEPS['range.look'](part(o, i, j, nr, nc), n, v); },
     cell: (o, r, c) => part(o, r, c, 1, 1), row: (o, i) => part(o, i, 0, 1, o.nc), column: (o, i) => part(o, 0, i, o.nr, 1), 'last.row': o => part(o, o.nr - 1, 0, 1, o.nc), offset: (o, r, c) => part(o, r, c, o.nr, o.nc),
-    resized: (o, r, c) => part(o, 0, 0, o.nr + r, o.nc + c), below: (o, n) => part(o, o.nr, 0, n, o.nc), after: (o, n) => part(o, 0, o.nc, o.nr, n), 'entire.column': o => ({ ...o, r: 0, nr: 10000 }),
+    resized: (o, r, c) => part(o, 0, 0, o.nr + r, o.nc + c), below: (o, n) => part(o, o.nr, 0, n, o.nc), after: (o, n) => part(o, 0, o.nc, o.nr, n), 'entire.column': o => ({ ...o, r: 0, nr: 10000 }), 'entire.row': o => ({ ...o, c: 0, nc: 200 }),
     intersection: (o, id) => { const p = made(id), r = Math.max(o.r, p.r), c = Math.max(o.c, p.c); return part({ s: o.s, r: 0, c: 0 }, r, c, Math.min(o.r + o.nr, p.r + p.nr) - r, Math.min(o.c + o.nc, p.c + p.nc) - c); },
     'sheet.of': o => o.s, select: o => { wb.active = o.s; wb.sel = o; setTimeout(() => say({ event: 'selection' })); }, picture: () => 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
     clear: (o, contents) => { free(o.s); each(o, (r, c) => { store(o.s, r, c, ''); if (!contents) o.s.cells.delete(k(r, c)); }); },
-    insert: o => {
-      const hit = t => t.s === o.s && t.r >= o.r && t.c < o.c + o.nc && t.c + t.nc > o.c;
-      if (wb.tables.some(t => hit(t) && (t.c < o.c || t.c + t.nc > o.c + o.nc))) throw err('InsertDeleteConflict', "This won't work because it would move cells in a table on your worksheet.");
-      const moved = [...o.s.cells].filter(([key]) => at(key)[0] >= o.r && at(key)[1] >= o.c && at(key)[1] < o.c + o.nc);
-      for (const [key] of moved) o.s.cells.delete(key);
-      for (const [key, v] of moved) { const [r, c] = at(key); o.s.cells.set(k(r + o.nr, c), { ...v, x: isF(v.x) ? fromR1C1(toR1C1(v.x, r, c), r + o.nr, c) : v.x }); }
-      for (const t of wb.tables) if (hit(t)) t.r += o.nr;
+    insert: (o, right) => shift(o, right, right ? o.nc : o.nr), remove: (o, left) => shift(o, left, left ? -o.nc : -o.nr), group() {}, outline() {}, 'autofilter.off'() {}, showall() {},
+    'clear.formats': o => { free(o.s); each(o, (r, c) => { const { x } = cell(o.s, r, c); o.s.cells.delete(k(r, c)); if (x !== '') put(o.s, r, c, { x }); }); },
+    copy: (o, id, what, turned) => {
+      if (what !== 'All' || turned) throw err('NotImplemented', 'The stand-in for Excel copies everything only');
+      const to = made(id); free(to.s); const all = grid(o, (s, r, c) => s.cells.get(k(r, c)));
+      each(o, (r, c, i, j) => { const v = all[i][j], y = to.r + i, x = to.c + j; v ? to.s.cells.set(k(y, x), { ...v, x: fromR1C1(toR1C1(v.x, r, c), y, x) }) : to.s.cells.delete(k(y, x)); });
+    },
+    cut: (o, id) => {
+      const to = made(id), dr = to.r - o.r, dc = to.c - o.c, all = grid(o, (s, r, c) => s.cells.get(k(r, c))); free(o.s); free(to.s);
+      each(o, (r, c) => o.s.cells.delete(k(r, c))); each(o, (r, c, i, j) => all[i][j] ? to.s.cells.set(k(r + dr, c + dc), all[i][j]) : to.s.cells.delete(k(r + dr, c + dc)));
+      for (const t of wb.tables) if (t.s === o.s && inside(o, t.r, t.c)) Object.assign(t, { s: to.s, r: t.r + dr, c: t.c + dc });
+      follow(o.s, (r, c) => inside(o, r, c), (r, c) => inside(o, r, c) ? [r + dr, c + dc] : [r, c]);
     },
     'table.get': (t, ...p) => p.map(n => table[n](t)), 'table.set': (t, p, v) => { if (p === 'name' && wb.tables.some(x => x !== t && x.name === v)) throw err('GeneralException', 'The name is taken'); t[p] = v; },
     'table.range': t => part(t, 0, 0, t.nr, t.nc), 'table.header': t => part(t, 0, 0, 1, t.nc), 'table.body': t => part(t, 1, 0, t.nr - 1, t.nc),
@@ -126,6 +158,7 @@ const Mock = (() => {
     try {
       for (const [name, to, on, ...a] of steps) {
         let v = null;
+        if (!STEPS[name]) throw err('NotImplemented', `The stand-in for Excel has no step “${name}”`);
         if (!on || mine.get(on)) v = STEPS[name](on ? mine.get(on) : null, ...a) ?? null; else if (!/get$|^(range|sheet|cell|row|column|filled|used|resized|offset|below|after)/.test(name)) throw err('ItemNotFound', 'Not there');
         if (to) { mine.set(to, v); v = v !== null; }
         values.push(v);

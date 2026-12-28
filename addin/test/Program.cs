@@ -22,6 +22,7 @@ namespace ClaudeXDatabricks
 
         static void Main()
         {
+            Console.OutputEncoding = Console.InputEncoding = new System.Text.UTF8Encoding(false);  // not every Windows writes “ in its console
             Steps.LateBinder = (o, name, how, args) => ((Duck)o).It.Call((how == BindingFlags.GetProperty ? "get_" : "set_") + name, typeof(object), args);
             var host = new Host();
             var bridge = new Bridge(host);
@@ -38,5 +39,9 @@ namespace ClaudeXDatabricks
         }
     }
 
-    static class Picture { public static string Of(object o) => o is Excel.Range ? "cells" : "chart"; }
+    static class Picture
+    {
+        public static string Of(object o) => o is Excel.Range ? "cells" : "chart";
+        public static T KeepClipboard<T>(Func<T> work) => work();
+    }
 }

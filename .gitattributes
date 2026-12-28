@@ -12,3 +12,4 @@
 /addin/*.csproj export-ignore
 /addin/*.xml export-ignore
 /addin/test export-ignore
+/addin/test-excel export-ignore

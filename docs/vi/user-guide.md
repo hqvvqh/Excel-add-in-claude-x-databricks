@@ -23,6 +23,10 @@ Claude biết file nào đang mở và bạn đang chọn ô nào. Vì vậy ch�
 | Lập bảng | *Lập bảng so sánh thực tế với ngân sách tháng 11 từ hai sheet này* |
 | Vẽ biểu đồ | *Vẽ biểu đồ doanh thu thuần theo vùng, đặt cạnh bảng này* |
 | Làm đẹp | *Định dạng bảng này giống sheet Summary* |
+| Làm nổi bật | *Tô đỏ mọi số thấp hơn ngân sách, kể cả khi số thay đổi* |
+| Tổng hợp | *Tạo pivot table doanh thu thuần theo cửa hàng và tháng* |
+| Nhập liệu cho đúng | *Tạo danh sách thả xuống các cửa hàng ở cột B* |
+| Dọn dẹp | *Xóa các sheet không công thức nào dùng tới, và cố định dòng tiêu đề* |
 | Lấy dữ liệu từ Databricks | *Bảng nào chứa doanh thu? Đưa doanh thu thuần tháng trước theo vùng vào sheet mới* |
 
 **Mẹo để có câu trả lời tốt**
@@ -32,14 +36,31 @@ Claude biết file nào đang mở và bạn đang chọn ô nào. Vì vậy ch�
 - Chưa đúng ý? Nói chỗ cần khác đi. Bạn không phải làm lại từ đầu.
 - Mỗi chủ đề mới, hãy mở một chat mới (**+**). Các chat cũ nằm ở biểu tượng đồng hồ.
 
+### Gửi kèm ảnh hoặc file
+
+Nhấn **Ctrl+V** trong ô nhập để thêm ảnh, ví dụ ảnh chụp màn hình. Bạn cũng có thể kéo file thả vào khung chat, hoặc bấm biểu tượng kẹp giấy. Claude xem được ảnh ngay, còn các file khác như PDF, Excel, Word hay CSV thì mở ra đọc khi cần.
+
+- *Lập bảng này trong một sheet mới* (kèm ảnh chụp cái bảng)
+- *Đặt logo này ở đầu sheet Summary*
+- *So sánh bảng giá này với cột C*
+
+Mỗi tin nhắn gửi kèm được 10 file, mỗi file tối đa 30 MB.
+
 ## Bạn luôn là người quyết định
 
 <img src="../images/approve.png" width="406" alt="Câu hỏi Overwrite 9 cells with data, có số cũ, số mới và các nút Overwrite, No, Yes to all for this request.">
 
 - **Trước khi ghi đè ô có dữ liệu**, bạn xem được số cũ và số mới. Bấm **Overwrite** (ghi đè) hoặc **No** (không). Ô trống thì được điền luôn, không hỏi.
+- **Trước khi có gì mất hẳn**, ví dụ khi xóa một sheet, bạn luôn được hỏi. Bạn thấy trong đó có gì và công thức nào đang dùng tới nó.
 - **Hoàn tác:** mỗi thay đổi là một dòng trong chat, có chữ **Undo**. Với thay đổi do Claude làm, hãy dùng chữ này, đừng dùng Ctrl+Z.
 - **Dừng:** khi Claude đang làm, nút gửi trở thành nút dừng. Phím **Esc** cũng vậy.
 - **Lệnh và file:** có việc cần chạy một đoạn lệnh hay lưu một file. Bạn xem trước nó là gì, rồi quyết định.
+
+### Bớt câu hỏi
+
+<img src="../images/edits.png" width="406" alt="Danh sách dưới ô nhập có Ask before edits và Accept all edits. Bên cạnh là mô hình và mức effort.">
+
+Bạn tin tưởng việc này, hoặc chỉ muốn xem kết quả sau cùng? Chọn **Accept all edits** (chấp nhận mọi thay đổi) dưới ô nhập. Khi đó Claude sửa file mà không hỏi, và mỗi thay đổi vẫn có chữ **Undo**. Chỉ những gì Undo không lấy lại được mới hỏi bạn. Chọn **Ask before edits** (hỏi trước khi sửa) để được hỏi lại như cũ.
 
 > [!TIP]
 > Undo dùng được cho thay đổi tới 500.000 ô. Trước một thay đổi thật lớn, hãy lưu file.
@@ -112,7 +133,7 @@ Muốn tự tạo skill? [Skill là gì](https://support.claude.com/en/articles/
 
 ## Tùy chỉnh (Settings)
 
-<img src="../images/settings.png" width="406" alt="Màn hình Settings: Version, Databricks, Instructions, Memory và Thinking.">
+<img src="../images/settings.png" width="406" alt="Màn hình Settings: Version, Databricks, Instructions và Memory.">
 
 | Mục | Dùng để làm gì |
 |---|---|
@@ -120,13 +141,12 @@ Muốn tự tạo skill? [Skill là gì](https://support.claude.com/en/articles/
 | **Databricks** | [Kết nối](connect-databricks.md) của bạn |
 | **Instructions** (chỉ dẫn) | Những điều Claude luôn phải nhớ: đơn vị, định nghĩa, văn phong, ngôn ngữ |
 | **Memory** (ghi nhớ) | Từng điều riêng lẻ. Bạn cũng có thể nói trong chat: *hãy nhớ năm ngân sách của chúng tôi bắt đầu từ tháng 4* |
-| **Thinking** (suy nghĩ) | Suy nghĩ nhiều hơn thì trả lời câu khó tốt hơn, nhưng lâu hơn |
 | **Commands and files** (lệnh và file) | **Ask me every time** là lần nào cũng hỏi bạn. **Let Claude decide** là để Claude tự quyết, cho việc dài |
 | **Connectors** | Cho Claude dùng những gì bạn đã kết nối trong tài khoản Claude, như email hay lịch |
 | **Remote Control** | Tiếp tục chat [trên điện thoại](#tiếp-tục-trên-điện-thoại) |
 | **This chat** (chat này) | Cho biết chat đã dài đến đâu. Chat dài có thể được tóm tắt lại |
 
-Bạn chọn **mô hình** ở cạnh nút gửi. **Default** hợp với hầu hết công việc. Chưa thấy mô hình mới? Hãy mở một chat mới: danh sách này lấy từ Claude Code, được cập nhật mỗi ngày một lần.
+Bạn chọn **mô hình** và **effort** (mức suy nghĩ) ở dưới ô nhập. **Default** và **Standard** hợp với hầu hết công việc. Mức cao hơn trả lời câu khó tốt hơn, nhưng lâu hơn và tốn nhiều hạn mức hơn. Chưa thấy mô hình mới? Hãy mở một chat mới: danh sách này lấy từ Claude Code, được cập nhật mỗi ngày một lần.
 
 ### Tiếp tục trên điện thoại
 
@@ -140,6 +160,7 @@ Tính năng này cần một gói Claude. Tài khoản Anthropic Console không 
 |---|---|
 | **Ctrl+Alt+Q** | Đính kèm các ô đang chọn và mở khung chat |
 | **Enter** | Gửi |
+| **Ctrl+V** | Thêm ảnh hoặc file bạn vừa sao chép |
 | **Shift+Enter** | Xuống dòng |
 | **/** | Chọn skill |
 | **Esc** | Dừng, hoặc đóng một màn hình trong khung chat |

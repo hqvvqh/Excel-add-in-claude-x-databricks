@@ -23,6 +23,10 @@ Claude knows which workbook is open and which cells you have selected. So *this 
 | Build something | *Build an actual vs budget table for November from these two sheets* |
 | Draw a chart | *Draw a chart of net sales by region next to this table* |
 | Make it look better | *Give this table the same style as the sheet Summary* |
+| Mark what matters | *Colour every amount below budget red, also when the figures change* |
+| Sum up | *Make a pivot table of net sales by store and month* |
+| Keep input clean | *Put a dropdown with the stores in column B* |
+| Tidy up | *Delete the sheets that nothing refers to, and freeze the header row* |
 | Get data from Databricks | *Which tables have our sales? Put last month's net sales by region in a new sheet* |
 
 **Tips for a good answer**
@@ -32,14 +36,31 @@ Claude knows which workbook is open and which cells you have selected. So *this 
 - Not what you wanted? Say what should be different. You don't have to start again.
 - Start a new chat (**+**) for a new subject. Old chats are behind the clock.
 
+### Show a picture or a file
+
+Press **Ctrl+V** in the message box to add a picture, for example a screenshot. You can also drop files on the pane, or click the paper clip. Claude sees pictures at once, and opens other files such as PDF, Excel, Word or CSV when it needs them.
+
+- *Build this table in a new sheet* (with a screenshot of it)
+- *Put this logo at the top of the sheet Summary*
+- *Compare this price list with column C*
+
+A message can hold 10 files of up to 30 MB each.
+
 ## You stay in control
 
 <img src="../images/approve.png" width="406" alt="The question Overwrite 9 cells with data, with the old and new values and the buttons Overwrite, No, and Yes to all for this request.">
 
 - **Before cells with data are overwritten**, you see the old and the new values. Click **Overwrite** or **No**. Empty cells are filled without a question.
+- **Before something is gone for good**, for example when a sheet is deleted, you are always asked. You see what it holds and which formulas use it.
 - **Undo:** each change is a line in the chat with an **Undo** link. For changes by Claude, use this link and not Ctrl+Z.
 - **Stop:** while Claude works, the send button is a stop button. **Esc** does the same.
 - **Commands and files:** some tasks need a script or a file. You see what it is first, and you decide.
+
+### Fewer questions
+
+<img src="../images/edits.png" width="406" alt="The list below the message box with Ask before edits and Accept all edits. Next to it are the model and the effort.">
+
+Do you trust the task, or do you want to look at the result only at the end? Choose **Accept all edits** below the message box. Claude then changes the workbook without asking, and each change still has its **Undo**. Only what Undo cannot bring back is asked. **Ask before edits** brings the questions back.
 
 > [!TIP]
 > Undo works for changes of up to 500,000 cells. Save your workbook before a really big change.
@@ -112,7 +133,7 @@ You want to make your own? [What are skills](https://support.claude.com/en/artic
 
 ## Settings
 
-<img src="../images/settings.png" width="406" alt="The settings: Version, Databricks, Instructions, Memory and Thinking.">
+<img src="../images/settings.png" width="406" alt="The settings: Version, Databricks, Instructions and Memory.">
 
 | Setting | What it is for |
 |---|---|
@@ -120,13 +141,12 @@ You want to make your own? [What are skills](https://support.claude.com/en/artic
 | **Databricks** | Your [connection](connect-databricks.md) |
 | **Instructions** | What Claude should always keep in mind: units, definitions, style, language |
 | **Memory** | Single facts. In the chat you can also say *remember that our budget year starts in April* |
-| **Thinking** | More thinking gives better answers to hard questions, but takes longer |
 | **Commands and files** | **Ask me every time**, or **Let Claude decide** for long tasks |
 | **Connectors** | Lets Claude use what you have connected in your Claude account, such as mail or calendar |
 | **Remote Control** | Go on with the chat [from your phone](#from-your-phone) |
 | **This chat** | How full this chat is. Long chats can be summarised |
 
-You choose the **model** next to the send button. **Default** is right for most work. A new model is missing? Start a new chat: the list comes from Claude Code, which is updated once a day.
+You choose the **model** and the **effort** below the message box. **Default** and **Standard** are right for most work. More effort gives better answers to hard questions, but takes longer and uses more of your limit. A new model is missing? Start a new chat: the list comes from Claude Code, which is updated once a day.
 
 ### From your phone
 
@@ -140,6 +160,7 @@ This needs a Claude plan. With an Anthropic Console account it does not work, an
 |---|---|
 | **Ctrl+Alt+Q** | Quote the selected cells, and open the pane |
 | **Enter** | Send |
+| **Ctrl+V** | Add the picture or file that you copied |
 | **Shift+Enter** | New line |
 | **/** | Choose a skill |
 | **Esc** | Stop, or close a screen of the pane |

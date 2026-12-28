@@ -220,6 +220,8 @@ namespace ClaudeXDatabricks
         }
         public Excel.XlSheetVisibility Visible { get; set; } = Excel.XlSheetVisibility.xlSheetVisible;
         public bool ProtectContents { get; set; }
+        public bool AutoFilterMode => false;  // filters, pivot tables and shapes are only on the real Excel, see addin/test-excel
+        public object PivotTables(object i) => new FList(typeof(Excel.PivotTables), new Fake[0]);
         public void Protect() => ProtectContents = true;
         public void Unprotect() => ProtectContents = false;
         public void Activate() => Book.ActiveSheet = this;
@@ -640,6 +642,7 @@ namespace ClaudeXDatabricks
         public override Type Kind => typeof(Excel.Shapes);
         readonly FSheet s;
         public FShapes(FSheet s) { this.s = s; }
+        public IEnumerator GetEnumerator() => new object[0].GetEnumerator();
         public Fake AddChart2(object style, object type, object left, object top, object width, object height, object newLayout)
         {
             var o = new FAny(typeof(Excel.ChartObject)); var c = new FAny(typeof(Excel.Chart)); var shape = new FAny(typeof(Excel.Shape));
