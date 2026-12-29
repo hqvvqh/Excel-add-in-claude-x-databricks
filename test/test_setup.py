@@ -41,8 +41,9 @@ def check(what, before, xll, after, unticked=(), left=()):
     if before is not None:
         fill("Options", before)
         fill("Add-in Manager", dict.fromkeys(unticked, ""))
+    this = f"'{xll}'" if xll else ""
     r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-                        f"$ErrorActionPreference = 'Stop'; . '{SCRIPT}'; $excelKey = 'HKCU:\\{TOP}'; Set-ExcelList {f"'{xll}'" if xll else ''}"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+                        f"$ErrorActionPreference = 'Stop'; . '{SCRIPT}'; $excelKey = 'HKCU:\\{TOP}'; Set-ExcelList {this}"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     got = read("Options"), set(read("Add-in Manager")) if before is not None else set()
     if r.returncode or got != (after, set(left)):
         bad.append(f"{what}: {got}, not {(after, set(left))} {r.stderr[-600:]}")
