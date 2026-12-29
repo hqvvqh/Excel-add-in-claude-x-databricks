@@ -213,7 +213,7 @@ A run writes nothing when it cannot be sure of the right cell. The other tables 
 
 ## Skills
 
-A skill is a set of instructions for a task that comes back, for example how your team builds the monthly report. Skills on your computer and in your Claude account work here too. Type **/** or click the **/** button, and choose one.
+A skill is a set of instructions for a task that comes back, for example how your team builds the monthly report. Skills on your computer and in your Claude account work here too. Type **/** or click the **/** button, and choose one. This also works in the middle of a message, and you can name more than one skill.
 
 <img src="../images/skills.png" width="406" alt="The list of skills after typing a slash.">
 
@@ -251,5 +251,5 @@ This needs a Claude plan. With an Anthropic Console account it does not work, an
 | **Enter** | Send |
 | **Ctrl+V** | Add the picture or file that you copied |
 | **Shift+Enter** | New line |
-| **/** | Choose a skill |
+| **/** | Choose a skill, anywhere in your message |
 | **Esc** | Stop, or close a screen of the pane |

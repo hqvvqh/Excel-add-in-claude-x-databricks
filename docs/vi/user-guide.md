@@ -213,7 +213,7 @@ Nếu không chắc số phải vào ô nào, add-in không ghi gì vào range �
 
 ## Skill
 
-Skill là bộ hướng dẫn cho một việc lặp đi lặp lại, ví dụ cách nhóm bạn lập báo cáo tháng. Skill trên máy và skill trong tài khoản Claude của bạn đều dùng được ở đây. Gõ **/** hoặc bấm nút **/**, rồi chọn một skill.
+Skill là bộ hướng dẫn cho một việc lặp đi lặp lại, ví dụ cách nhóm bạn lập báo cáo tháng. Skill trên máy và skill trong tài khoản Claude của bạn đều dùng được ở đây. Gõ **/** hoặc bấm nút **/**, rồi chọn một skill. Đang gõ giữa câu cũng gọi được, và một tin nhắn có thể gọi nhiều skill.
 
 <img src="../images/skills.png" width="406" alt="Danh sách skill hiện ra sau khi gõ dấu gạch chéo.">
 
@@ -251,5 +251,5 @@ Tính năng này cần một gói Claude. Tài khoản Anthropic Console không 
 | **Enter** | Gửi |
 | **Ctrl+V** | Thêm ảnh hoặc file bạn vừa sao chép |
 | **Shift+Enter** | Xuống dòng |
-| **/** | Chọn skill |
+| **/** | Chọn skill, ở bất kỳ chỗ nào trong tin nhắn |
 | **Esc** | Dừng, hoặc đóng một màn hình trong khung chat |

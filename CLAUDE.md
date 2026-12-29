@@ -12,7 +12,7 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 - What Undo cannot bring back (a sheet with data, columns that other formulas use, ...) always asks, also with "Accept all edits": `safe` in `app.js`.
 - Databricks is read-only (`check_sql` in `db.py`: SELECT / WITH and such). Tokens stay in `connection.py`: they never go to the page, to Claude, or into a log.
 - Permission rules are in `Pane.gate`: deny sign-in files and the add-in's own files, read skills freely, ask for the rest.
-- A skill is only recognised when the message starts with `/name`; the Excel context goes after it.
+- Claude Code only loads a skill by itself when the message starts with `/name`; the Excel context goes after it. A `/name` further on is text, and `prompt.md` tells Claude to load it.
 - Instructions and memory travel in a `<user_settings>` block in the first message, because a resumed chat keeps its old system prompt.
 - Never open a real Remote Control session in tests (`test/serve.py` starts a stand-in).
 - Never put a real workspace address, warehouse, table name or company figure in the repo. Examples use `adb-1234567890123456.7.azuredatabricks.net` and `main.sales.orders`.

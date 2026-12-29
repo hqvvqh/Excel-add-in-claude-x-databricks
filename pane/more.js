@@ -2,16 +2,17 @@
 let caps = { skills: [], models: [] }, prefs = null, skill = null;
 const EFFORT = { low: ['Low', 'Quick answers'], medium: ['Medium', 'Balanced'], high: ['High', 'More careful'], xhigh: ['Very high', 'Slower'], max: ['Maximum', 'Slowest, most thorough'] };
 
-/* ---------- skills: type "/" or press the button ---------- */
+/* ---------- skills: type "/" anywhere in the message, or press the button ---------- */
 const Skills = (() => {
-  const box = $('skills'); let hits = [], at = 0;
-  const query = () => { const m = /^\/([^\s]*)$/.exec(input.value); return m && !skill ? m[1] : null; };
+  const box = $('skills'); let hits = [], at = 0, from = -1, to = 0, left = -1;  // from..to: the "/word" before the cursor. left: the "/" where Escape closed the menu
+  const first = () => from === 0 && !skill;  // the skill that starts the message, shown above the text. Any other one is a name in the text
   function show() {
-    const q = query();
-    if (q === null) { box.hidden = true; return; }
-    const n = XL.norm(q), rank = s => { const l = XL.norm(s.label); return l.startsWith(n) ? 0 : l.includes(n) ? 1 : XL.norm(s.text).includes(n) ? 2 : 9; };
-    hits = caps.skills.map(s => [rank(s), s]).filter(([r]) => r < 9).sort((a, b) => a[0] - b[0]).map(([, s]) => s); at = 0;
-    box.hidden = false; draw();
+    to = input.selectionStart; const m = /(?:^|\s)\/(\S*)$/.exec(input.value.slice(0, to));
+    from = m ? to - m[1].length - 1 : -1; if (from !== left) left = -1;
+    if (!m || left >= 0) { box.hidden = true; return; }
+    const n = XL.norm(m[1]), rank = s => { const l = XL.norm(s.label); return l.startsWith(n) ? 0 : l.includes(n) ? 1 : XL.norm(s.text).includes(n) ? 2 : 9; };
+    hits = caps.skills.map(s => [rank(s), s]).filter(([r]) => r < (first() ? 9 : 2)).sort((a, b) => a[0] - b[0]).map(([, s]) => s); at = 0;
+    box.hidden = !first() && !hits.length && caps.skills.length > 0; draw();  // "bills /day" is no skill
   }
   function draw() {
     const groups = new Map(); for (const s of hits) groups.set(s.source, [...(groups.get(s.source) || []), s]);
@@ -23,7 +24,11 @@ const Skills = (() => {
     mark();
   }
   const mark = () => box.querySelectorAll('.skill').forEach((b, i) => { b.ariaSelected = String(i === at); if (i === at) b.scrollIntoView({ block: 'nearest' }); });
-  function choose(s) { skill = s; input.value = ''; box.hidden = true; chip(); sync(); input.focus(); }
+  function choose(s) {
+    const twice = caps.skills.some(o => o !== s && o.label === s.label), name = '/' + (twice ? s.name : s.label) + (/^\s/.test(input.value.slice(to)) ? '' : ' ');
+    if (first()) { skill = s; chip(); input.setRangeText('', from, to, 'end'); } else input.setRangeText(name, from, to, 'end');
+    box.hidden = true; sync(); input.focus();
+  }
   function chip() {
     const c = $('skill'); c.hidden = !skill; if (!skill) return;
     const x = btn('', 'icon', () => { skill = null; chip(); sync(); input.focus(); }); x.ariaLabel = `Remove skill ${skill.label}`; x.append(icon('x'));
@@ -34,11 +39,15 @@ const Skills = (() => {
     if (box.hidden) { if (e.key === 'Backspace' && skill && !input.value) { skill = null; chip(); sync(); showQuotes(); } return false; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { at = (at + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % (hits.length || 1); mark(); }
     else if ((e.key === 'Enter' || e.key === 'Tab') && hits[at]) choose(hits[at]);
-    else if (e.key === 'Escape') { input.value = ''; box.hidden = true; sync(); }
+    else if (e.key === 'Escape') { if (to - from === input.value.length) input.value = ''; else left = from; box.hidden = true; sync(); }
     else return false;
     e.preventDefault(); e.stopPropagation(); return true;
   }
-  $('btn-skill').onclick = () => { if (!box.hidden) { input.value = ''; box.hidden = true; } else if (!skill) { input.value = '/'; show(); } sync(); input.focus(); };
+  $('btn-skill').onclick = () => {
+    const p = input.selectionEnd;
+    if (!box.hidden) { input.setRangeText('', from, to, 'end'); box.hidden = true; } else { input.setRangeText(/\S$/.test(input.value.slice(0, p)) ? ' /' : '/', p, p, 'end'); left = -1; show(); }
+    sync(); input.focus();
+  };
   input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) box.hidden = true; }, 150));
   return { show, key, chip };
 })();

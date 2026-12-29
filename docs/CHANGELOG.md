@@ -1,5 +1,10 @@
 # What is new
 
+## 2.7.1
+
+- **Skills anywhere in your message:** type **/** while you write, and the list opens there too. Name more than one skill if you need them.
+- **The / button keeps your text:** it used to empty the message box.
+
 ## 2.7.0
 
 - **Use another open file:** open the pane in two or more workbooks, and Claude can read the others while you stay in your report. Compare them, look something up, or bring cells over.
