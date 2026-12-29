@@ -243,6 +243,12 @@ if sys.platform == "win32":  # update.ps1 itself
         update.clear()
         until("cancelled", lambda: not update.works())
     check("cancelled", files(), OLD | {"server/old.py": "only in the old version"})
+    update.WORK.mkdir(exist_ok=True)
+    update.STATE.write_text('{"state": "waiting"}')
+    reading = update.STATE.open("rb")
+    threading.Timer(0.2, reading.close).start()
+    update.clear()
+    check("cancelled while update.ps1 reads the state", update.WORK.exists(), False)
 
 server.shutdown()
 shutil.rmtree(TEMP, ignore_errors=True)

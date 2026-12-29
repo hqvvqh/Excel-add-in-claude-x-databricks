@@ -14,6 +14,7 @@ first = [[sys.executable, f"test_{t}.py"] for t in ("db", "docs", "explain", "fi
 then = [[sys.executable, "test_connect.py"]] + ([[node, "fill_test.js", "addin"]] if node and shutil.which("dotnet") else [])
 last = [[node, "pane_test.js"]] if playwright else []  # signs in on the same ports as test_connect.py
 failed = 0
+sys.stdout.reconfigure(encoding="utf-8")  # what a test says can have letters that a log on Windows does not know
 for group in (first + then, last):
     running = [(c, time.time(), subprocess.Popen(c, cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=env)) for c in group]
     for command, start, p in running:

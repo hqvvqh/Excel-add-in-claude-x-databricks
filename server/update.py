@@ -156,7 +156,11 @@ def clear():
     global doing
     if state().get("state") in ("waiting", "done", "failed"):
         doing = {}
-        STATE.unlink(missing_ok=True)
+        for _ in range(20):
+            with contextlib.suppress(PermissionError):  # update.ps1 is reading it at this moment
+                STATE.unlink(missing_ok=True)
+                break
+            time.sleep(0.05)
         shutil.rmtree(WORK, ignore_errors=True)
 
 
