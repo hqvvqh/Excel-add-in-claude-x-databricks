@@ -97,6 +97,23 @@ async def check():
                 continue
             raise AssertionError(bad)
 
+    # a picture of a sheet or an attached file is twice in a message of Claude Code, and may not end the chat
+    class Client:
+        def __init__(self, options):
+            self.options = options
+
+        async def connect(self):
+            pass
+
+        async def get_server_info(self):
+            return {}
+
+    async def nothing(**m):
+        pass
+    main.ClaudeSDKClient, main.claude_path, pane.send = Client, lambda: "claude", nothing
+    await pane.connect()
+    assert pane.client.options.max_buffer_size > 2 * main.FILE_MAX * 4 / 3, pane.client.options.max_buffer_size
+
     # an old chat: files come back with the message, and what is not from the user stays out
     say = lambda kind, content: type("Message", (), {"type": kind, "message": {"content": content}})
     about = '<excel_context>{"attachments": [{"name": "a.png", "path": "C:\\\\x\\\\attachments\\\\ab12\\\\a.png"}]}</excel_context>'

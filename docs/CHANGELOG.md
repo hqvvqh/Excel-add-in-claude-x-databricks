@@ -1,5 +1,9 @@
 # What is new
 
+## 2.7.2
+
+- **Large pictures no longer stop an answer:** Claude looks at a picture of the sheet to check its work. When that was large, the answer ended with "Failed to decode JSON" and you had to click **Retry**.
+
 ## 2.7.1
 
 - **Skills anywhere in your message:** type **/** while you write, and the list opens there too. Name more than one skill if you need them.

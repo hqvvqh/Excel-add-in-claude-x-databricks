@@ -681,6 +681,8 @@ class Pane:
             plugins=[{"type": "local", "path": str(p)} for p in PLUGINS],
             can_use_tool=self.on_permission,
             hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[self.gate])]},
+            # Claude Code sends a picture or file twice in one message. The SDK takes 1 MB and ends the chat above that; twice FILE_MAX as base64 fits in this
+            max_buffer_size=100 * 2**20,
             include_partial_messages=True))
         await self.client.connect()
         self.session_id = resume
