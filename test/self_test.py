@@ -51,7 +51,7 @@ def file(name, result):
 
 
 if not any(name.startswith("OPEN") and "Claude x Databricks.xll" in str(v) for name, v in values(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Office\16.0\Excel\Options").items()):
-    raise SystemExit("The add-in is not in Excel yet. Double-click Install.cmd, follow its last steps (File > Options > Add-ins), close Excel, then run this again.")
+    raise SystemExit("The add-in is not in Excel yet. Double-click Install.cmd, close Excel, then run this again.")
 if excel.targets():
     raise SystemExit("The Excel of an earlier test is still open. Close it, then run this again.")
 

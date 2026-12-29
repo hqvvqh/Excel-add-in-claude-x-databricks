@@ -71,11 +71,10 @@ Some things to ask:
 
 ## Install
 
-Three steps, about 10 minutes. [The guide with pictures](docs/en/install.md) shows each click.
+Two steps, about 10 minutes. [The guide with pictures](docs/en/install.md) shows each click.
 
 1. **Unpack.** [Download the ZIP file](../../releases/latest/download/Claude-x-Databricks.zip). Right-click it, choose **Properties**, tick **Unblock**, click **OK**. Then right-click it again, choose **Extract All...** and pick a folder where it can stay.
-2. **Install.** Open the new folder and double-click **Install**.
-3. **Add it to Excel.** In Excel, go to **File > Options > Add-ins > Go... > Browse...**, press **Ctrl+V** and **Enter**, then click **OK**. The **Claude x Databricks** button is now on the Home tab.
+2. **Install.** Open the new folder and double-click **Install**. When it is ready, the **Claude x Databricks** button is on the Home tab of Excel.
 
 ## Two ways to connect to Databricks
 

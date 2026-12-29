@@ -54,15 +54,22 @@ Install Python 3.13 (64-bit) from [python.org](https://www.python.org/downloads/
 ## The buttons and the pane
 
 **The buttons are not on the Home tab**<br>
-Go to **File > Options > Add-ins > Go...**
+Close Excel and double-click **Install** in the folder of the add-in again. Still no buttons? Then look in the list of Excel:
 
-- **Claude x Databricks** is not in the list: do [step 3](install.md#3-add-it-to-excel) again.
-- It is in the list without a tick: tick it and click **OK**.
-- It has a tick, but there are no buttons: remove the tick, click **OK**, open the list again and set the tick.
-- Still nothing? In **File > Options > Add-ins**, choose **Disabled Items** next to **Manage** and click **Go...**. If the add-in is there, enable it.
+1. Go to **File > Options > Add-ins**. At the bottom, next to **Excel Add-ins**, click **Go...**
+
+   <img src="../images/options.png" width="692" alt="The options of Excel. 1: Add-ins. 2: the button Go.">
+
+2. **Claude x Databricks** is not in the list: click **Browse...** and choose the file **Claude x Databricks** in the folder of the add-in. For a 32-bit Excel, take the one in `addin\x86`. Does Excel ask to copy the file to its own folder? Click **No**.
+3. It is in the list without a tick: tick it and click **OK**.
+
+   <img src="../images/addins.png" width="424" alt="The list of add-ins. 1: Browse. 2: Claude x Databricks has a tick. 3: OK.">
+
+4. It has a tick, but there are no buttons: remove the tick, click **OK**, open the list again and set the tick.
+5. Still nothing? In **File > Options > Add-ins**, choose **Disabled Items** next to **Manage** and click **Go...**. If the add-in is there, enable it.
 
 **"The file format and extension don't match", or Excel cannot open the add-in**<br>
-Double-click **Install** again. It unblocks the files and shows the path that fits your Excel: a 32-bit Excel needs another file than a 64-bit one. Use exactly that path in step 3.
+Close Excel and double-click **Install** again. It unblocks the files and gives your Excel the right one: a 32-bit Excel needs another file than a 64-bit one.
 
 **The pane says that the assistant is not installed or was not found**<br>
 The folder of the add-in was moved or deleted. Put it back, or download it again, and double-click **Install**.

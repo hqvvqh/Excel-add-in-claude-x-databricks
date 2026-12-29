@@ -2,6 +2,7 @@
 param([switch]$StartWithWindows)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
+. (Join-Path $PSScriptRoot 'excel.ps1')
 trap {  # no window possible on this computer: the plain text does the same
     if ($run.process) { taskkill /T /F /PID $run.process.Id | Out-Null }
     Start-Process (Join-Path $root 'Install.cmd') "-Text $(if ($StartWithWindows) { '-StartWithWindows' })"
@@ -45,14 +46,6 @@ $window = [Windows.Markup.XamlReader]::Parse(@'
       <DockPanel><TextBlock x:Name="Clock" DockPanel.Dock="Right" Foreground="#6E6C65"/><TextBlock x:Name="Note" Foreground="#6E6C65" TextTrimming="CharacterEllipsis"/></DockPanel>
     </StackPanel>
     <Border x:Name="Trouble" Background="#F9E8E4" CornerRadius="8" Padding="14,11" Margin="0,16,0,0"><TextBlock x:Name="Reason" Foreground="#A33A2C" TextWrapping="Wrap" LineHeight="21"/></Border>
-    <StackPanel x:Name="Todo" Margin="0,14,0,0">
-      <TextBlock x:Name="Old" TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,10" Foreground="#A84B2B">Excel still has this add-in from another folder. Untick that one first, in the list of step 1. If Excel asks to replace it or to delete it from the list, click Yes.</TextBlock>
-      <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,10">1.  In Excel: <Bold>File &gt; Options &gt; Add-ins</Bold>. At the bottom, next to Excel Add-ins, click <Bold>Go...</Bold></TextBlock>
-      <TextBlock TextWrapping="Wrap" LineHeight="21">2.  Click <Bold>Browse...</Bold>, press <Bold>Ctrl+V</Bold> and then <Bold>Enter</Bold>. This path is already copied:</TextBlock>
-      <DockPanel Margin="20,6,0,10"><Button x:Name="Copy" DockPanel.Dock="Right" Padding="12,5">Copy again</Button>
-        <TextBox x:Name="Path" IsReadOnly="True" Background="#F0EEE6" BorderThickness="0" Padding="8,6" FontSize="12.5" VerticalContentAlignment="Center"/></DockPanel>
-      <TextBlock TextWrapping="Wrap" LineHeight="21">3.  Click <Bold>OK</Bold>. Claude x Databricks is now on the <Bold>Home</Bold> tab, and stays there.</TextBlock>
-    </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
       <Button x:Name="Other"/><Button x:Name="Main" Background="#C6613F" BorderBrush="#C6613F" Foreground="#FFFFFF"/>
     </StackPanel>
@@ -60,7 +53,7 @@ $window = [Windows.Markup.XamlReader]::Parse(@'
 </Window>
 '@)
 $ui = @{}
-foreach ($name in 'Head', 'Text', 'Work', 'Steps', 'Bar', 'Clock', 'Note', 'Trouble', 'Reason', 'Todo', 'Old', 'Copy', 'Path', 'Other', 'Main') { $ui[$name] = $window.FindName($name) }
+foreach ($name in 'Head', 'Text', 'Work', 'Steps', 'Bar', 'Clock', 'Note', 'Trouble', 'Reason', 'Other', 'Main') { $ui[$name] = $window.FindName($name) }
 $window.Icon = [Windows.Media.Imaging.BitmapFrame]::Create([Uri](Join-Path $root 'pane\icons\app.ico'))
 
 # The steps of install.ps1. from: where the step starts on the bar. usual: how many seconds it takes
@@ -91,7 +84,7 @@ function Set-Step($n, $mark) {  # $mark: the sign of step $n itself; the steps b
 
 function Show-Page($head, $text, $parts, $main, $doMain, $other, $doOther) {
     $ui.Head.Text = $head; $ui.Text.Text = $text
-    foreach ($p in 'Work', 'Trouble', 'Todo', 'Old') { $ui[$p].Visibility = if ($p -in $parts) { 'Visible' } else { 'Collapsed' } }
+    foreach ($p in 'Work', 'Trouble') { $ui[$p].Visibility = if ($p -in $parts) { 'Visible' } else { 'Collapsed' } }
     $ui.Main.Content = $main; $ui.Main.Visibility = if ($main) { 'Visible' } else { 'Collapsed' }
     $ui.Other.Content = $other
     $button.main = $doMain; $button.other = $doOther
@@ -119,26 +112,26 @@ function Show-Error($text) {
     Show-Page 'The setup is not finished' 'Nothing in Excel has changed. You can try again as often as you like.' 'Work', 'Trouble' 'Try again' { Start-Setup } 'Show details' { Start-Process notepad "`"$log`"" }
 }
 
-function Copy-Path { try { [Windows.Clipboard]::SetText($ui.Path.Text) } catch { } }  # another program can hold the clipboard
-
-function Open-Excel {
-    try { Start-Process excel } catch { return }
-    # the steps stay in sight, next to Excel
-    $window.Topmost = $true
-    $window.Left = [Windows.SystemParameters]::WorkArea.Right - $window.ActualWidth - 12
-    $window.Top = [Windows.SystemParameters]::WorkArea.Bottom - $window.ActualHeight - 12
-}
-
-function Show-Done($kind, $xll) {
+function Show-Done($how, $xll) {
     $window.TaskbarItemInfo.ProgressState = 'None'
-    $excel = if (-not $run.note) { 'Open Excel' }
-    if ($kind -eq 'added') {
-        Show-Page 'Excel Add-in: Claude x Databricks is ready' 'Close Excel if it is open, and open it again. Claude x Databricks is on the Home tab.' @() $excel { Open-Excel; $window.Close() } 'Close' { $window.Close() }
-    } else {
-        $ui.Path.Text = $xll; Copy-Path
-        Show-Page 'Almost ready: add it to Excel' "You do this only once. $($run.note)" $(if ($kind -eq 'other') { 'Todo', 'Old' } else { 'Todo' }) $excel { Open-Excel } 'Close' { $window.Close() }
+    $run.wait = if ($how -eq 'close') { $xll }
+    $excel = if (-not $run.note -and $how -ne 'open') { 'Open Excel' }
+    $where = 'The button Claude x Databricks is on the right of the Home tab.'
+    if ($run.wait) { Show-Page 'Almost ready: close Excel' '' @() $null $null 'Cancel' { $window.Close() } }
+    else {
+        $text = if ($how -eq 'added') { "Close Excel if it is open, and open it again. $where" } elseif ($how -eq 'open') { 'Go to Excel. The button Claude x Databricks is now on the right of the Home tab.' } else { "Open a workbook in Excel. $where" }
+        Show-Page 'Excel Add-in: Claude x Databricks is ready' "$text $($run.note)" @() $excel { try { Start-Process excel } catch { }; $window.Close() } 'Close' { $window.Close() }
     }
     $window.WindowState = 'Normal'; [void]$window.Activate()
+}
+
+function Wait-Excel {  # until the program is gone, because Excel writes its list at the very end. One that hangs without a window gets 30 seconds
+    $open = @(Get-OpenExcel)
+    $ui.Text.Text = if ($open) { 'Save your work and close all windows of Excel. The setup then adds Claude x Databricks by itself.' } else { 'One moment: Excel is still closing.' }
+    if ($open) { $run.excel = $open; $run.closed = [Diagnostics.Stopwatch]::StartNew(); return }
+    if (($run.excel | Where-Object { Get-Process -Id $_.Id -ErrorAction SilentlyContinue }) -and $run.closed.Elapsed.TotalSeconds -lt 30) { return }
+    Set-ExcelList $run.wait
+    Show-Done 'ready'
 }
 
 function Read-Line($line) {
@@ -173,6 +166,7 @@ $watcher = [powershell]::Create().AddScript({
 }).AddArgument($uv).AddArgument($root)
 
 function Update-Window {
+    if ($run.wait) { Wait-Excel; return }
     if (-not $run.process -or $run.end) { return }
     $ended = $run.process.HasExited  # before the last read, so that no line gets lost
     $lines = ($run.rest + $run.reader.ReadToEnd()) -split '\r?\n'
@@ -194,12 +188,11 @@ function Update-Window {
 
 $ui.Main.Add_Click({ & $button.main })
 $ui.Other.Add_Click({ & $button.other })
-$ui.Copy.Add_Click({ Copy-Path })
 $timer = New-Object Windows.Threading.DispatcherTimer -Property @{ Interval = [TimeSpan]::FromMilliseconds(100) }
 $timer.Add_Tick({ Update-Window })
 $window.Add_ContentRendered({ $window.WindowState = 'Normal'; [void]$window.Activate(); [void]$watcher.BeginInvoke(); Start-Setup; $timer.Start() })
 $window.Add_Closing({
-    if ($run.end -or $run.process.HasExited) { return }
+    if (-not $run.wait -and ($run.end -or $run.process.HasExited)) { return }
     $answer = [Windows.MessageBox]::Show($window, 'Stop the setup? You can start it again at any time.', $window.Title, 'YesNo', 'Question')
     if ($answer -ne 'Yes') { $_.Cancel = $true }
     elseif (-not $run.process.HasExited) { taskkill /T /F /PID $run.process.Id | Out-Null }

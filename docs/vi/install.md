@@ -33,27 +33,16 @@ Mất khoảng 10 phút và chỉ làm một lần. Bạn không cần quyền a
    ![Trái: thư mục có file Install. Phải: cửa sổ cài đặt, có bốn bước và một thanh cho thấy tiến độ.](../images/install.png)
 
 2. Trợ lý chạy bằng Python, một chương trình miễn phí. Nếu máy chưa có, cửa sổ sẽ hỏi để cài cho riêng bạn: bấm **Install Python**.
-3. Đợi đến khi thấy chữ **Almost ready**. Lần đầu mất 1 đến 3 phút, mạng chậm thì lâu hơn. Cứ để cửa sổ mở, vì trong đó có luôn bước tiếp theo.
-
-## 3. Thêm vào Excel
-
-Bước này cũng chỉ làm một lần.
-
-1. Mở Excel, vào **File > Options > Add-ins**. Ở dưới cùng, cạnh **Excel Add-ins**, bấm **Go...**
-
-   <img src="../images/options.png" width="692" alt="Cửa sổ Options của Excel. 1: Add-ins. 2: nút Go.">
-
-2. Bấm **Browse...**. Nhấn **Ctrl+V**: bộ cài đã chép sẵn đúng đường dẫn. Nhấn **Enter**.<br>
-   Excel hỏi có chép file vào thư mục riêng của nó không? Bấm **No**.
-3. **Claude x Databricks** đã có trong danh sách và được đánh dấu. Bấm **OK**.
-
-   <img src="../images/addins.png" width="424" alt="Danh sách add-in. 1: Browse. 2: Claude x Databricks đã được đánh dấu. 3: OK.">
-
-Một nút mới nằm bên phải thẻ **Home**. Hôm sau mở lại Excel, nút vẫn ở đó.
+3. Đợi đến khi cửa sổ báo add-in đã sẵn sàng (**is ready**). Lần đầu mất 1 đến 3 phút, mạng chậm thì lâu hơn.
+4. Bấm **Open Excel** và mở một file. Một nút mới nằm bên phải thẻ **Home**. Hôm sau mở lại Excel, nút vẫn ở đó.
 
 ![Thẻ Home của Excel. Nhóm mới Claude có một nút, Claude x Databricks, với mũi tên nhỏ.](../images/ribbon.png)
 
-## 4. Mở lần đầu
+Excel đang mở sẵn khi cài? Nút sẽ tự hiện ra trong đó. Đôi khi cửa sổ nhờ bạn đóng Excel trước: hãy lưu file rồi đóng, phần còn lại bộ cài tự làm.
+
+Không thấy nút? Xem [không thấy các nút trên thẻ Home](faq.md#nút-bấm-và-khung-chat).
+
+## 3. Mở lần đầu
 
 1. Mở một file Excel và bấm **Claude x Databricks**. Khung chat mở ra ở bên phải. Lần đầu tiên có thể mất nửa phút.
 2. Khung chat giúp bạn hai việc: cài **Claude Code**, chương trình của Anthropic mà trợ lý cần để chạy, và đăng nhập Claude trong trình duyệt. Nếu bạn đang dùng Claude Code rồi thì không phải làm bước này.
@@ -85,8 +74,7 @@ Không muốn chờ? Bấm **What is new**, rồi bấm **Update now**. Mất kh
 
 ## Gỡ bỏ
 
-1. Bấm đúp vào **Uninstall** trong thư mục.
-2. Trong Excel, vào **File > Options > Add-ins > Go...** và bỏ dấu ở **Claude x Databricks**.
-3. Đóng Excel và xóa thư mục. Cài đặt và thông tin đăng nhập Databricks của bạn cũng mất theo. Các file Excel của bạn không đổi.
+1. Bấm đúp vào **Uninstall** trong thư mục. Nút trong Excel cũng được gỡ luôn, và bạn sẽ được nhờ đóng Excel để làm việc này.
+2. Xóa thư mục. Cài đặt và thông tin đăng nhập Databricks của bạn cũng mất theo. Các file Excel của bạn giữ nguyên.
 
 Claude Code vẫn còn trên máy, vì có thể chương trình khác đang dùng. [Cách gỡ Claude Code](https://code.claude.com/docs/en/setup#uninstall-claude-code) (tiếng Anh)

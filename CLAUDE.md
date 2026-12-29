@@ -35,6 +35,7 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 - `FormatConditions`: reading `DupeUnique` on a sheet that is not in front crashes Excel. The formulas of colour rules and checks are relative to the active cell and in the user's own separators, so `Objects.At` selects the first cell meanwhile and `English` / `Own` translate.
 - The arrow of a dropdown in a cell is in `Worksheet.Shapes` once its cell was selected, and refuses to say where it is (`IsArrow`).
 - A pivot filter that is set while `ManualUpdate` is on stays empty on a sheet that is not in front.
+- Excel loads the add-ins in the registry values `OPEN`, `OPEN1`, ... and stops at the first number that is missing. When it closes it can write that list again and drop what was added meanwhile, sometimes up to half a minute after its window is gone. So the setup adds the .xll through `AddIns` of the open Excel, or waits until the program is gone (`setup/excel.ps1`). An update never does this: the user can have taken the tick away.
 - Excel remembers the shortcuts of Office.js add-ins in `%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\AggregatedCache`, and they win over the .xll, also when that add-in is gone.
 
 ## What others found, and the .xll allows for

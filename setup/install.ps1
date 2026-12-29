@@ -126,15 +126,14 @@ if (-not $ok) { Stop-Setup "The assistant did not answer. $why`nThe reason may b
 $now = Get-Listener
 if ($now -and -not "$($now.CommandLine)".Contains($main)) { Stop-Setup "The assistant of another folder started again and answers instead of this one. Close Excel, then $again." }
 
-$added = @((Get-ItemProperty 'HKCU:\Software\Microsoft\Office\16.0\Excel\Options' -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { $_.Name -like 'OPEN*' -and "$($_.Value)" -like '*Claude x Databricks.xll*' })
-$others = @($added | Where-Object { -not "$($_.Value)".Contains($xll) })
-if ($Window) { Write-Host "@done $(if ($others) { 'other' } elseif ($added) { 'added' } else { 'new' }) $xll"; return }
-Write-Host ''
-if ($added -and -not $others) { Write-Host 'Done. Close Excel if it is open, and open it again: "Claude x Databricks" is on the Home tab.' -ForegroundColor Green; return }
-Write-Host 'Done. Now add it to Excel. You do this only once:' -ForegroundColor Green
-if ($others) { Write-Host '  0. Excel still has this add-in from another folder. Untick that one in the list of step 1 first. If Excel asks to replace it or to delete it from the list, click Yes.' -ForegroundColor Yellow }
-Write-Host '  1. In Excel: File > Options > Add-ins. At the bottom, next to "Excel Add-ins", click Go...'
-Write-Host '  2. Click Browse..., paste this path and press Enter:'
-Write-Host "     $xll" -ForegroundColor Cyan
-Write-Host '  3. Click OK. "Claude x Databricks" is now on the Home tab, and stays there.'
-try { Set-Clipboard $xll; Write-Host '     (The path is already copied: press Ctrl+V.)' } catch { }
+# Into the list of Excel. Not after an update: then the user can have taken the tick away. window.ps1 has a text for each of these words
+. (Join-Path $PSScriptRoot 'excel.ps1')
+$list = @(Get-ExcelList) -like '*\Claude x Databricks.xll*'
+$how = if ($env:CLAUDE_X_DATABRICKS_UPDATE -or "$list" -eq "/R `"$xll`"") { 'added' }
+       elseif (-not (Get-OpenExcel)) { 'ready' }
+       elseif (-not $list -and (Add-ToOpenExcel $xll)) { 'open' }
+       else { 'close' }
+if ($how -in 'ready', 'open') { Set-ExcelList $xll }
+if ($Window) { Write-Host "@done $how $xll"; return }
+if ($how -eq 'close') { Stop-Setup "Almost done: save your work and close Excel, then $again." }
+Write-Host "`nDone. $(if ($how -eq 'added') { 'Close Excel if it is open, and open it again.' } elseif ($how -eq 'ready') { 'Open a workbook in Excel.' }) `"Claude x Databricks`" is on the right of the Home tab." -ForegroundColor Green

@@ -1,5 +1,10 @@
 # What is new
 
+## 2.8.0
+
+- **Installing is one step shorter:** the setup puts the add-in in Excel by itself. No more **Options**, **Browse** and pasting a path: when the setup is ready, the button is on the Home tab. If Excel is open, it appears there at once.
+- **Uninstall takes it out of Excel too.**
+
 ## 2.7.2
 
 - **Large pictures no longer stop an answer:** Claude looks at a picture of the sheet to check its work. When that was large, the answer ended with "Failed to decode JSON" and you had to click **Retry**.

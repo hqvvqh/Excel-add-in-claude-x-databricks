@@ -54,15 +54,22 @@ Cài Python 3.13 (64-bit) từ [python.org](https://www.python.org/downloads/win
 ## Nút bấm và khung chat
 
 **Không thấy các nút trên thẻ Home**<br>
-Vào **File > Options > Add-ins > Go...**
+Đóng Excel và bấm đúp vào **Install** trong thư mục của add-in lần nữa. Vẫn không có nút? Hãy xem trong danh sách của Excel:
 
-- Không có **Claude x Databricks** trong danh sách: làm lại [bước 3](install.md#3-thêm-vào-excel).
-- Có trong danh sách nhưng chưa được đánh dấu: đánh dấu rồi bấm **OK**.
-- Đã đánh dấu mà vẫn không có nút: bỏ dấu, bấm **OK**, mở lại danh sách và đánh dấu lại.
-- Vẫn không được? Trong **File > Options > Add-ins**, ở ô **Manage** chọn **Disabled Items** rồi bấm **Go...**. Nếu thấy add-in ở đó, hãy bật lại.
+1. Vào **File > Options > Add-ins**. Ở dưới cùng, cạnh **Excel Add-ins**, bấm **Go...**
+
+   <img src="../images/options.png" width="692" alt="Cửa sổ Options của Excel. 1: Add-ins. 2: nút Go.">
+
+2. Không có **Claude x Databricks** trong danh sách: bấm **Browse...** và chọn file **Claude x Databricks** trong thư mục của add-in. Với Excel 32-bit, chọn file trong `addin\x86`. Excel hỏi có chép file vào thư mục riêng của nó không? Bấm **No**.
+3. Có trong danh sách nhưng chưa được đánh dấu: đánh dấu rồi bấm **OK**.
+
+   <img src="../images/addins.png" width="424" alt="Danh sách add-in. 1: Browse. 2: Claude x Databricks đã được đánh dấu. 3: OK.">
+
+4. Đã đánh dấu mà vẫn không có nút: bỏ dấu, bấm **OK**, mở lại danh sách và đánh dấu lại.
+5. Vẫn không được? Trong **File > Options > Add-ins**, ở ô **Manage** chọn **Disabled Items** rồi bấm **Go...**. Nếu thấy add-in ở đó, hãy bật lại.
 
 **"The file format and extension don't match", hoặc Excel không mở được add-in**<br>
-Bấm đúp vào **Install** lần nữa. Bộ cài sẽ gỡ chặn các file và chỉ ra đường dẫn đúng cho Excel của bạn: Excel 32-bit cần file khác với Excel 64-bit. Ở bước 3, hãy dùng đúng đường dẫn đó.
+Đóng Excel và bấm đúp vào **Install** lần nữa. Bộ cài sẽ gỡ chặn các file và chọn đúng file cho Excel của bạn: Excel 32-bit cần file khác với Excel 64-bit.
 
 **Khung chat báo trợ lý chưa được cài hoặc không tìm thấy**<br>
 Thư mục của add-in đã bị di chuyển hoặc xóa. Đặt lại chỗ cũ, hoặc tải lại, rồi bấm đúp vào **Install**.
