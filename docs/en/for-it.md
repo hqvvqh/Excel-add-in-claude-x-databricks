@@ -76,7 +76,7 @@ Every request carries the name `Claude-x-Databricks` in its user agent. Only sta
 - **Not for computers that several people use at the same time** (Remote Desktop Services, Citrix). Port 47831 is shared by everyone on such a computer.
 - **What users send to Claude** falls under your agreement with Anthropic, or, with a personal plan, under the user's own. For work with company data, a Team or Enterprise plan is the better choice.
 
-Each user signs in to Claude with an account of their own. Do not share one.
+Each user signs in to Claude with an account of their own. Do not share one. A user can add more accounts of their own, for example a personal plan next to the one of your company, and go on with a chat there. The chat then goes to that account too, with the data in it. You want to allow only your own organization? Set `forceLoginOrgUUID` for Claude Code, in a managed settings file or an MDM policy: it then refuses an account of claude.ai from any other one. See [Authentication](https://code.claude.com/docs/en/authentication) in its documentation.
 
 Settings that you enforce for Claude Code ([managed settings](https://code.claude.com/docs/en/managed-settings)) hold here too, because it is the same program.
 

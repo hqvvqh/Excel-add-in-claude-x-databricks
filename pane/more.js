@@ -91,7 +91,7 @@ const Settings = (() => {
   const page = $('settings');
   let used = null, kept = '';
   const row = (title, text, ...kids) => el('section', '', el('h2', '', title), text ? el('p', '', text) : null, ...kids);
-  function open() { page.hidden = false; used = null; kept = ''; draw(); send({ t: 'usage' }); page.querySelector('.icon').focus(); }
+  function open() { page.hidden = false; used = null; kept = ''; Accounts.look(); draw(); send({ t: 'usage' }); page.querySelector('.icon').focus(); }
   const close = () => { page.hidden = true; $('btn-settings').focus(); };
   function draw() {
     if (!prefs) return;
@@ -107,8 +107,9 @@ const Settings = (() => {
     const connect = el('input'); connect.type = 'checkbox'; connect.checked = prefs.connectors; connect.onchange = () => setPrefs({ connectors: connect.checked });
     const told = el('input'); told.type = 'checkbox'; told.checked = prefs.notify; told.onchange = () => setPrefs({ notify: told.checked });
     const across = el('input'); across.type = 'checkbox'; across.checked = prefs.files; across.onchange = () => setPrefs({ files: across.checked });
-    page.replaceChildren(el('div', 'data-head', el('h1', '', 'Settings'), x),
+    const parts = [el('div', 'data-head', el('h1', '', 'Settings'), x),
       row('Version', ...Update.row()),
+      Accounts.section(),
       row('Databricks', Dbx.ready() ? `Connected: ${Dbx.where()}.` : 'Not connected. Auto tables and questions about your company’s data need it.', btn(Dbx.ready() ? 'Change connection' : 'Connect to Databricks', 'btn', () => Dbx.open(null, 'btn-settings'))),
       Computer.section(),
       row('Instructions', 'Followed in every chat, in every workbook on this computer.', say, keep),
@@ -122,7 +123,9 @@ const Settings = (() => {
       row('Other open workbooks', '', el('label', 'tick', across, el('span', '', 'Let Claude read my other open workbooks', el('small', '', 'Only those where this pane is open too. It changes nothing there.')))),
       row('Connectors', '', el('label', 'tick', connect, el('span', '', 'Use the connectors of my Claude account', el('small', '', 'Chats start slower. Claude asks before it uses one.')))),
       row('Remote Control', 'Continue this chat from the Claude app on your phone or from claude.ai/code. Excel and this pane must stay open.', btn('Continue on my phone', 'btn', () => { if (busy) return toast('Wait for the current request to finish first'); send({ t: 'remote', on: true }); close(); tab('chat'); toast('Opening a Claude Code window…'); })),
-      row('This chat', used == null ? '' : `${Math.round(used)}% of the memory of this chat is in use.`, btn('Summarise to free space', 'btn', () => { if (busy || !session) return toast(busy ? 'Wait for the current request to finish first' : 'This chat is still empty'); close(); tab('chat'); compact(); })));
+      row('This chat', used == null ? '' : `${Math.round(used)}% of the memory of this chat is in use.`, btn('Summarise to free space', 'btn', () => { if (busy || !session) return toast(busy ? 'Wait for the current request to finish first' : 'This chat is still empty'); close(); tab('chat'); compact(); }))];
+    const at = document.activeElement; page.replaceChildren(...parts);
+    if (page.contains(at)) at.focus();  // in a part that stays: the accounts, or this computer
   }
   on.usage = m => { used = m.percent; if (!page.hidden && !page.contains(document.activeElement?.closest('textarea, input'))) draw(); };
   $('btn-settings').onclick = open;

@@ -74,7 +74,7 @@ You do not want to wait? Click **What is new**, then **Update now**. It takes ab
 
 ## Remove it
 
-1. Double-click **Uninstall** in the folder. It also takes the button out of Excel, and asks you to close Excel for that.
+1. Double-click **Uninstall** in the folder. It also takes the button out of Excel, and asks you to close Excel for that. Claude accounts that you added in the pane are signed out.
 2. Delete the folder. Your settings and your sign-in to Databricks go with it. Your workbooks stay as they are.
 
 Claude Code stays on your computer, because other programs may use it. [How to remove Claude Code](https://code.claude.com/docs/en/setup#uninstall-claude-code)

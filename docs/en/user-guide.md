@@ -261,13 +261,41 @@ A skill is a set of instructions for a task that comes back, for example how you
 
 You want to make your own? [What are skills](https://support.claude.com/en/articles/12512176-what-are-skills)
 
+## Usage and accounts
+
+Every Claude plan has a limit for 5 hours and one for a week. The small ring below the message box shows how much of the fullest one is used: grey, amber from 80%, and red when it is full. Click it to see each limit and when it starts again.
+
+<img src="../images/usage.png" width="1118" alt="1: the ring opens a list with the limits of the Team plan and the button Switch at the Pro plan. 2: a card says that the Team plan has reached its 5-hour limit, and offers to continue with the Pro plan. 3: the chat is on the Pro plan, and Claude works on the third of five tasks.">
+
+**Is a limit reached while Claude works?** What is in your workbook stays. Wait until the limit starts again, or click **Continue with …** if you have another plan or account of your own. Claude goes on where it stopped, in the same chat.
+
+You can also change before that: click the ring, then **Switch**. The account that you choose answers in every workbook from then on. An answer that Claude is working on is finished first.
+
+### Add an account
+
+1. Click the ring, then **Add an account**. It is also in **Settings > Claude accounts**.
+2. Your browser opens. Sign in on the website of Claude. Do you have two plans with one email, such as Pro and Team? Choose the plan there. The website keeps you signed in to the account that you used last: sign out there first if you want another one.
+3. Go back to Excel. The account is in the list, and you decide when to switch.
+
+Your chats, skills, instructions and memory are the same for each account. Connectors are not: they belong to the account. The account that goes on with a chat gets what is in that chat, so ask yourself whether data of your company may go to a personal plan.
+
+### Sign out or remove an account
+
+Go to **Settings > Claude accounts**.
+
+- **Sign out:** the account stays in the list, and you can sign in again there.
+- **Remove:** it is signed out and leaves the list.
+
+Your chats stay, and go on with the next account that is signed in. The first account is the one of Claude Code itself: signing it out also signs you out of Claude Code in your terminal and in VS Code.
+
 ## Settings
 
-<img src="../images/settings.png" width="406" alt="The settings: Version, Databricks, Instructions and Memory.">
+<img src="../images/settings.png" width="762" alt="The settings. 1: Version and Claude accounts. 2: Databricks, Instructions, Memory, and Commands and files.">
 
 | Setting | What it is for |
 |---|---|
 | **Version** | Which version you have. New ones [install by themselves](install.md#update-to-a-new-version) |
+| **Claude accounts** | Which account answers, how much of it is used, [adding one, signing out](#usage-and-accounts) |
 | **Databricks** | Your [connection](connect-databricks.md) |
 | **Instructions** | What Claude should always keep in mind: units, definitions, style, language |
 | **Memory** | Single facts. In the chat you can also say *remember that our budget year starts in April* |
@@ -285,7 +313,7 @@ You choose the **model** and the **effort** below the message box. **Default** a
 
 Click **Continue on my phone**, then open the Claude app and choose **Claude x Databricks**. Leave Excel and the pane open on your computer: the work happens there. Click **Bring it back here** when you are done.
 
-This needs a Claude plan. With an Anthropic Console account it does not work, and in a company an owner of the Claude account may have to switch it on.
+Sign in to the Claude app with the account that is in use here. This needs a Claude plan. With an Anthropic Console account it does not work, and in a company an owner of the Claude account may have to switch it on.
 
 ## Shortcuts
 

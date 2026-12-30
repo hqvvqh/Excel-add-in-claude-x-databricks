@@ -11,15 +11,18 @@ import uvicorn
 import websockets
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "server"))
+import accounts
+WORK = Path(tempfile.mkdtemp())
+accounts.PLACE = WORK / "accounts"
 import main
 
 PORT, OWN = 47838, f"localhost:{main.PORT}"
-WORK = Path(tempfile.mkdtemp())
 LOGIN = """import sys
 print('Opening browser to sign in\\u2026\\nIf the browser did not open, visit: https://claude.example/cai/oauth/authorize?code=true&state=a', flush=True)
 print('Paste code here if prompted > ', end='', flush=True)
 if sys.stdin.readline().strip() != 'good#code': sys.exit(print('Login failed: That code was not accepted.') or 1)
 open(sys.argv[1], 'w').close(); print('Login successful.')"""
+STATUS = "import json, os, sys; print(json.dumps({'loggedIn': os.path.exists(sys.argv[1]), 'email': 'lan.nguyen@example.com', 'subscriptionType': 'pro'}))"
 INSTALL = "import sys, time; open(sys.argv[1], 'wb').write(b'x' * 3_000_000); time.sleep(2.5); print('\\x1b[31mNo connection\\x1b[0m'); sys.exit(1)"
 started, bad, popen = [], [], subprocess.Popen
 
@@ -27,6 +30,8 @@ started, bad, popen = [], [], subprocess.Popen
 def stand_in(args, **kw):
     if "login" in args:
         args = [sys.executable, "-X", "utf8", "-c", LOGIN, str(WORK / "signed-in")]
+    elif "status" in args:
+        args = [sys.executable, "-c", STATUS, str(WORK / "signed-in")]
     started.append(popen(args, **kw))
     return started[-1]
 

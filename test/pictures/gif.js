@@ -2,7 +2,7 @@
    The pane is the real page on made-up data: the clicks, the queries, the card and Undo really happen. Only the answers of Claude are written here,
    and Excel around the pane is drawn, see windows.js. Needs what test/demo.js needs, and ffmpeg */
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const { demo, connect, another } = require('../demo.js'), W = require('./windows.js'), Monthly = require('./monthly.js'), OUT = path.join(__dirname, '../../docs/images');
+const { demo, connect, plans, another } = require('../demo.js'), W = require('./windows.js'), Monthly = require('./monthly.js'), OUT = path.join(__dirname, '../../docs/images');
 
 const TEXT = {
   en: { open: 'Your monthly report, in Excel', run: 'New month? Update every table with one click', rows: 'New rows come straight from Databricks', stay: 'Old months and your formulas stay', range: 'A report in your own layout? The new month gets a column', total: 'Formulas and totals come along', ask: 'A question about some cells? Ask it right there', file: 'Numbers in another open file? Claude reads them there', card: 'See every change before it happens', undo: 'Changed your mind? Undo it',
@@ -30,7 +30,7 @@ async function make(browser, url, lang) {
   const pane = await browser.newPage({ viewport: { width: PANE, height: BODY - 31 }, deviceScaleFactor: 2, timezoneId: 'UTC', locale: 'en-GB', reducedMotion: 'reduce' });
   pane.on('pageerror', e => { throw e; });
   await pane.clock.setFixedTime(new Date('2026-12-01T08:02:00Z'));
-  await pane.goto(url + '/mock'); await pane.waitForFunction(() => ready); await connect(pane, true);
+  await pane.goto(url + '/mock'); await pane.waitForFunction(() => ready); await connect(pane, true); await plans(pane);
   await pane.evaluate(async ({ first, head, sql, daily }) => {
     document.documentElement.style.setProperty('--serif', 'Georgia, Gelasio, serif');
     const { wb } = Mock, sheet = name => { const s = { name, cells: new Map(), charts: [], visibility: 'Visible', locked: false }; wb.sheets.push(s); return s; };

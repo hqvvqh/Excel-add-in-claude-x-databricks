@@ -59,6 +59,10 @@ Cả nhóm đều bấm **Run** được: thiết lập nằm trong file, nên �
 
 **Việc lớn, nhiều bước?** Nếu bạn muốn, Claude cho xem [kế hoạch trước](user-guide.md#xem-kế-hoạch-trước), rồi hiện danh sách việc nào đã xong, việc nào tiếp theo. Bạn vẫn nhắn thêm được trong lúc nó làm, hoặc cứ làm việc khác: xong thì Windows báo cho bạn.
 
+**Gói Claude hết hạn mức?** Vòng tròn nhỏ dưới ô nhập cho biết bạn đã dùng bao nhiêu. Nếu bạn có thêm gói hay tài khoản khác của chính mình, Claude làm tiếp bằng gói đó, [ngay trong chat đang dở](user-guide.md#hạn-mức-và-tài-khoản-claude).
+
+![1: vòng tròn dưới ô nhập mở ra danh sách hạn mức của gói Team, đã dùng 37% và 28%, và nút Switch ở gói Pro. 2: gói Team đã hết hạn mức 5 giờ, một thẻ hỏi có tiếp tục bằng gói Pro không. 3: chat đã chuyển sang gói Pro, và Claude đang làm việc thứ ba trong năm việc.](../images/usage.png)
+
 Vài câu để thử:
 
 - *Vùng nào không đạt ngân sách, vì sao?*
@@ -111,7 +115,7 @@ Xem thêm: [dữ liệu nào đi đâu](../SECURITY.md#what-goes-where) (tiếng
 
 - Claude có thể sai. Hãy kiểm tra các số quan trọng trước khi gửi đi.
 - Add-in không chạy macro, và không mở, lưu hay đóng file. Bạn tự lưu bằng Ctrl+S.
-- Claude Code có hạn mức sử dụng, tùy theo gói của bạn.
+- Claude Code có hạn mức sử dụng, tùy theo gói của bạn. Khung chat cho biết [đã dùng bao nhiêu](user-guide.md#hạn-mức-và-tài-khoản-claude).
 
 ## Trợ giúp
 

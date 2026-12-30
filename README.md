@@ -57,6 +57,10 @@ Everyone on the team can press **Run**: the setup is saved in the workbook, so c
 
 **Is it a bigger task?** Claude shows its [plan first](docs/en/user-guide.md#see-the-plan-first) if you want, and then a list of what is done and what is next. You can write on while it works, or do something else: Windows tells you when it is done.
 
+**Do you reach a limit of your Claude plan?** A small ring below the message box shows how much is used. If you have another plan or account of your own, Claude goes on there, [in the same chat](docs/en/user-guide.md#usage-and-accounts).
+
+![1: the ring below the message box opens a list with the limits of the Team plan, 37% and 28% used, and the button Switch at the Pro plan. 2: the Team plan has reached its 5-hour limit, and a card offers to continue with the Pro plan. 3: the chat is on the Pro plan, and Claude works on the third of five tasks.](docs/images/usage.png)
+
 Some things to ask:
 
 - *Which region missed its budget, and why?*
@@ -111,7 +115,7 @@ More about this: [what goes where](docs/SECURITY.md).
 
 - Claude can make mistakes. Check important numbers before you share them.
 - It cannot run macros, and it cannot open, save or close workbooks. You save, with Ctrl+S.
-- Claude Code has limits on how much you can use it. They depend on your plan.
+- Claude Code has limits on how much you can use it. They depend on your plan, and the pane shows [how much is used](docs/en/user-guide.md#usage-and-accounts).
 
 ## Help
 

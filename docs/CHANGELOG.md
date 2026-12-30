@@ -1,5 +1,11 @@
 # What is new
 
+## 2.10.0
+
+- **See how much of your Claude plan is used:** a small ring below the message box shows it, and turns amber when you are close. Click it for each limit, and when it starts again.
+- **Limit reached in the middle of a task?** Continue with another account or plan of your own, such as Pro next to Team, also with the same email. Claude goes on where it stopped, in the same chat.
+- **Your accounts in Settings:** add one, switch, sign out or remove it.
+
 ## 2.9.0
 
 - **Ask right at the cells:** right-click and choose **Quote to Claude x Databricks**, or press **Ctrl+Alt+Q**, and a small box opens at the cells for your request. Quote more ranges, and each one keeps its own request.

@@ -100,7 +100,10 @@ Another program uses this key. Right-click the cells and choose **Quote to Claud
 Click **Cancel** in the pane, then **Sign in** once more. If it fails, the pane says why. Does the browser show a code? Open **The browser did not open?** in the pane and paste it there. Use an account that has a paid plan. If your company blocks claude.ai, only your IT can help.
 
 **"You have used … of your Claude limit"**<br>
-Every Claude plan has a limit for a few hours and one for a week. The message says when it starts again. What Claude does in other programs counts too. [Claude plans](https://claude.com/pricing)
+Every Claude plan has a limit for 5 hours and one for a week. The message says when it starts again. The ring below the message box shows [how much is used](user-guide.md#usage-and-accounts), and there you can switch to another plan of your own. What Claude does in other programs counts too. [Claude plans](https://claude.com/pricing)
+
+**I add an account, but the pane says that it is in my list already**<br>
+Your browser was still signed in to that account. Sign out on [claude.ai](https://claude.ai), then click **Add an account** again. With two plans on one email you choose the plan on the page that asks for your permission.
 
 **The answer is wrong**<br>
 Say what is wrong, and what you expected. Give the definition that you use: *net sales is after returns*. If it matters every time, put it in **Settings > Instructions**.

@@ -21,6 +21,14 @@ const connect = (page, on) => page.evaluate(async on => {
   if (on) { await dbx({ do: 'token', host: 'adb-1234567890123456.7.azuredatabricks.net', token: 'dapi-good' }); await dbx({ do: 'save', path: '/sql/1.0/warehouses/a', name: 'Finance' }); }
 }, on);
 
+/* Two plans of one person, on the first of December 2026 of the pictures. used: how much of the 5-hour limit of the first one */
+const plans = (page, used = 37) => page.evaluate(used => {
+  const at = t => Date.parse(`2026-12-${t}:00Z`) / 1000, limits = (five, week) => [{ kind: 'five_hour', name: '5-hour limit', percent: five, resets: at('01T10:00') }, { kind: 'seven_day', name: 'Weekly limit', percent: week, resets: at('04T07:00') }];
+  const one = (id, name, more) => ({ id, name, short: name.split(',')[0], email: 'lan.nguyen@example.com', use: id === 'main', main: id === 'main', out: false, ...more });
+  window.told ||= on.accounts; on.accounts = () => {};  // the server has another clock
+  told({ items: [one('main', 'Team plan, Example Co', { limits: limits(used, 28) }), one('a2', 'Pro plan, personal', { limits: limits(12, 8) })] });
+}, used);
+
 /* Another workbook that is open with this pane in it: a page next to `page`, which has the name `name`. rows: what is in its only sheet, from A1 */
 async function another(page, name, { file, tab, rows }) {
   const other = await page.context().browser().newPage(); await other.goto(url + '/mock'); await other.waitForFunction(() => ready);
@@ -29,4 +37,4 @@ async function another(page, name, { file, tab, rows }) {
   return other;
 }
 
-module.exports = { demo, connect, another };
+module.exports = { demo, connect, plans, another };

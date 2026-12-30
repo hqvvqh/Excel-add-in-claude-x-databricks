@@ -261,13 +261,41 @@ Skill là bộ hướng dẫn cho một việc lặp đi lặp lại, ví dụ c
 
 Muốn tự tạo skill? [Skill là gì](https://support.claude.com/en/articles/12512176-what-are-skills) (tiếng Anh)
 
+## Hạn mức và tài khoản Claude
+
+Gói Claude nào cũng có một hạn mức cho 5 giờ và một hạn mức cho cả tuần. Vòng tròn nhỏ dưới ô nhập cho biết hạn mức đầy nhất đã dùng bao nhiêu: màu xám, từ 80% thành màu vàng nâu, và màu đỏ khi đã hết. Bấm vào để xem từng hạn mức và khi nào được tính lại.
+
+<img src="../images/usage.png" width="1118" alt="1: vòng tròn mở ra danh sách hạn mức của gói Team và nút Switch ở gói Pro. 2: một thẻ báo gói Team đã hết hạn mức 5 giờ, và hỏi có tiếp tục bằng gói Pro không. 3: chat đã chuyển sang gói Pro, và Claude đang làm việc thứ ba trong năm việc.">
+
+**Hết hạn mức giữa chừng?** Những gì đã có trong file vẫn còn nguyên. Bạn có thể chờ đến khi hạn mức được tính lại, hoặc bấm **Continue with …** (tiếp tục bằng …) nếu bạn có thêm gói hay tài khoản khác của chính mình. Claude làm tiếp từ chỗ đang dở, ngay trong chat đó.
+
+Bạn cũng có thể đổi trước khi hết: bấm vòng tròn, rồi bấm **Switch** (chuyển). Từ lúc đó, tài khoản bạn chọn trả lời trong mọi file. Nếu Claude đang trả lời dở, nó làm xong câu đó rồi mới chuyển.
+
+### Thêm tài khoản
+
+1. Bấm vòng tròn, rồi bấm **Add an account** (thêm tài khoản). Nút này cũng có trong **Settings > Claude accounts**.
+2. Trình duyệt mở ra. Bạn đăng nhập trên trang của Claude. Một email có hai gói, ví dụ Pro và Team? Hãy chọn gói ngay ở đó. Trang web vẫn nhớ tài khoản bạn dùng lần trước, nên muốn dùng tài khoản khác thì đăng xuất ở trang đó trước.
+3. Quay lại Excel. Tài khoản đã có trong danh sách, và bạn tự quyết định khi nào chuyển.
+
+Các chat, skill, chỉ dẫn và ghi nhớ dùng chung cho mọi tài khoản. Riêng Connectors thì không, vì chúng thuộc về từng tài khoản. Tài khoản làm tiếp một chat sẽ nhận những gì có trong chat đó, nên hãy cân nhắc dữ liệu công ty có được đưa vào gói cá nhân không.
+
+### Đăng xuất hoặc xóa một tài khoản
+
+Vào **Settings > Claude accounts**.
+
+- **Sign out** (đăng xuất): tài khoản vẫn nằm trong danh sách, và bạn đăng nhập lại được ngay ở đó.
+- **Remove** (xóa): tài khoản được đăng xuất và không còn trong danh sách.
+
+Các chat vẫn còn, và tiếp tục bằng tài khoản kế tiếp đang đăng nhập. Tài khoản đầu tiên là của chính Claude Code: đăng xuất nó thì Claude Code trong terminal và trong VS Code cũng bị đăng xuất.
+
 ## Tùy chỉnh (Settings)
 
-<img src="../images/settings.png" width="406" alt="Màn hình Settings: Version, Databricks, Instructions và Memory.">
+<img src="../images/settings.png" width="762" alt="Màn hình Settings. 1: Version và Claude accounts. 2: Databricks, Instructions, Memory, và Commands and files.">
 
 | Mục | Dùng để làm gì |
 |---|---|
 | **Version** (phiên bản) | Bạn đang dùng bản nào. Bản mới [tự được cài](install.md#cập-nhật-bản-mới) |
+| **Claude accounts** (tài khoản Claude) | Tài khoản nào đang trả lời, đã dùng bao nhiêu, [thêm tài khoản, đăng xuất](#hạn-mức-và-tài-khoản-claude) |
 | **Databricks** | [Kết nối](connect-databricks.md) của bạn |
 | **Instructions** (chỉ dẫn) | Những điều Claude luôn phải nhớ: đơn vị, định nghĩa, văn phong, ngôn ngữ |
 | **Memory** (ghi nhớ) | Từng điều riêng lẻ. Bạn cũng có thể nói trong chat: *hãy nhớ năm ngân sách của chúng tôi bắt đầu từ tháng 4* |
@@ -285,7 +313,7 @@ Bạn chọn **mô hình** và **effort** (mức suy nghĩ) ở dưới ô nhậ
 
 Bấm **Continue on my phone**, rồi mở ứng dụng Claude và chọn **Claude x Databricks**. Cứ để Excel và khung chat mở trên máy tính, vì công việc chạy ở đó. Xong thì bấm **Bring it back here**.
 
-Tính năng này cần một gói Claude. Tài khoản Anthropic Console không dùng được. Với tài khoản Claude của công ty, có thể người quản lý tài khoản phải bật tính năng này trước.
+Trong ứng dụng Claude, hãy đăng nhập đúng tài khoản đang dùng ở đây. Tính năng này cần một gói Claude. Tài khoản Anthropic Console không dùng được. Với tài khoản Claude của công ty, có thể người quản lý tài khoản phải bật tính năng này trước.
 
 ## Phím tắt
 

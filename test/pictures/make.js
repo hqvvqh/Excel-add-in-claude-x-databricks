@@ -1,7 +1,7 @@
 /* Makes the pictures of the README and the guides again:   node test/pictures/make.js [name ...]      The moving ones: gif.js
    The pane in them is the real page on made-up data. The windows around it are drawn, see windows.js.
    Needs what test/demo.js needs, and sharp:   npm install --no-save playwright sharp */
-const fs = require('fs'), path = require('path'), sharp = require('sharp'), { demo, connect, another } = require('../demo.js'), W = require('./windows.js'), Monthly = require('./monthly.js');
+const fs = require('fs'), path = require('path'), sharp = require('sharp'), { demo, connect, plans, another } = require('../demo.js'), W = require('./windows.js'), Monthly = require('./monthly.js');
 const OUT = path.join(__dirname, '../../docs/images'), only = process.argv.slice(2), { mark, svg } = W;
 
 /* ---------- the made-up workbook ---------- */
@@ -22,7 +22,7 @@ async function pane(width, height, work, { on = true, arg } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, timezoneId: 'UTC', locale: 'en-GB', reducedMotion: 'reduce' });
   page.on('pageerror', e => { throw e; });
   await page.clock.setFixedTime(new Date('2026-12-01T08:02:00Z'));
-  await page.goto(url + '/mock'); await page.waitForFunction(() => ready); await connect(page, on);
+  await page.goto(url + '/mock'); await page.waitForFunction(() => ready); await connect(page, on); await plans(page);
   await page.evaluate(async ({ month, headers }) => {  // the workbook of the pictures in place of the one of the tests
     document.documentElement.style.setProperty('--serif', 'Georgia, Gelasio, serif');  // the free look-alike, for computers without Georgia
     const { wb } = Mock, sheet = (name, rows, at = 0) => { const s = { name, cells: new Map(), charts: [], visibility: 'Visible', locked: false }; rows.forEach((r, i) => r.forEach((x, j) => x !== '' && s.cells.set((at + i) * 20000 + j, { x, nf: 'General' }))); wb.sheets.push(s); return s; };
@@ -209,6 +209,24 @@ const PICTURES = {
     const chart = (width, high, left, top) => W.columns({ title: 'Net sales against budget', names: ['North', 'Centre', 'South'], series: [{ name: 'Net sales', values: SUMS.map(s => s[0]) }, { name: 'Budget', values: SUMS.map(s => s[1]) }], note: [], width, height: high, left, top });
     return { html: `${W.pane(src, 372, 'alone')}${W.powerpoint({ title: 'Board pack.pptx', slide: title, before: ['Board meeting, December 2026', 'Agenda', 'Net sales grew 8% in November'], chart, lines: ['Lamps: 8,920 against a budget of 12,500', 'Chairs were 2% above budget', 'Desks were 1% short'], width: 760, height })}` };
   },
+  /* how much of a plan is used, and going on with another one when it is full */
+  async usage() {
+    const [w, h] = [336, 566], chat = () => { talk(['me', 'Make the November report, with the chart'], ['say', 'The sales of November are in: 1,284 rows. Now I add the month to `Summary!H4`.']); };
+    const full = async p => {
+      await p.evaluate(chat); await plans(p, 100);
+      await p.evaluate(async () => {
+        on.tasks({ items: ['Load the sales of November', 'Add November to Summary', 'Colour what is below budget', 'Draw the chart again', 'Check the totals'].map((text, i) => ({ text, state: i < 2 ? 'completed' : 'pending' })) });
+        on.hit({ account: 'main', kind: 'five_hour', resets: Date.parse('2026-12-01T10:00:00Z') / 1000 }); finish(); ws.send = () => {}; await frames2();
+      });
+    };
+    return steps([
+      await pane(w, h, async p => { await p.evaluate(chat); await p.evaluate(() => finish()); await p.click('#used'); await p.evaluate(() => frames2()); }), await pane(w, h, full),
+      await pane(w, h, async p => { await full(p); await p.evaluate(async () => {
+        document.querySelector('.limit .btn.main').click(); on.tool({ id: 'x', name: 'excel_format', input: { sheet: 'Summary', range: 'H4:H28' } });
+        on.tasks({ items: ['Load the sales of November', 'Add November to Summary', 'Colour what is below budget', 'Draw the chart again', 'Check the totals'].map((text, i) => ({ text, state: ['completed', 'completed', 'in_progress'][i] || 'pending' })) }); await frames2(); });
+        await p.evaluate(() => { const items = [['main', 'Team plan, Example Co', 100, 28], ['a2', 'Pro plan, personal', 13, 8]].map(([id, name, five, week]) => ({ id, name, short: name.split(',')[0], email: 'lan.nguyen@example.com', use: id === 'a2', main: id === 'main', out: false, limits: [{ kind: 'five_hour', name: '5-hour limit', percent: five }, { kind: 'seven_day', name: 'Weekly limit', percent: week }] })); told({ items }); toBottom(true); return frames2(); }); }),
+    ], w);
+  },
   async memory() {
     return alone(await page(372, 500, async () => {
       talk(['me', 'Compare the three years by region'], ['tool', 'databricks_query', {}]); on.computer({ level: 'full', percent: 96, used: 15.4, total: 16, processor: 71, programs: [{ name: 'Google Chrome', gb: 5.2 }, { name: 'Excel', gb: 3.4 }, { name: 'Claude, 3 chats', gb: 1.1 }], idle: 2, most: { percent: 96, at: '10:42' } }); await frames2();
@@ -275,10 +293,12 @@ const PICTURES = {
     }), 372);
   },
   async settings() {
-    return alone(await page(372, 700, async () => {
+    const shot = second => page(336, 720, async second => {
       on.caps({ skills: [], models: [{ value: 'default', name: 'Default (recommended)', note: '', efforts: ['low', 'medium', 'high'] }] });
-      setPrefs({ instructions: 'Show amounts in thousands. Revenue always means net of returns.' }); send({ t: 'remember', text: 'Our budget year starts in April' }); await until(() => prefs.memory.length); $('btn-settings').click(); await frames2();
-    }), 372);
+      setPrefs({ instructions: 'Show amounts in thousands. Revenue always means net of returns.' }); if (!prefs.memory.length) send({ t: 'remember', text: 'Our budget year starts in April' }); await until(() => prefs.memory.length); $('btn-settings').click(); await frames2();
+      if (second) { const h = [...document.querySelectorAll('#settings h2')].find(h => h.textContent === 'Databricks'); $('settings').scrollTop = h.parentElement.offsetTop - 8; await frames2(); }
+    }, { arg: second });
+    return steps([await shot(false), await shot(true)], 336);
   },
 };
 

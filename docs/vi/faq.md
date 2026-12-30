@@ -100,7 +100,10 @@ Chương trình khác đang dùng phím này. Hãy bấm chuột phải vào cá
 Bấm **Cancel** trong khung chat, rồi bấm **Sign in** lần nữa. Nếu không được, khung chat sẽ cho biết lý do. Trình duyệt hiện một mã? Mở mục **The browser did not open?** trong khung chat và dán mã vào đó. Hãy dùng tài khoản có gói trả phí. Nếu công ty bạn chặn claude.ai, chỉ IT mới giúp được.
 
 **"You have used … of your Claude limit"** (đã dùng … hạn mức Claude)<br>
-Gói Claude nào cũng có hạn mức cho vài giờ và hạn mức cho một tuần. Thông báo cho biết khi nào được tính lại. Những gì Claude làm trong chương trình khác cũng được tính vào. [Các gói Claude](https://claude.com/pricing) (tiếng Anh)
+Gói Claude nào cũng có hạn mức cho 5 giờ và hạn mức cho một tuần. Thông báo cho biết khi nào được tính lại. Vòng tròn dưới ô nhập cho biết [đã dùng bao nhiêu](user-guide.md#hạn-mức-và-tài-khoản-claude), và ở đó bạn chuyển được sang gói khác của mình. Những gì Claude làm trong chương trình khác cũng được tính vào. [Các gói Claude](https://claude.com/pricing) (tiếng Anh)
+
+**Tôi thêm tài khoản, nhưng khung chat báo tài khoản đã có trong danh sách**<br>
+Trình duyệt vẫn đang đăng nhập tài khoản đó. Hãy đăng xuất ở [claude.ai](https://claude.ai), rồi bấm **Add an account** lần nữa. Một email có hai gói thì bạn chọn gói ở trang xin quyền truy cập.
 
 **Câu trả lời bị sai**<br>
 Nói chỗ nào sai và bạn nghĩ phải ra sao. Nêu định nghĩa bạn dùng: *doanh thu thuần là đã trừ hàng trả lại*. Nếu lần nào cũng cần, hãy ghi vào **Settings > Instructions**.

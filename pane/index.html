@@ -57,7 +57,8 @@
     </div>
     <div class="how">
       <select id="edits" aria-label="Changes to the workbook" title="Changes to the workbook"><option value="ask">Ask before edits</option></select>
-      <div><select id="model" aria-label="Model" title="Model"><option value="default">Default</option></select>
+      <div><button type="button" id="used" hidden><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="8" r="6.5" pathLength="100" stroke-dasharray="0 100"/></svg><svg hidden><use href="#i-person"/></svg><span></span></button>
+      <select id="model" aria-label="Model" title="Model"><option value="default">Default</option></select>
       <select id="effort" aria-label="Effort" title="How long Claude thinks" hidden></select></div>
     </div>
     <input type="file" id="attach-file" multiple hidden>
@@ -114,6 +115,7 @@
   <symbol id="i-link" viewBox="0 0 20 20"><path d="M8.3 11.7l3.4-3.4M9.4 6.1l1.7-1.7a3.2 3.2 0 014.5 4.5l-1.7 1.7M10.6 13.9l-1.7 1.7a3.2 3.2 0 01-4.5-4.5l1.7-1.7"/></symbol>
   <symbol id="i-down" viewBox="0 0 20 20"><path d="M5 8l5 5 5-5"/></symbol>
   <symbol id="i-pen" viewBox="0 0 20 20"><path d="M12.6 4.4l3 3L7.4 15.6l-3.7.7.7-3.7z"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 20 20"><path d="M4 7.5h11M12 4.5l3 3-3 3M16 12.5H5M8 9.5l-3 3 3 3"/></symbol>
   <symbol id="i-pc" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="9.5" rx="1.8"/><path d="M7.5 16.5h5M10 13.5v3"/></symbol>
   <symbol id="i-warn" viewBox="0 0 20 20"><path d="M10 3.6l7 12.4H3z"/><path d="M10 8.4v3.4M10 13.9v.1"/></symbol>
 </defs></svg>
@@ -130,6 +132,7 @@
 <script src="computer.js"></script>
 <script src="attach.js"></script>
 <script src="more.js"></script>
+<script src="account.js"></script>
 <script src="update.js"></script>
 </body>
 </html>

@@ -236,8 +236,8 @@ const LONG = 10_000;  // ms. Who asked something short is still here
 let since = 0, stopping = false;
 function tellDone() {
   if (Date.now() - since < LONG || stopping) return;
-  const bad = log.lastElementChild?.matches('.oops'), said = bad ? log.lastElementChild.firstChild.textContent : raw.replace(/[*`#]/g, '');  // raw: a page that nobody sees is not always drawn
-  tell(bad ? 'Claude could not finish' : 'Claude is done', said.trim().split('\n')[0]);
+  const bad = log.lastElementChild?.matches('.oops'), said = Accounts.isHit() ? 'Your Claude account has reached its limit.' : bad ? log.lastElementChild.firstChild.textContent : raw.replace(/[*`#]/g, '');  // raw: a page that nobody sees is not always drawn
+  tell(bad || Accounts.isHit() ? 'Claude could not finish' : 'Claude is done', said.trim().split('\n')[0]);
 }
 /* The keyboard goes to the button of a new card, but never away from what the user is typing: their next key would press it */
 const answerNow = b => { if (!document.activeElement?.value || !document.activeElement.matches('input, textarea')) b.focus({ preventScroll: true }); };
@@ -396,7 +396,7 @@ function held() {
 }
 function post(m) {
   m = { ...m, id: crypto.randomUUID() };
-  if (busy) Shelf.wait(m); else { busy = true; allowTurn = planned = stopping = false; since = Date.now(); reply = null; raw = ''; last = m; mine(m); sync(); working('Thinking'); toBottom(true); }
+  if (busy) Shelf.wait(m); else { Accounts.leave(); busy = true; allowTurn = planned = stopping = false; since = Date.now(); reply = null; raw = ''; last = m; if (!m.goOn) mine(m); sync(); working('Thinking'); toBottom(true); }
   return inTurn(() => deliver(m));
 }
 let queue = Promise.resolve();  // one message after the other, in the order in which they were sent
@@ -407,7 +407,7 @@ async function deliver(m) {
   if (m.gone) return;
   if (m.quotes.length) context.quotes = m.quotes.map(({ preview, ask, ...q }, i) => ({ number: i + 1, ...q }));
   const other = busy && changePlan;
-  if (!send({ t: 'prompt', id: m.id, text: words(m), context, skill: m.skill?.name, files: m.files.map(f => f.id) })) { showError('The message was not sent because the assistant is still starting.'); finish(); }
+  if (!send({ t: 'prompt', id: m.id, text: words(m), context, skill: m.skill?.name, files: m.files.map(f => f.id), go_on: m.goOn })) { showError('The message was not sent because the assistant is still starting.'); finish(); }
   else if (other && other === changePlan) other(m.id);
 }
 /* Requests that belong to a range carry its number, and so do the ranges in the context */
@@ -423,7 +423,7 @@ function finish() {
   if (busy) tellDone();
   busy = allowTurn = planned = false;
   closeCards();
-  closeSteps(); reply = null; Shelf.end(); sync(); Auto.show();
+  closeSteps(); reply = null; Shelf.end(); Accounts.after(); sync(); Auto.show();
 }
 const stop = () => { stopping = true; closeCards(); send({ t: 'stop' }); working('Stopping'); };
 $('stop').onclick = stop;
@@ -517,18 +517,31 @@ function showHistory(items) {
     b.append(el('small', '', new Date(x.at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }))); return b;
   }) : [el('p', 'none', 'No chats yet.')]));
 }
-function clearLog() { for (const n of [...log.children]) if (n !== $('empty')) n.remove(); $('empty').hidden = false; reply = steps = last = null; Shelf.clear(); stepItems.clear(); }
+function clearLog() { for (const n of [...log.children]) if (n !== $('empty')) n.remove(); $('empty').hidden = false; reply = steps = last = null; Shelf.clear(); Accounts.leave(); stepItems.clear(); }
 $('btn-new').onclick = () => { if (busy) return toast('Stop the current request before starting a new chat'); clearLog(); session = null; send({ t: 'new' }); tab('chat'); showSelection(); input.focus(); };
 
 /* ---------- setup: Claude Code installed and signed in? ---------- */
 let signIn, clock;
+/* The browser tells Claude Code by itself that the sign-in is done. Where it cannot, the user carries a code over. quiet: an account that is added, see account.js */
+function inBrowser(more, draw, failed, quiet) {
+  const open = btn('Open the sign-in page', 'link'), code = Object.assign(el('input'), { placeholder: 'Code from the browser', ariaLabel: 'Code from the browser', spellcheck: false }), wait = btn('Waiting for sign-in…', 'btn main');
+  const go = btn('Continue', 'btn', () => { if (code.value.trim()) { send({ t: 'code', code: code.value }); go.disabled = true; } }), stop = btn('Cancel', 'link', () => { stop.disabled = true; send({ t: 'stop_login', quiet }); if (quiet) failed(); });
+  code.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } };
+  open.disabled = wait.disabled = true;
+  on.setup = m => { if (m.error) failed(m.error); else if (m.link) { open.disabled = false; open.onclick = () => window.open(m.link); } };
+  draw(el('div', 'acts', wait, stop), el('details', '', el('summary', '', 'The browser did not open?'), el('p', '', open, ' and sign in there. Then copy the code that you see, and paste it here:'), el('div', 'code', code, go)));
+  send({ t: 'login', ...more });
+}
 function showSetup(s, problem) {
-  ready = s.installed && s.loggedIn;
+  const before = ready; ready = s.installed && s.loggedIn;
+  if (before && ready) return;
+  if (before === false && ready) send({ t: 'status' });  // starts the chat, with the skills and models
   tab(['data', 'ranges'].find(t => $('tab-' + t).ariaSelected === 'true') || 'chat');
   clearInterval(clock);
   sync(); showSelection();
   if (goal) goTo(goal);
   if (ready) return;
+  $('settings').hidden = true;
   const step = (n, state, title, text, action) => el('li', state, el('span', 'mark', state === 'done' ? icon('check') : String(n)), el('div', '', el('b', '', title), text && el('p', '', text), action));
   const work = el('div', ''), draw = (...now) => work.replaceChildren(...now), wrong = problem ? [el('p', 'oops', problem)] : [];
   const wait = label => { const b = btn(label, 'btn main'); b.disabled = true; return b; };
@@ -539,21 +552,12 @@ function showSetup(s, problem) {
     on.setup = m => { if (m.error) showSetup(s, m.error); else if (m.mb) { mb = m.mb; show(); } };
     clock = setInterval(show, 1000); show(); draw(wait('Installing…'), note); send({ t: 'install' });
   };
-  /* The browser tells Claude Code by itself that the sign-in is done. Where it cannot, the user carries a code over */
-  signIn = more => {
-    const open = btn('Open the sign-in page', 'link'), code = Object.assign(el('input'), { placeholder: 'Code from the browser', ariaLabel: 'Code from the browser', spellcheck: false });
-    const go = btn('Continue', 'btn', () => { if (code.value.trim()) { send({ t: 'code', code: code.value }); go.disabled = true; } }), stop = btn('Cancel', 'link', () => { stop.disabled = true; send({ t: 'stop_login' }); });
-    code.onkeydown = e => { if (e.key === 'Enter') go.click(); };
-    open.disabled = true;
-    on.setup = m => { if (m.error) showSetup(s, m.error); else if (m.link) { open.disabled = false; open.onclick = () => window.open(m.link); } };
-    draw(el('div', 'acts', wait('Waiting for sign-in…'), stop), el('details', '', el('summary', '', 'The browser did not open?'), el('p', '', open, ' and sign in there. Then copy the code that you see, and paste it here:'), el('div', 'code', code, go)));
-    send({ t: 'login', ...more });
-  };
-  draw(...wrong, s.installed ? el('div', 'acts', btn('Sign in', 'btn main', () => signIn()), btn('Use an Anthropic Console account', 'link', () => signIn({ console: true }))) : btn('Install Claude Code', 'btn main', install));
+  signIn = more => inBrowser(more, draw, why => showSetup(s, why));
+  draw(...wrong, s.installed ? el('div', 'acts', btn('Sign in', 'btn main', () => signIn()), ...Accounts.instead(), btn('Use an Anthropic Console account', 'link', () => signIn({ console: true }))) : btn('Install Claude Code', 'btn main', install));
   $('setup-steps').replaceChildren(
     s.installed ? step(1, 'done', 'Claude Code is installed', s.version && `Version ${s.version}`)
       : step(1, '', 'Install Claude Code', 'Downloads the official version from claude.ai, about 330 MB. No admin rights needed.', work),
-    step(2, s.installed ? '' : 'wait', 'Sign in to Claude', 'Your browser opens. Sign in with your Claude account, then come back to Excel. You need a paid plan, such as Pro, Max or Team.', s.installed ? work : null));
+    step(2, s.installed ? '' : 'wait', 'Sign in to Claude', Accounts.signedOut() + 'Your browser opens. Sign in with your Claude account, then come back to Excel. You need a paid plan, such as Pro, Max or Team.', s.installed ? work : null));
 }
 
 /* ---------- start ---------- */

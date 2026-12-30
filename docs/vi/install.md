@@ -74,7 +74,7 @@ Không muốn chờ? Bấm **What is new**, rồi bấm **Update now**. Mất kh
 
 ## Gỡ bỏ
 
-1. Bấm đúp vào **Uninstall** trong thư mục. Nút trong Excel cũng được gỡ luôn, và bạn sẽ được nhờ đóng Excel để làm việc này.
+1. Bấm đúp vào **Uninstall** trong thư mục. Nút trong Excel cũng được gỡ luôn, và bạn sẽ được nhờ đóng Excel để làm việc này. Các tài khoản Claude bạn đã thêm trong khung chat cũng được đăng xuất.
 2. Xóa thư mục. Cài đặt và thông tin đăng nhập Databricks của bạn cũng mất theo. Các file Excel của bạn giữ nguyên.
 
 Claude Code vẫn còn trên máy, vì có thể chương trình khác đang dùng. [Cách gỡ Claude Code](https://code.claude.com/docs/en/setup#uninstall-claude-code) (tiếng Anh)

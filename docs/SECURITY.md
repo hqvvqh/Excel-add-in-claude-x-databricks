@@ -18,7 +18,10 @@ Please tell us in private. Open the **Security** tab of this repository and clic
 | Your name in Windows, when you run an auto table or auto range | Into the workbook, so that colleagues who open it see who ran it last |
 | Your instructions and memory (Settings) | On your computer, in `home\prefs.json`. To Claude with each new chat |
 | Your sign-in to Databricks | On your computer, in `home\databricks.bin`. Windows encrypts it, so that only your Windows account on this computer can read it. Never to Claude, to the page in the pane, or into a log |
-| Your chats | On your computer, in the folder of Claude Code: `.claude\projects` in your user folder |
+| Your sign-in to Claude | On your computer, kept by Claude Code: in `.claude` in your user folder, and for each account that you add in a folder of its own in `.claude-x-databricks`. The add-in never reads it, and signing out deletes it |
+| The names of your Claude accounts: email, company and plan | On your computer, in `.claude-x-databricks\accounts.json`, so that the pane can show them |
+| How much of your Claude plan is used | From Claude to the pane. Not kept |
+| Your chats | On your computer, in the folder of Claude Code: `.claude\projects` in your user folder. When you switch to another Claude account, a chat that you go on with goes to that one |
 | How full the memory of your computer is, and which programs use most of it | Shown in the pane. Not kept, and not sent to Claude |
 | Error logs | On your computer: `server.log` in the folder of the add-in, and `%LOCALAPPDATA%\Claude x Databricks\addin.log` |
 | The question whether there is a new version | To GitHub, at most twice a day. It holds nothing about you or your work. You can switch it off in Settings |

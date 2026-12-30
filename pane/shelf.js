@@ -71,5 +71,5 @@ const Shelf = (() => {
     if (atEnd) toBottom(true);  // the chat got shorter or longer
   }
   shelf.append(waits);
-  return { tasks, end, wait, read: leave, back, lost, waits: () => waiting.length > 0, clear: () => { items = []; card = null; draw(); } };
+  return { tasks, end, wait, read: leave, back, lost, waits: () => waiting.length > 0, count: () => items.length ? `${done()} of ${items.length}` : '', clear: () => { items = []; card = null; draw(); } };
 })();

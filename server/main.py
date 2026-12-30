@@ -45,12 +45,14 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 
+import accounts
 import computer
 import connection
 import db
 import edits
 import prefs
 import tasks
+from accounts import claude_path
 from explain import explain
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,6 +67,7 @@ TOKEN = secrets.token_urlsafe(24)
 PREVIEW_ROWS = 50
 STOPPED = "Stopped by the user"
 CHUNK = 4000
+GO_ON = "<go_on>\nThe user's account reached its usage limit before you were done. They have switched to another account. Go on from where you stopped, in the language of this chat.\n</go_on>"
 
 # Built-in tools of a chat. Reading skills is free; everything else here asks the user first (see Pane.gate)
 TOOLS = ["Skill", "Read", "Glob", "Grep", "AskUserQuestion", "Bash", "PowerShell", "Write", "Edit", "WebSearch", "WebFetch", *tasks.TOOLS]
@@ -73,7 +76,7 @@ ATTACHED = HOME / "attachments"  # what the user put in a chat: one folder per f
 READ_ROOTS = [ATTACHED, *(p / "skills" for p in PLUGINS), *([TEAM / "claude-databricks" / "_kb"] if TEAM else []), USER_SKILLS, Path.home() / ".claude" / "plugins"]
 # Never opened or changed from a chat, whatever the user or a rule allows: sign-ins, and what controls this add-in
 SECRET = re.compile(r"databricks\.(?:bin|new)|databrickscfg|token_cache|remote-mcp|\.credentials|(?:^|[\\/\s\"'=])\.env\b|\bid_(?:rsa|ed25519)|\.ssh\b|(?:cookies?|session)\.(?:bin|dat|json|sqlite)", re.I)
-PROTECTED = [prefs.FILE, Path.home() / ".claude" / "settings.json", Path.home() / ".claude" / "settings.local.json", Path.home() / ".claude.json"]
+PROTECTED = [prefs.FILE, accounts.PLACE, Path.home() / ".claude" / "settings.json", Path.home() / ".claude" / "settings.local.json", Path.home() / ".claude.json"]
 PLUGINS_OFF = {"tokeneconomizer@tokeneconomizer": False}  # of the user's own plugins, the ones that get in the way of these chats
 # Skills that need another app (browser pane, phone) and cannot work here
 HIDDEN_SKILLS = {"android-widget-builder", "iphone-widget-builder", "built-in-browser", "chrome-browser", "computer-use", "setup-claude", "tokens"}
@@ -99,8 +102,10 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 warehouse = db.Databricks()
 PANES = set()    # one per Excel window
 OTHER_WAIT = 30  # seconds to wait for cells of another workbook
+USED_AGE = 300   # seconds before Claude is asked again how much of an account is used: it answers only so many of these questions
 NEXT_WAIT = 20   # and for the answer to a message that Claude Code kept until the one before it was complete
 CLOSING = set()  # Claude Code processes on their way out
+BEHIND = set()   # what goes on when the pane that asked for it is closed
 WATCH, watching = computer.Watch(), None
 
 
@@ -110,29 +115,34 @@ signed_in = None
 status_lock = threading.Lock()
 
 
-def claude_path():
-    local = Path.home() / ".local" / "bin" / "claude.exe"
-    return str(local) if local.exists() else shutil.which("claude")
-
-
 def claude_status():
-    """The check takes 5-9 seconds, so it starts with the server and a good answer is kept."""
+    """The check takes 5-9 seconds, so it starts with the server and a good answer is kept. It is about the account in use."""
     global signed_in
     with status_lock:
-        if signed_in:
+        mine = accounts.in_use()
+        if signed_in and signed_in["account"] == mine:
             return signed_in
         exe = claude_path()
         if not exe:
             return {"installed": False, "loggedIn": False}
-        version, auth = [subprocess.Popen([exe, *a], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+        version, auth = [subprocess.Popen([exe, *a], env=os.environ | accounts.env(mine), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
                                           text=True, encoding="utf-8", creationflags=NO_WINDOW) for a in (["--version"], ["auth", "status"])]
-        out = {"installed": True, "version": version.communicate()[0].split(" ")[0].strip()}
+        out = {"installed": True, "version": version.communicate()[0].split(" ")[0].strip(), "account": mine}
         try:
-            out["loggedIn"] = bool(json.loads(auth.communicate()[0]).get("loggedIn"))
+            out["loggedIn"] = accounts.keep(mine, json.loads(auth.communicate()[0]))
         except ValueError:
-            out["loggedIn"] = False
+            out["loggedIn"] = accounts.keep(mine, {})
         signed_in = out if out["loggedIn"] else None
         return out
+
+
+def check_accounts():
+    """At the start: the one in use, then the others. The main one can have changed in the terminal, and a sign-in can have ended."""
+    claude_status()
+    for a in accounts.load()["accounts"]:
+        if a["id"] != accounts.in_use() and (a["id"] == "main" or not a["out"]) and claude_path():
+            with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                accounts.ask(claude_path(), a["id"])
 
 
 INSTALL = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; "
@@ -194,11 +204,103 @@ def newest_claude():
         subprocess.run([str(exe), "update"], cwd=HOME, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
 
 
+def behind(coro):
+    task = asyncio.create_task(coro)
+    BEHIND.add(task)
+    task.add_done_callback(BEHIND.discard)
+
+
 def end_helper():
     global helper
     old, helper = helper, None
     if old and old.poll() is None:
         old.kill()
+
+
+# ---------- the accounts of the user, see accounts.py ----------
+
+one_account = asyncio.Lock()  # switching, signing out and the like: one at a time
+looking = asyncio.Lock()
+
+
+async def tell(**msg):
+    for p in list(PANES):
+        with contextlib.suppress(Exception):  # closed at this moment
+            await p.send(**msg)
+
+
+async def show_accounts():
+    await tell(t="accounts", items=accounts.view())
+
+
+def go_on_with(account):
+    """This account answers from now on, in every chat. An answer that runs now is finished by the one before."""
+    global signed_in
+    accounts.use(account)
+    signed_in = None
+    for p in PANES:
+        p.stale = True  # at once: a message can come right after this
+        behind(p.restart())
+    behind(show_status())
+
+
+async def show_status():
+    """Is the account in use signed in? For every pane."""
+    await show_accounts()
+    s = await asyncio.to_thread(claude_status)
+    await tell(t="status", **s)
+    await show_accounts()  # its name or plan can have changed
+
+
+async def leave_account(account, away):
+    """Sign out, and with away also take it from the list. Its chats go on with another one that is signed in."""
+    global signed_in
+    if any(p.account == account and (p.open or p.remote) for p in PANES):
+        raise ValueError("Claude is still working with this account. Wait until it is done, or stop it.")
+    async with one_account:
+        mine, used = [p for p in PANES if p.account == account and p.client], accounts.in_use() == account
+        for p in mine:
+            async with p.connect_lock:
+                await p.disconnect()
+        await asyncio.gather(*CLOSING)  # a Claude Code that still runs could write the sign-in back
+        try:
+            await asyncio.to_thread(accounts.remove if away else accounts.sign_out, claude_path(), account)
+        finally:
+            if used:
+                signed_in = None
+                await show_status()
+            else:
+                await show_accounts()
+            for p in mine:
+                if signed_in:
+                    behind(p.warm())
+
+
+async def look(pane):
+    """How much of each account is used, for who looks at it now. One after the other: each one that is not in use needs a Claude Code for some seconds."""
+    async with looking:
+        for a in accounts.view():
+            if a["email"] and not a["out"] and accounts.old(a["id"], USED_AGE):
+                with contextlib.suppress(Exception):
+                    if pane.client and pane.account == a["id"]:
+                        await ask_used(pane.client, a["id"])
+                    else:
+                        await asyncio.to_thread(accounts.prepare, a["id"])
+                        async with ClaudeSDKClient(ClaudeAgentOptions(
+                                cli_path=claude_path(), cwd=HOME, env=accounts.env(a["id"]), tools=[], strict_mcp_config=True,
+                                setting_sources=["user"],  # with the days that the user keeps chats, see accounts.prepare
+                                settings=json.dumps({"disableAllHooks": True}))) as client:
+                            if ((await client.get_server_info() or {}).get("account") or {}).get("tokenSource") == "none":  # it has ended
+                                accounts.keep(a["id"], {})
+                                await show_accounts()
+                            else:
+                                await ask_used(client, a["id"])
+
+
+async def ask_used(client, account):
+    # the SDK has no function of its own for this request
+    accounts.told(account, await client._query._send_control_request({"subtype": "get_usage", "skip_behaviors": True}))
+    await show_accounts()
 
 
 # ---------- one pane = one session ----------
@@ -231,7 +333,10 @@ class Pane:
         self.mode = prefs.load()["mode"]
         self.allowed = set()     # what the user allowed for this chat
         self.workbook = None     # its name, which the page tells when it starts and when it changes
-        self.stale = False       # settings changed during an answer: restart before the next one
+        self.stale = False       # settings or the account changed during an answer: restart before the next one
+        self.account = None      # the one that Claude Code was started with
+        self.full = None         # the limit of this account that is reached
+        self.stopped = False     # and that has ended this answer
         self.sent_brief = ""     # instructions and memory this chat already knows
         self.remote = None       # the Claude Code window while the chat is on Remote Control
         self.sign_in = None      # the sign-in to Claude that this pane waits for
@@ -704,10 +809,11 @@ class Pane:
     async def connect(self, resume=None):
         await self.disconnect()
         tools, p = self.tools(), prefs.load()
-        self.mode, self.stale = p["mode"], False
+        self.mode, self.stale, self.account, self.full = p["mode"], False, accounts.in_use(), None
+        await asyncio.to_thread(accounts.prepare, self.account)
         self.looks = {t.name for t in tools if t.annotations and t.annotations.read_only_hint or t.name.startswith("memory_")}
         self.client = ClaudeSDKClient(ClaudeAgentOptions(
-            cli_path=claude_path(), cwd=HOME, resume=resume, model=p["model"], effort=p["effort"],
+            cli_path=claude_path(), cwd=HOME, env=accounts.env(self.account), resume=resume, model=p["model"], effort=p["effort"],
             system_prompt=(Path(__file__).parent / "prompt.md").read_text(encoding="utf-8"),
             tools=TOOLS, allowed_tools=["Skill", *tasks.TOOLS] + [f"mcp__xl__{t.name}" for t in tools],
             mcp_servers={"xl": create_sdk_mcp_server("xl", tools=tools)}, strict_mcp_config=not p["connectors"],
@@ -722,6 +828,12 @@ class Pane:
         await self.client.connect()
         self.session_id = resume
         await self.send(t="caps", **caps(await self.client.get_server_info() or {}))
+        if accounts.old(self.account, USED_AGE):
+            behind(self.first_look(self.client))
+
+    async def first_look(self, client):
+        with contextlib.suppress(Exception):  # an older Claude Code does not know this question, and the service does not always answer
+            await ask_used(client, self.account)
 
     async def ensure(self):
         async with self.connect_lock:
@@ -768,12 +880,16 @@ class Pane:
                 await self.client.set_model(new["model"])
             if new["mode"] != old["mode"]:
                 await self.client.set_permission_mode(new["mode"])
-            restart = (new["effort"], new["connectors"]) != (old["effort"], old["connectors"])
-            if restart and self.turn and not self.turn.done():
-                self.stale = True  # fixed when Claude Code starts: restart after this answer
+        if (new["effort"], new["connectors"]) != (old["effort"], old["connectors"]):  # fixed when Claude Code starts
+            await self.restart()
+
+    async def restart(self):
+        """Start Claude Code again for this chat, with other settings or another account. After the answer that runs now, see ensure()."""
+        self.stale = True
+        async with self.connect_lock:
+            if not self.client or self.turn and not self.turn.done():
                 return
-            if restart:
-                await self.disconnect()
+            await self.disconnect()
         await self.warm()
 
     async def disconnect(self):
@@ -820,8 +936,9 @@ class Pane:
             if brief != self.sent_brief and context:
                 about = f"<user_settings>\n{brief or '(all instructions and memories were deleted)'}\n</user_settings>\n{about}"
                 self.sent_brief = brief
+            text = GO_ON if m.get("go_on") else m["text"]
             # a skill is only recognised at the very start of a message
-            say = f"/{skill} {m['text']}\n\n{about}" if skill else f"{about}\n\n{m['text']}".strip()
+            say = f"/{skill} {text}\n\n{about}" if skill else f"{about}\n\n{text}".strip()
             say = await asyncio.to_thread(content, say, files) if files else say
 
             async def message():
@@ -858,6 +975,7 @@ class Pane:
             self.turn.cancel()  # it waits for an answer that does not come any more
 
     def begin(self):
+        self.stopped = False
         self.tasks.begin()
         self.planning = prefs.load()["edits"] == "plan"
 
@@ -914,6 +1032,7 @@ class Pane:
             elif e.get("type") == "content_block_start":
                 await self.send(t="block", kind=e["content_block"]["type"])
         elif isinstance(m, AssistantMessage):
+            self.stopped = self.stopped or bool(m.error == "rate_limit" and self.full)  # Claude Code tells the limit only once, and answers this to every message after it
             for b in m.content:
                 if isinstance(b, ToolUseBlock) and b.name in tasks.TOOLS:
                     self.tasks.ask(b.id, b.name, b.input)
@@ -931,13 +1050,19 @@ class Pane:
         elif isinstance(m, SystemMessage) and m.subtype == "compact_boundary":
             self.sent_brief = ""  # the summary may have dropped the instructions: send them again
             await self.send(t="notice", text="The earlier part of this chat was summarised to make room.")
-        elif isinstance(m, RateLimitEvent) and m.rate_limit_info.status == "allowed_warning":
+        elif isinstance(m, RateLimitEvent):
             r = m.rate_limit_info
-            await self.send(t="limit", used=r.utilization, resets=r.resets_at)
+            self.full = r if r.status == "rejected" else None
+            if accounts.heard(self.account, r.raw):
+                await show_accounts()
+            if r.status == "allowed_warning":
+                await self.send(t="limit", used=r.utilization, resets=r.resets_at)
         elif isinstance(m, ResultMessage):
             self.session_id = m.session_id
             await self.was_read([self.first])  # /compact and the like name no message
-            if m.is_error and m.terminal_reason not in ("aborted_streaming", "aborted_tools"):
+            if m.is_error and self.stopped:
+                await self.send(t="hit", account=self.account, kind=self.full.rate_limit_type, resets=self.full.resets_at)
+            elif m.is_error and m.terminal_reason not in ("aborted_streaming", "aborted_tools"):
                 await self.send(t="error", text=m.result or "; ".join(m.errors or []) or m.subtype)
 
     async def go_remote(self):
@@ -946,7 +1071,8 @@ class Pane:
         await self.send(t="remote", on=True)  # closing the chat here takes a few seconds
         async with self.connect_lock:
             await self.disconnect()
-            old, sid = self.session_id, self.session_id or str(uuid.uuid4())
+            old, sid, self.account = self.session_id, self.session_id or str(uuid.uuid4()), accounts.in_use()
+            await asyncio.to_thread(accounts.prepare, self.account)
             tools = self.tools()
             prompt, brief = (Path(__file__).parent / "prompt.md").read_text(encoding="utf-8"), prefs.brief(self.workbook)
             if brief:
@@ -963,7 +1089,7 @@ class Pane:
                        "--settings", json.dumps({"enabledPlugins": PLUGINS_OFF, "permissions": {"deny": deny}})]
             manager = StreamableHTTPSessionManager(app=create_sdk_mcp_server("xl", tools=tools)["instance"], stateless=True, json_response=True)
             async with manager.run():
-                self.remote = await asyncio.to_thread(subprocess.Popen, command, cwd=HOME, creationflags=NEW_CONSOLE)
+                self.remote = await asyncio.to_thread(subprocess.Popen, command, cwd=HOME, env=os.environ | accounts.env(self.account), creationflags=NEW_CONSOLE)
                 Pane.on_remote = (self, manager)
                 try:
                     while self.remote.poll() is None:
@@ -1059,7 +1185,7 @@ def tidy():
 
 # ---------- history ----------
 
-CONTEXT = re.compile(r"\s*<(excel_context|user_settings)>.*?</\1>\s*", re.S)
+CONTEXT = re.compile(r"\s*<(excel_context|user_settings|go_on)>.*?</\1>\s*", re.S)
 COMMAND = re.compile(r"<command-name>(/[^<]*)</command-name>.*?<command-args>(.*?)</command-args>", re.S)
 
 
@@ -1208,30 +1334,61 @@ async def socket(ws: WebSocket):
         await pane.send(t="databricks", **connection.state())
         s = await asyncio.to_thread(claude_status)
         await pane.send(t="prefs", prefs=prefs.load())
+        await pane.send(t="accounts", items=accounts.view())
         await pane.send(t="status", **s)
         if s["loggedIn"]:
             await pane.warm()
 
-    async def set_up(p):
-        """Follow the installation of Claude Code, or the sign-in: how far it is, what it asks and why it failed."""
+    async def set_up(p, account=None):
+        """Follow the installation of Claude Code, or the sign-in to this account: how far it is, what it asks and why it failed."""
         async def downloaded():
             while True:
                 await asyncio.sleep(1)
                 newest = max((f.stat() for f in DOWNLOADS.glob("claude-*.exe")), key=lambda s: s.st_mtime, default=None)
                 if newest:
                     await pane.send(t="setup", mb=newest.st_size // 10**6)
-        size, said = start(downloaded()) if p is not pane.sign_in else None, ""
+        size, said = None if account else start(downloaded()), ""
         while line := await asyncio.to_thread(p.stdout.readline):
             if link := re.search(r"https://\S+/oauth/\S+", line):
                 await pane.send(t="setup", link=link[0])
             said = re.sub(r"\x1b\[[\d;]*m", "", line).rpartition("prompted > ")[2].strip() or said
         if size:
             size.cancel()
-        if p is helper:  # not when the user has stopped it or started again
-            if await asyncio.to_thread(p.wait):
-                await pane.send(t="setup", error=said or "It stopped without a reason.")
-            else:
-                await status()
+        failed = await asyncio.to_thread(p.wait)
+        if p is helper and failed:  # not when the user has stopped it or started again
+            await pane.send(t="setup", error=said or "It stopped without a reason.")
+        elif p is helper and account:
+            await arrived(account)
+        elif p is helper:
+            await status()
+        if account and not accounts.listed(account):  # one that was to be added, and is not
+            with contextlib.suppress(OSError):
+                await asyncio.to_thread(accounts.delete, account)
+
+    async def arrived(account):
+        """The sign-in in the browser has worked."""
+        global signed_in
+        before = accounts.in_use()
+        try:
+            async with one_account:
+                now = await asyncio.to_thread(accounts.signed_in, claude_path(), account)
+        except Exception as e:
+            return await pane.send(t="setup", error=str(e)[:300])
+        if accounts.in_use() != before:
+            go_on_with(now)
+        elif now == before:
+            signed_in = None
+            await status()
+            await show_status()  # also for the other panes, which can wait for this
+        else:
+            await show_accounts()
+        await pane.send(t="signed", account=now, known=now != account)
+
+    async def leave(m):
+        try:
+            await leave_account(m["account"], m["t"] == "account_remove")
+        except Exception as e:
+            await pane.send(t="account_error", account=m["account"], text=str(e)[:300])
 
     async def remote():
         try:
@@ -1313,17 +1470,30 @@ async def socket(ws: WebSocket):
             start(status())
         elif t == "install" or t == "login" and claude_path():
             end_helper()
-            signed_in = None
+            account = None if t == "install" else m.get("account") or accounts.in_use()  # "new", one of the list, or the one that the sign-in screen is about
+            if account == "new":
+                account = await asyncio.to_thread(accounts.new, HOME)
+            elif account:
+                await asyncio.to_thread(accounts.prepare, account)
+            if account in (None, accounts.in_use()):
+                signed_in = None
             helper = subprocess.Popen(INSTALL if t == "install" else [claude_path(), "auth", "login", *(["--console"] if m.get("console") else [])],
-                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+                                      env=os.environ | (accounts.env(account) if account else {}), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
             pane.sign_in = helper if t == "login" else None
-            start(set_up(helper))
+            start(set_up(helper, account))
         elif t == "code" and helper:  # the browser shows one when it cannot reach the sign-in on this computer
             helper.stdin.write("".join(m["code"].split()) + "\n")
             helper.stdin.flush()
         elif t == "stop_login":
             end_helper()
-            start(status())
+            if not m.get("quiet"):  # quiet: another account was to be added
+                start(status())
+        elif t == "account_use":
+            go_on_with(m["account"])
+        elif t in ("account_out", "account_remove"):
+            start(leave(m))
+        elif t == "account_look":
+            start(look(pane))
         elif t == "call":
             start(call(m))
         elif t == "version":
@@ -1399,8 +1569,9 @@ async def socket(ws: WebSocket):
 
 
 app.mount("/", StaticFiles(directory=PANE), name="pane")
-threading.Thread(target=claude_status, daemon=True).start()
+threading.Thread(target=check_accounts, daemon=True).start()
 threading.Thread(target=tidy, daemon=True).start()
+threading.Thread(target=accounts.tidy, daemon=True).start()
 
 if __name__ == "__main__":
     listen = []  # both addresses of "localhost", or Windows waits 2 seconds on the one that does not answer
