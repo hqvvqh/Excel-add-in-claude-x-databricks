@@ -11,7 +11,7 @@
   is('efforts of the model', [names('effort'), $('effort').hidden, $('effort').value], [['Standard', 'Low', 'High', 'Maximum'], false, '']);
   pick('effort', 'high'); pick('model', 'small'); is('a model without efforts', $('effort').hidden); pick('model', 'default'); is('the effort comes back', [$('effort').hidden, $('effort').value], [false, 'high']); pick('effort', '');
   is('the choices are shown', ['edits', 'model', 'effort'].map(i => $(i).querySelector('selectedcontent').innerText.trim()), ['Ask before edits', 'Default', 'Standard']);
-  is('asks at first', [names('edits'), $('edits').value], [['Ask before edits', 'Accept all edits'], 'ask']); pick('edits', 'accept');
+  is('asks at first', [names('edits'), $('edits').value], [['Ask before edits', 'Accept all edits', 'Plan first'], 'ask']); pick('edits', 'accept');
   is('what is kept', sent.filter(m => m.t === 'prefs').map(m => m.set), [{ effort: 'high' }, { model: 'small' }, { model: null }, { effort: null }, { edits: 'accept' }]);
   const card = () => document.querySelector('#log .card'), ask = async safe => { const a = UI.approve({ title: 'Overwrite?', safe }); await nap(10); const c = !!card(); [...cards].forEach(x => x()); return [c, await a]; };
   is('outside a turn it still asks', await ask(true), [true, false]); busy = true;

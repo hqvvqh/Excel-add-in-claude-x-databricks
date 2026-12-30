@@ -5,13 +5,13 @@ const fs = require('fs'), path = require('path'), { execFileSync } = require('ch
 const { demo, connect, another } = require('../demo.js'), W = require('./windows.js'), Monthly = require('./monthly.js'), OUT = path.join(__dirname, '../../docs/images');
 
 const TEXT = {
-  en: { open: 'Your monthly report, in Excel', run: 'New month? Update every table with one click', rows: 'New rows come straight from Databricks', stay: 'Old months and your formulas stay', range: 'A report in your own layout? The new month gets a column', total: 'Formulas and totals come along', ask: 'Ask about your sheet in plain words', file: 'Numbers in another open file? Claude reads them there', card: 'See every change before it happens', undo: 'Changed your mind? Undo it',
-    q1: 'Which region missed its budget in November?', a1: '**South** is the only one: 38,110 against a budget of 41,500, or 8.2% short (`Sales!E13`).\n\n**North** and **Centre** are above budget.',
+  en: { open: 'Your monthly report, in Excel', run: 'New month? Update every table with one click', rows: 'New rows come straight from Databricks', stay: 'Old months and your formulas stay', range: 'A report in your own layout? The new month gets a column', total: 'Formulas and totals come along', ask: 'A question about some cells? Ask it right there', file: 'Numbers in another open file? Claude reads them there', card: 'See every change before it happens', undo: 'Changed your mind? Undo it',
+    q1: 'Which region missed its budget?', a1: '**South** is the only one: 38,110 against a budget of 41,500, or 8.2% short (`Sales!E13`).\n\n**North** and **Centre** are above budget.',
     q2: 'Is there a newer November budget in Budget 2026.xlsx?', a2: 'Yes, version 2 is lower: **South** has 39,000 instead of 41,500. It is still missed, but only by 2.3%.',
     q3: 'Use version 2 here', a3: 'The three November budgets now come from version 2.',
     end: ['Sign in to Databricks with SSO or a token', 'Read-only in Databricks: nothing there is changed', 'Works with your own skills and instructions'], free: 'Free and open source, for Excel on Windows' },
-  vi: { open: 'Báo cáo hằng tháng của bạn, trong Excel', run: 'Sang tháng mới? Cập nhật mọi bảng bằng một nút', rows: 'Dòng mới đi thẳng từ Databricks vào bảng', stay: 'Tháng cũ và công thức vẫn còn nguyên', range: 'Báo cáo theo mẫu riêng? Tháng mới có cột mới', total: 'Công thức và cột tổng tự nối theo', ask: 'Hỏi về bảng tính bằng lời bình thường', file: 'Số nằm ở file khác đang mở? Claude đọc được luôn', card: 'Xem trước mọi thay đổi rồi mới đồng ý', undo: 'Đổi ý? Bấm Undo',
-    q1: 'Miền nào không đạt ngân sách tháng 11?', a1: 'Chỉ có **South**: 38,110 so với ngân sách 41,500, thiếu 8.2% (`Sales!E13`).\n\n**North** và **Centre** đều vượt ngân sách.',
+  vi: { open: 'Báo cáo hằng tháng của bạn, trong Excel', run: 'Sang tháng mới? Cập nhật mọi bảng bằng một nút', rows: 'Dòng mới đi thẳng từ Databricks vào bảng', stay: 'Tháng cũ và công thức vẫn còn nguyên', range: 'Báo cáo theo mẫu riêng? Tháng mới có cột mới', total: 'Công thức và cột tổng tự nối theo', ask: 'Hỏi về vài ô? Hỏi ngay tại chỗ', file: 'Số nằm ở file khác đang mở? Claude đọc được luôn', card: 'Xem trước mọi thay đổi rồi mới đồng ý', undo: 'Đổi ý? Bấm Undo',
+    q1: 'Miền nào không đạt ngân sách?', a1: 'Chỉ có **South**: 38,110 so với ngân sách 41,500, thiếu 8.2% (`Sales!E13`).\n\n**North** và **Centre** đều vượt ngân sách.',
     q2: 'Budget 2026.xlsx có ngân sách tháng 11 mới hơn không?', a2: 'Có, bản 2 thấp hơn: **South** là 39,000 thay vì 41,500. Vẫn chưa đạt, nhưng chỉ còn thiếu 2.3%.',
     q3: 'Dùng bản 2 cho sheet này', a3: 'Ba dòng ngân sách tháng 11 giờ lấy theo bản 2.',
     end: ['Đăng nhập Databricks bằng SSO hoặc token', 'Chỉ đọc Databricks, không thay đổi gì ở đó', 'Dùng được skill và chỉ dẫn riêng của bạn'], free: 'Miễn phí, mã nguồn mở, cho Excel trên Windows' },
@@ -71,7 +71,7 @@ async function make(browser, url, lang) {
     <div id="end" hidden><img src="icons/app.ico" alt=""><h1>Claude x Databricks</h1><ul>${T.end.map(t => `<li><svg viewBox="0 0 20 20"><path d="M3.500 10.500l4.300 4.500 8.700-10"/></svg>${t}</li>`).join('')}</ul><p>${T.free}</p></div></div>`, { waitUntil: 'networkidle' });
   await stage.evaluate(() => { document.querySelector('.status').remove(); document.querySelector('.foot b').insertAdjacentHTML('afterend', '<span>Monthly</span><span>Daily</span>'); [...document.querySelectorAll('.group .big')].at(-1).id = 'ours'; return document.fonts.ready; });
 
-  let view = 'Sales', open = false, mouse = [430, 560], glow = 0, fresh = new Set();
+  let view = 'Sales', open = false, mouse = [430, 560], glow = 0, fresh = new Set(), box = null;  // box: what is typed in the box at the cells
   const pct = v => `${v < 0 ? '−' : '+'}${Math.abs(v * 100).toFixed(1)}%`;
   async function draw() {
     if (view === 'Monthly') { const { values } = await pane.evaluate(Monthly.look); return paint({ cells: Monthly.cells(values, glow > 0 && fresh), cols: [96, ...Array(5).fill(74), 90], sel: null, inner: '', cell: 'A4', fx: 'Month' }); }
@@ -81,7 +81,8 @@ async function make(browser, url, lang) {
       cells[a] = [i && j === 4 ? pct(v) : v, [i ? i % 2 ? '' : 'band' : 'h', j > 1 ? 'n' : '', i && j === 4 && v < -.02 ? 'minus' : '', n ? 'new' : ''].join(' ')]; });
       if (i) { const s = sums[r[0]] ||= [0, 0]; s[0] += r[2]; s[1] += r[3]; } });
     const months = Object.keys(sums), chart = W.columns({ title: 'Net sales against budget', names: months.map(m => ({ '09': 'Sep', 10: 'Oct', 11: 'Nov' })[m.slice(5)]), series: [{ name: 'Net sales', values: months.map(m => sums[m][0]) }, { name: 'Budget', values: months.map(m => sums[m][1]) }], note: [], width: 442, height: 176, left: 30, top: 20 + 14 * 20 + 6, max: 125000 });
-    await paint({ cells, cols: [...COLS, ...Array(open ? 2 : 6).fill(94)], sel, inner: chart, cell: sel ? 'ABCDE'[sel[0]] + (sel[1] + 1) : '', fx: sel ? String(formulas[sel[1]]?.[sel[0]] ?? '').replace(/^'/, '') : '' });
+    const asked = box === null ? '' : W.quoteBox({ name: 'Sales!A11:E13', count: '15 cells', text: box + '<span style="border-left:1.5px solid"></span>', style: `left:${30 + COLS.reduce((a, w) => a + w, 0) - 300}px;top:${20 + 13 * 20 + 8}px` });
+    await paint({ cells, cols: [...COLS, ...Array(open ? 2 : 6).fill(94)], sel, inner: chart + asked, cell: sel ? 'ABCDE'[sel[0]] + (sel[1] + 1) : '', fx: sel ? String(formulas[sel[1]]?.[sel[0]] ?? '').replace(/^'/, '') : '' });
   }
   async function paint({ cells, cols, sel, inner, cell, fx }) {
     const shot = open ? 'data:image/png;base64,' + (await pane.screenshot()).toString('base64') : '';
@@ -130,7 +131,14 @@ async function make(browser, url, lang) {
   await click(pane.locator('#auto-log .card .btn.main')); await pane.evaluate(async () => { await until(() => !Auto.isRunning()); $('toast').className = ''; $('toast').hidden = true; $('data').scrollTop = 0; await settle(); });
   await say(2, T.total); await light('2026-11'); await frame(900);
 
-  await say(3, T.ask); await click(pane.locator('#tab-chat')); await turnTo('Sales'); await frame(300); await ask(T.q1);
+  await say(3, T.ask); await click(pane.locator('#tab-chat')); await turnTo('Sales'); await frame(300);
+  const at = async (x, y) => { const g = await stage.locator('#grid').boundingBox(); return [Math.round(g.x + x), Math.round(g.y + y)]; }, right = 30 + COLS.reduce((a, w) => a + w, 0);
+  await move(await at(40, 20 + 10 * 20 + 10)); for (let i = 1; i <= 3; i++) { await pane.evaluate(i => Excel.run(async c => { c.workbook.worksheets.getItem('Sales').getRangeByIndexes(10, 0, i, 5).select(); await c.sync(); }), i); mouse = await at(40 + (right - 70) * i / 3, 20 + (10 + i) * 20 - 8); await frame(130); }
+  await frame(300); box = ''; await frame(600); for (let i = 3; i < T.q1.length + 3; i += 3) { box = T.q1.slice(0, i); await frame(60); }
+  await move(await at(right - 55, 20 + 13 * 20 + 8 + 95)); await ring(8); await frame(400); box = null;
+  await pane.evaluate(async text => { Mock.press('quote', { sheet: 'Sales', areas: ['A11:E13'], text }); await until(() => quotes.length && quotes[0].ask); document.activeElement.blur(); await settle(); }, T.q1); await ring(0); await frame(1300);
+  await move(await spot(pane.locator('#send')), 6); await ring(8); await frame(70);
+  await pane.evaluate(() => { const list = quotes.map(({ card, ...q }) => q); quotes = []; showQuotes(); busy = true; sync(); addMine('', list); }); await ring(0);
   await step('a', 'excel_overview', {}, 500); await step('b', 'excel_read', { sheet: 'Sales', range: 'A4:E13' }, 600); await answer(T.a1); await pane.evaluate(async () => { finish(); await settle(); }); await frame(900);
   await click(pane.locator('#log .ref').first(), 1500);
 

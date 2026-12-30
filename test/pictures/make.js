@@ -170,15 +170,48 @@ const PICTURES = {
   },
 
   /* using it */
+  /* the box at the cells, and two ranges that have their own request in the message */
   async quote() {
-    const height = 500, menu = ['Cut', 'Copy', 'Paste Special...', '', 'Insert...', 'Delete...', 'Clear Contents', '', 'New Comment', 'Format Cells...', '']; let box;
+    const height = 520; let box;
     const src = await pane(372, height - 31, async p => {
-      await p.evaluate(async () => { talk(); finish(); await choose(9, 0, 3, 4); await addQuote(); input.value = 'Why are Lamps so far below budget?'; sync(); await frames2(); });
+      await p.evaluate(async () => {
+        talk(); finish(); await choose(9, 0, 3, 6); const quote = async (areas, text) => { Mock.press('quote', { sheet: 'November', areas, text }); await until(() => quotes.length && quotes.at(-1).ask === text); };
+        await quote(['A4:F6'], 'Which category beat its budget most?'); await quote(['A10:F12'], 'Why are Lamps so far below budget?'); await frames2();
+      });
       box = await p.locator('#quotes').boundingBox();
     });
-    const over = `<div class="menu" style="left:392px;top:352px">${menu.map(t => t ? `<div>${svg('17 17', '')}${t}</div>` : '<hr>').join('')}<div style="background:#EFEDE6" data-ring="2" data-side="right">${W.ICON}<b>Quote to Claude x Databricks</b></div></div>`;
+    const at = { x: 30 + COLS.slice(0, 6).reduce((a, w) => a + w, 0) - 300, y: 20 + 12 * 20 + 8 };  // under the last cell, the right sides in line
+    const ask = W.quoteBox({ name: 'November!A10:F12', count: '18 cells', text: 'Why are Lamps so far below budget?', style: `left:${at.x}px;top:${at.y}px`, more: 'data-ring="2"' });
     const quoted = `<div data-ring="3" style="position:absolute;left:${box.x}px;top:${box.y + 31}px;width:${box.width}px;height:${box.height}px"></div>`;
-    return { html: `<div style="position:relative">${W.excel({ title: 'Sales report.xlsx', name: 'A10', formula: 'South', width: 1120, height, tab: 'November', body: W.sheet({ cols: COLS, rows: 24, cells, sel: [0, 9, 3, 11], ring: 'data-ring="1"' }), side: `<div style="position:relative">${W.pane(src, 372)}${quoted}</div>` })}${over}</div>` };
+    return { html: W.excel({ title: 'Sales report.xlsx', name: 'A10', formula: 'South', width: 1120, height, tab: 'November', body: W.sheet({ cols: COLS, rows: 25, cells, sel: [0, 9, 5, 11], ring: 'data-ring="1"', inner: ask }), side: `<div style="position:relative">${W.pane(src, 372)}${quoted}</div>` }) };
+  },
+  /* a long request: what is done, and a message that waits */
+  async tasks() {
+    return alone(await page(372, 566, async () => {
+      talk(['me', 'Make the November report, with the chart'], ['tool', 'databricks_to_excel', { name: 'Sales by region' }], ['say', 'The sales of November are in: 1,284 rows. Now I add the month to `Summary!H4`.'], ['tool', 'excel_rows_columns', { action: 'insert', sheet: 'Summary', range: 'H:H' }]);
+      on.tasks({ items: ['Load the sales of November', 'Add November to Summary', 'Colour what is below budget', 'Draw the chart again'].map((text, i) => ({ text, state: ['completed', 'in_progress'][i] || 'pending' })) });
+      submit('Leave out the channel Internal'); await until(() => document.querySelector('.wait')); await frames2(); toBottom(true); await frames2();
+    }), 372);
+  },
+  async plan() {
+    return alone(await page(372, 566, async () => {
+      on.caps({ skills: [], models: [{ value: 'default', name: 'Default (recommended)', note: '', efforts: ['low', 'medium', 'high'] }] }); on.prefs({ prefs: { ...prefs, edits: 'plan' } });
+      talk(['me', 'Make the November report'], ['tool', 'excel_overview', {}]); sync();
+      UI.plan({ title: 'Report for November', steps: ['Load the sales of November from Databricks into `Data!A1286`', 'Add the column November to `Summary!H4:H28`, with the formulas of October', 'Colour the regions below budget red', 'Draw the chart again, with November'], note: '`Summary!H4:H28` holds numbers now. They are overwritten.' }); await frames2();
+    }), 372);
+  },
+  async powerpoint() {
+    const height = 520, title = 'South missed its November budget by 8%', SUMS = ['North', 'Centre', 'South'].map(r => [2, 3].map(i => MONTH.filter(m => m[0] === r).reduce((a, m) => a + m[i], 0)));
+    const src = await page(372, height + 36, async title => {
+      talk(['me', 'Put this chart on a slide of the board pack, with the reason beside it'], ['tool', 'powerpoint', { action: 'look' }], ['tool', 'powerpoint', { action: 'add', title }], ['change', `Added slide 4 “${title}” to “Board pack.pptx”`], ['say', 'Slide 4 is in **Board pack.pptx**, with a chart that you can still edit. Lamps are the reason: 8,920 against a budget of 12,500.\n\nSave the presentation when you are happy with it.']); finish(); await frames2(); await frames2();
+    }, { arg: title });
+    const chart = (width, high, left, top) => W.columns({ title: 'Net sales against budget', names: ['North', 'Centre', 'South'], series: [{ name: 'Net sales', values: SUMS.map(s => s[0]) }, { name: 'Budget', values: SUMS.map(s => s[1]) }], note: [], width, height: high, left, top });
+    return { html: `${W.pane(src, 372, 'alone')}${W.powerpoint({ title: 'Board pack.pptx', slide: title, before: ['Board meeting, December 2026', 'Agenda', 'Net sales grew 8% in November'], chart, lines: ['Lamps: 8,920 against a budget of 12,500', 'Chairs were 2% above budget', 'Desks were 1% short'], width: 760, height })}` };
+  },
+  async memory() {
+    return alone(await page(372, 500, async () => {
+      talk(['me', 'Compare the three years by region'], ['tool', 'databricks_query', {}]); on.computer({ level: 'full', percent: 96, used: 15.4, total: 16, processor: 71, programs: [{ name: 'Google Chrome', gb: 5.2 }, { name: 'Excel', gb: 3.4 }, { name: 'Claude, 3 chats', gb: 1.1 }], idle: 2, most: { percent: 96, at: '10:42' } }); await frames2();
+    }), 372);
   },
   async 'auto-form'() {
     const [w, h] = [372, 674], open = async ({ sql, second }) => {

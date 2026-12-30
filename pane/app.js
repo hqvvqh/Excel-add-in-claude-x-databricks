@@ -236,8 +236,8 @@ const LONG = 10_000;  // ms. Who asked something short is still here
 let since = 0, stopping = false;
 function tellDone() {
   if (Date.now() - since < LONG || stopping) return;
-  const bad = log.lastElementChild?.matches('.oops'), said = bad ? log.lastElementChild.firstChild : [...log.querySelectorAll('.reply')].at(-1);
-  tell(bad ? 'Claude could not finish' : 'Claude is done', said?.textContent.trim().split('\n')[0]);
+  const bad = log.lastElementChild?.matches('.oops'), said = bad ? log.lastElementChild.firstChild.textContent : raw.replace(/[*`#]/g, '');  // raw: a page that nobody sees is not always drawn
+  tell(bad ? 'Claude could not finish' : 'Claude is done', said.trim().split('\n')[0]);
 }
 /* The keyboard goes to the button of a new card, but never away from what the user is typing: their next key would press it */
 const answerNow = b => { if (!document.activeElement?.value || !document.activeElement.matches('input, textarea')) b.focus({ preventScroll: true }); };
@@ -373,7 +373,7 @@ function sync() {
   if (!busy && document.activeElement === $('stop')) input.focus();  // the button goes away
   $('stop').hidden = !busy; $('stop').classList.toggle('quiet', some);
   $('send').hidden = busy && !some; $('send').disabled = !ready || Attach.loading() || !some;
-  input.placeholder = changePlan ? 'Press Start, or write what should be different…' : skill ? 'Add details, or just send…' : quotes.length ? `Anything else${quotes.length > 1 ? ', for all of them' : ''}? (optional)` : busy ? 'Add something while Claude works…' : 'Ask a question or give a task…';
+  input.placeholder = changePlan ? 'Press Start, or say what to change…' : skill ? 'Add details, or just send…' : quotes.length ? `Anything else${quotes.length > 1 ? ', for all of them' : ''}? (optional)` : busy ? 'Add something while Claude works…' : 'Ask a question or give a task…';
 }
 /* Is there something to send? A range alone is not: what should happen with it? */
 const filled = () => !!(input.value.trim() || skill || Attach.any() || quotes.some(q => q.ask.trim()));
@@ -396,7 +396,7 @@ function held() {
 }
 function post(m) {
   m = { ...m, id: crypto.randomUUID() };
-  if (busy) Shelf.wait(m); else { busy = true; allowTurn = planned = stopping = false; since = Date.now(); reply = null; last = m; mine(m); sync(); working('Thinking'); toBottom(true); }
+  if (busy) Shelf.wait(m); else { busy = true; allowTurn = planned = stopping = false; since = Date.now(); reply = null; raw = ''; last = m; mine(m); sync(); working('Thinking'); toBottom(true); }
   return inTurn(() => deliver(m));
 }
 let queue = Promise.resolve();  // one message after the other, in the order in which they were sent

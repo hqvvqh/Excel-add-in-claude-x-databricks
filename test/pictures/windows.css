@@ -52,6 +52,16 @@ svg { display: block; }
 .menu { position: absolute; width: 246px; white-space: nowrap; padding: 5px 0; border-radius: 7px; background: #fff; border: 1px solid #C8C8C8; box-shadow: 0 8px 22px rgb(0 0 0 / .22); }
 .menu div { display: flex; align-items: center; gap: 10px; height: 25px; padding: 0 12px; } .menu hr { border: 0; border-top: 1px solid #E2E2E2; margin: 4px 0; } .menu img { width: 17px; height: 17px; } .menu svg { width: 17px; }
 
+.ask { position: absolute; z-index: 6; width: 300px; padding: 8px 8px 8px 12px; border: 1px solid #B9B5A7; border-radius: 8px; background: #fff; color: var(--slate); box-shadow: 0 6px 18px rgb(0 0 0 / .2); font-size: 13px; line-height: 18px; }
+.ask header { display: flex; align-items: center; gap: 7px; height: 24px; font-size: 12px; color: var(--slate-3); } .ask header b { font-weight: 400; color: var(--clay-text); } .ask header i { flex: 1; } .ask header svg { width: 9px; height: 9px; margin-right: 7px; stroke: var(--slate-3); fill: none; stroke-width: 1.2; }
+.ask p { min-height: 36px; margin: 6px 0 8px; } .ask footer { display: flex; justify-content: space-between; align-items: center; } .ask footer u { font-size: 12px; color: var(--slate-2); } .ask footer b { padding: 7px 11px; border-radius: 8px; background: var(--clay); color: #fff; font-weight: 400; }
+
+/* PowerPoint */
+.show { display: flex; background: #F5F4F2; border-top: 1px solid #D9D6D1; } .thumbs { display: grid; align-content: start; gap: 9px; width: 118px; padding: 14px 10px; border-right: 1px solid #DDDAD5; } .thumbs div { display: flex; gap: 6px; } .thumbs small { width: 8px; color: #666; }
+.thumbs span { flex: 1; height: 48px; padding: 6px; border: 1px solid #D3D0CB; background: #fff; font-size: 7px; line-height: 9px; font-weight: 700; color: var(--blue); } .thumbs .on span { border: 2px solid #C43E1C; padding: 5px; }
+.stage { display: grid; place-items: center; flex: 1; } .slide { position: relative; background: #fff; box-shadow: 0 2px 9px rgb(0 0 0 / .16); } .slide h2 { position: absolute; left: 4%; top: 7%; right: 4%; font: 700 21px/1.25 "Aptos Narrow", Carlito, Calibri, sans-serif; color: var(--blue); }
+.slide ul { position: absolute; top: 30%; list-style: none; font: 14px/1.35 "Aptos Narrow", Carlito, Calibri, sans-serif; display: grid; gap: 10px; } .slide .chart { position: absolute; border: 0; }
+
 /* dialogs, File Explorer, installer */
 .dialog { background: #F3F3F3; } .dialog .bar { background: #fff; height: 32px; }
 .dialog .body { padding: 14px 16px; }

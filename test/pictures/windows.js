@@ -46,6 +46,17 @@ const excel = ({ title, name, formula, width, height, tab, body, side = '', over
   <div class="middle" style="height:${height}px">${body}${side}</div>
   <div class="foot"><b>${tab}</b><span>+</span></div><div class="status"><span>Ready</span><span>100%</span></div>${over}</div>`;
 
+/* The box of addin/Quote.cs at the cells */
+const quoteBox = ({ name, count, text, style, more = '' }) => `<div class="ask" style="${style}" ${more}><header><b>${name}</b>${count}<i></i>${svg('9 9', '<path d="M1 1l7 7M8 1L1 8"/>')}</header><p>${text}</p><footer><u>Send now</u><b>Add to chat</b></footer></div>`;
+
+/* PowerPoint with one slide. sheets: the titles of the slides before it, chart: from columns() */
+const powerpoint = ({ title, slide, before, chart, lines, width, height }) => {
+  const W2 = width - 118 - 48, H2 = Math.round(W2 * 9 / 16);
+  return `<div class="win" style="width:${width}px">${bar(`${esc(title)}&nbsp; - &nbsp;PowerPoint`, CTL, svg('20 20', '<rect x="1" y="1" width="18" height="18" rx="3.5" fill="#C43E1C"/><path d="M7 15V5.500h3.600a2.900 2.900 0 010 5.800H7" stroke="#fff" stroke-width="1.700" fill="none"/>', 'width="18" height="18"'))}
+    <div class="show" style="height:${height}px"><div class="thumbs">${[...before, slide].map((t, i) => `<div${i === before.length ? ' class="on"' : ''}><small>${i + 1}</small><span>${esc(t)}</span></div>`).join('')}</div>
+    <div class="stage"><div class="slide" data-ring="" style="width:${W2}px;height:${H2}px"><h2>${esc(slide)}</h2><ul style="left:${Math.round(W2 * .69)}px;width:${Math.round(W2 * .27)}px">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>${chart(Math.round(W2 * .62), Math.round(H2 * .66), Math.round(W2 * .04), Math.round(H2 * .26))}</div></div></div></div>`;
+};
+
 /* A second workbook that is open next to it: only the cells */
 const second = ({ title, tab, width, height, style, ...cells }) => `<div class="win" style="position:absolute;width:${width}px;${style}">${bar(`${esc(title)}&nbsp; - &nbsp;Excel`, CTL, GRID)}<div class="middle" style="height:${height}px">${sheet(cells)}</div><div class="foot"><b>${tab}</b><span>+</span></div></div>`;
 
@@ -68,4 +79,4 @@ const files = (rows, on) => `<table class="files"><tr><th>Name</th><th>Type</th>
 const dialog = (title, width, body, style = '') => `<div class="win dialog" style="width:${width}px;${style}">${bar(title, X)}${body}</div>`;
 const button = (t, main = '') => `<span class="button ${main}">${t}</span>`;
 
-module.exports = { esc, mark, sheet, pane, excel, second, columns, top, bar, files, dialog, button, svg, FOLDER, FILE, SCRIPT, ICON, TICK, EMPTY, CTL, X, OURS, RIBBON };
+module.exports = { esc, mark, sheet, pane, excel, quoteBox, powerpoint, second, columns, top, bar, files, dialog, button, svg, FOLDER, FILE, SCRIPT, ICON, TICK, EMPTY, CTL, X, OURS, RIBBON };
