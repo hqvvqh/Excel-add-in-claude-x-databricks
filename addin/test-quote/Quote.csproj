@@ -1,4 +1,4 @@
-<!-- Opens the box of Quote.cs over a plain window, types in it and takes pictures. On Windows: dotnet run -c Release --project addin/test-quote -- <folder for the pictures> -->
+<!-- Opens the box of Quote.cs over a plain window, types in it and takes pictures. Only on Windows, see docs/CONTRIBUTING.md -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
