@@ -294,6 +294,10 @@ meter { grid-column: 1 / -1; width: 100%; height: 6px; border: 0; background: no
 /* these open upwards, in line with their own side; the note goes under the name so it fits the narrowest pane */
 .how select::picker(select) { position-area: block-start span-inline-start; width: min(280px, 100vw - 24px); max-height: min(460px, 100vh - 150px); } #edits::picker(select) { position-area: block-start span-inline-end; }
 .how option { display: block; padding: 6px 10px; } .how option span { display: block; } .how option small { display: block; margin: 0; white-space: normal; } hr { border: 0; border-top: 1px solid var(--oat-2); margin: 4px 8px; }
+.plan { display: flex; flex-direction: column; gap: 10px; } .plan > small:first-child { color: var(--slate-3); margin-bottom: -8px; } .plan b { font-weight: 600; }
+.plan ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 7px; } .plan li { counter-increment: step; position: relative; padding-left: 24px; overflow-wrap: anywhere; }
+.plan li::before { content: counter(step); position: absolute; left: 0; top: 2px; width: 17px; height: 17px; border-radius: 50%; background: var(--oat); color: var(--slate-2); font-size: 11px; line-height: 17px; text-align: center; }
+.plan > div:not(.acts) { color: var(--slate-2); font-size: 12px; } .plan.over { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; } .plan.over > small:last-child { color: var(--slate-3); } .plan.over > small.good { color: var(--ok); }
 .card .code { margin: 0; padding: 9px 11px; background: var(--oat); border-radius: 8px; font: 11.5px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; }
 .note { color: var(--slate-3); font-size: 12px; text-align: center; }
 /* settings */

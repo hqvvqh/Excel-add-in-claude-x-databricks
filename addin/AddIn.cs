@@ -16,7 +16,7 @@ namespace ClaudeXDatabricks
     public sealed class AddIn : IExcelAddIn
     {
         public void AutoOpen() { }  // nothing to do until the user opens the pane, so Excel starts as fast as before
-        public void AutoClose() { QuoteBox.End(); Pane.Guard(Panes.StopListening); }
+        public void AutoClose() { QuoteBox.End(); Pane.Guard(Notice.Clear); Pane.Guard(Panes.StopListening); }
     }
 
     /// <summary>The buttons on the Home tab and in the right-click menu of cells (Ribbon.xml).</summary>

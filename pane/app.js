@@ -32,7 +32,8 @@ function connect() {
 }
 
 /* The name of this workbook, by which Claude in another workbook can ask for its cells */
-const tellFile = () => XL.file().then(name => send({ t: 'file', name }), () => {});
+let bookName = '';
+const tellFile = () => XL.file().then(name => { bookName = name; send({ t: 'file', name }); }, () => {});
 
 const calls = new Map(); let lastCall = 0;
 const call = (op, data) => new Promise((ok, bad) => { calls.set(++lastCall, [ok, bad]); if (!send({ t: 'call', rid: lastCall, op, ...data })) bad(new Error('The assistant is not running')); });
@@ -51,7 +52,7 @@ const on = {
     for (const x of Shelf.read(m.ids)) { closeSteps(); reply = null; allowTurn = false; last = x; mine(x); working('Thinking'); }
   },
   back: m => putBack(Shelf.back(m.ids)),
-  next: () => { closeSteps(); reply = null; Shelf.end(); working('Thinking'); },  // one answer is complete, and the message that waited gets its own
+  next: () => { planned = false; closeSteps(); reply = null; Shelf.end(); working('Thinking'); },  // one answer is complete, and the message that waited gets its own
   done: m => { session = m.session || session; Shelf.waits() ? on.next() : finish(); },  // waits: sent just now, so it starts a new answer
   tasks: m => Shelf.tasks(m.items),
   excel: async m => {
@@ -186,8 +187,9 @@ const LABEL = {
   excel_rows_columns: i => ({ insert: `Inserting at ${where(i)}`, delete: `Deleting ${where(i)}`, freeze: 'Freezing panes', unfreeze: 'Unfreezing panes' }[i.action] || `Arranging ${where(i)}`),
   excel_cells: i => ({ clear: `Clearing ${where(i)}`, copy: `Copying ${where(i)}`, move: `Moving ${where(i)}`, replace: `Replacing “${i.find}”`, remove_duplicates: 'Removing duplicate rows', link: 'Adding a link', unlink: 'Removing links' }[i.action] || `Changing cells ${where(i)}`),
   excel_sort: () => 'Sorting', excel_filter: () => 'Filtering', excel_conditional_format: () => 'Colour rules', excel_validation: () => 'Setting what may be typed', excel_table: i => `Table ${i.new_name || i.table || ''}`, excel_name: i => `Name ${i.name}`,
+  excel_goal_seek: i => `Goal Seek: ${i.cell} = ${i.target} by changing ${i.by_changing}`, powerpoint: i => ({ add: i.slide ? `Putting it on slide ${i.slide}` : `Making slide “${i.title}”`, remove: 'Taking a slide away' }[i.action] || 'Looking at the slides'),
   excel_pivot: i => `Pivot table ${i.name}`, excel_note: i => i.action === 'list' ? 'Reading the notes' : `Note in ${where(i)}`, excel_page_setup: () => 'Page setup', excel_shape: i => ({ add_text: 'Adding a text box', add_picture: 'Adding a picture', add_slicer: 'Adding a slicer', list: 'Looking at the shapes' }[i.action] || `Changing “${i.name}”`),
-  databricks_query: () => 'Querying Databricks', databricks_to_excel: i => `Loading “${i.name}”`,
+  show_plan: () => 'Making a plan', databricks_query: () => 'Querying Databricks', databricks_to_excel: i => `Loading “${i.name}”`,
   Skill: i => i.skill ? `Using the skill “${i.skill.split(':').pop()}”` : 'Using a skill', Read: i => `Reading ${file(i)}`, Glob: () => 'Looking for files', Grep: () => 'Searching in files',
   Bash: i => i.description || 'Running a command', PowerShell: i => i.description || 'Running a command', Write: i => `Saving ${file(i)}`, Edit: i => `Changing ${file(i)}`,
   WebSearch: i => `Searching the web for “${i.query}”`, WebFetch: () => 'Reading a web page', memory_save: () => 'Remembering this', memory_remove: () => 'Forgetting this',
@@ -227,6 +229,20 @@ function showError(t) {
   put(box);
 }
 
+/* For a user who works in another window: Claude is done, or needs an answer */
+const tell = (title, text) => { if (prefs?.notify !== false) Excel.notify(title, [bookName, text].filter(Boolean).join('\n')); };
+const hold = (cancel, what) => { cards.add(cancel); tell(busy ? 'Claude needs your answer' : 'Your answer is needed', what); };
+const LONG = 10_000;  // ms. Who asked something short is still here
+let since = 0, stopping = false;
+function tellDone() {
+  if (Date.now() - since < LONG || stopping) return;
+  const bad = log.lastElementChild?.matches('.oops'), said = bad ? log.lastElementChild.firstChild : [...log.querySelectorAll('.reply')].at(-1);
+  tell(bad ? 'Claude could not finish' : 'Claude is done', said?.textContent.trim().split('\n')[0]);
+}
+/* The keyboard goes to the button of a new card, but never away from what the user is typing: their next key would press it */
+const answerNow = b => { if (!document.activeElement?.value || !document.activeElement.matches('input, textarea')) b.focus({ preventScroll: true }); };
+let planned = false, changePlan = null;  // the user said yes to a plan for this request. While a plan waits for an answer: what a new message does
+
 /* ---------- called by excel.js ---------- */
 let undos = [];  // newest first. An undo keeps the old cells in memory: beyond a million cells the oldest ones go
 const UI = {
@@ -234,7 +250,7 @@ const UI = {
   /* Card that shows old and new values before cells with data are overwritten. safe: Undo can bring back what goes, so "Accept all edits" needs no card for it.
      For auto ranges also: say (text with links to cells), facts [[label, text]], tables {title, head, rows, more, number, after}, good, warn, queries [[name, sql]]. A link is {ref} */
   approve({ title, ref, diff = [], more = 0, yes = 'Overwrite', note, safe, say, facts, tables = [], good, warn, queries }) {
-    if (allowTurn || viaRemote || safe && busy && prefs?.edits === 'accept') return Promise.resolve(true);
+    if (allowTurn || viaRemote || safe && busy && (planned || prefs?.edits === 'accept')) return Promise.resolve(true);
     return new Promise(done => {
       const close = v => { cards.delete(cancel); card.remove(); done(v); };
       const cancel = () => close(false);
@@ -262,9 +278,22 @@ const UI = {
         acts.append(btn(queries.length > 1 ? 'View queries' : 'View query', 'link', e => { pre.hidden = !pre.hidden; e.target.textContent = (pre.hidden ? 'View' : 'Hide') + (queries.length > 1 ? ' queries' : ' query'); })); card.append(pre);
       } else if (busy) acts.append(btn('Yes to all for this request', 'link', () => { allowTurn = true; close(true); }));
       card.append(acts);
-      cards.add(cancel);
-      put(card); toBottom(true);
-      acts.firstChild.focus({ preventScroll: true });
+      hold(cancel, title);
+      put(card); toBottom(true); answerNow(acts.firstChild);
+    });
+  },
+  /* What Claude is going to do. Start: it does that without asking about each edit, as long as Undo can bring it back. What the user writes instead goes to Claude, which then shows another plan */
+  plan({ title, steps: list, note }) {
+    return new Promise(done => {
+      const close = (v, says) => { cards.delete(cancel); changePlan = null; sync(); acts.remove(); card.className = 'plan over'; card.append(el('small', v.go ? 'good' : '', v.go ? icon('check') : null, says)); done(v); };
+      const cancel = () => close({}, 'Not started'), go = asks => () => { planned = !asks; close({ go: true }, 'Started'); working('Starting'); };
+      const line = html => { const li = el('li'); li.innerHTML = inline(html); return li; };
+      const acts = el('div', 'acts', btn('Start', 'btn main', go(false)), btn('No', 'btn', cancel), btn('Start, but ask before each edit', 'link', go(true)));
+      const card = el('div', 'card plan', el('small', '', 'Plan'), el('b', '', title), el('ol', '', ...list.map(line)), note ? el('div', '') : null, acts);
+      if (note) card.querySelector(':scope > div').innerHTML = inline(note);
+      changePlan = id => close({ change: id }, 'You asked for something else'); sync();
+      closeSteps(); reply = null; hold(cancel, `Plan: ${title}`); put(card); toBottom(true); answerNow(acts.firstChild);
+      if (card.offsetHeight > log.clientHeight) card.scrollIntoView();  // start at the first step
     });
   },
   /* One line per change, with undo. size: cells that undo keeps; table: loads of one table can only be undone newest first */
@@ -330,7 +359,7 @@ function askQuestions(questions) {
       card.append(el('b', '', q.question), ...opts, other);
     }
     card.append(el('div', 'acts', submitBtn, btn('Skip', 'btn', cancel), todo));
-    check(); cards.add(cancel);
+    check(); hold(cancel, questions[0].question);
     put(card); toBottom(true);
     if (card.offsetHeight > log.clientHeight) card.scrollIntoView();  // start at the first question
   });
@@ -344,7 +373,7 @@ function sync() {
   if (!busy && document.activeElement === $('stop')) input.focus();  // the button goes away
   $('stop').hidden = !busy; $('stop').classList.toggle('quiet', some);
   $('send').hidden = busy && !some; $('send').disabled = !ready || Attach.loading() || !some;
-  input.placeholder = skill ? 'Add details, or just send…' : quotes.length ? `Anything else${quotes.length > 1 ? ', for all of them' : ''}? (optional)` : busy ? 'Add something while Claude works…' : 'Ask a question or give a task…';
+  input.placeholder = changePlan ? 'Press Start, or write what should be different…' : skill ? 'Add details, or just send…' : quotes.length ? `Anything else${quotes.length > 1 ? ', for all of them' : ''}? (optional)` : busy ? 'Add something while Claude works…' : 'Ask a question or give a task…';
 }
 /* Is there something to send? A range alone is not: what should happen with it? */
 const filled = () => !!(input.value.trim() || skill || Attach.any() || quotes.some(q => q.ask.trim()));
@@ -367,7 +396,7 @@ function held() {
 }
 function post(m) {
   m = { ...m, id: crypto.randomUUID() };
-  if (busy) Shelf.wait(m); else { busy = true; allowTurn = false; reply = null; last = m; mine(m); sync(); working('Thinking'); toBottom(true); }
+  if (busy) Shelf.wait(m); else { busy = true; allowTurn = planned = stopping = false; since = Date.now(); reply = null; last = m; mine(m); sync(); working('Thinking'); toBottom(true); }
   return inTurn(() => deliver(m));
 }
 let queue = Promise.resolve();  // one message after the other, in the order in which they were sent
@@ -377,7 +406,9 @@ async function deliver(m) {
   try { context = await XL.context(); } catch (e) { context = { error: friendly(e) }; }
   if (m.gone) return;
   if (m.quotes.length) context.quotes = m.quotes.map(({ preview, ask, ...q }, i) => ({ number: i + 1, ...q }));
+  const other = busy && changePlan;
   if (!send({ t: 'prompt', id: m.id, text: words(m), context, skill: m.skill?.name, files: m.files.map(f => f.id) })) { showError('The message was not sent because the assistant is still starting.'); finish(); }
+  else if (other && other === changePlan) other(m.id);
 }
 /* Requests that belong to a range carry its number, and so do the ranges in the context */
 const words = ({ text, quotes }) => quotes.some(q => q.ask) ? [quotes.map((q, i) => `${i + 1}. ${q.ref}${q.ask ? `: ${q.ask}` : ' (no request of its own)'}`).join('\n'), text].filter(Boolean).join('\n\n') : text;
@@ -389,11 +420,12 @@ function putBack(list) {
   Attach.put([...list.flatMap(m => m.files), ...Attach.take()]); Skills.chip(); showQuotes();
 }
 function finish() {
-  busy = false; allowTurn = false;
+  if (busy) tellDone();
+  busy = allowTurn = planned = false;
   closeCards();
   closeSteps(); reply = null; Shelf.end(); sync(); Auto.show();
 }
-const stop = () => { closeCards(); send({ t: 'stop' }); working('Stopping'); };
+const stop = () => { stopping = true; closeCards(); send({ t: 'stop' }); working('Stopping'); };
 $('stop').onclick = stop;
 $('composer').onsubmit = e => { e.preventDefault(); submit(input.value.trim()); };
 input.oninput = () => { sync(); Skills.show(); };

@@ -22,6 +22,7 @@ namespace ClaudeXDatabricks
             public bool Editing() => false;
             public void Post(string json) => Console.WriteLine(json);
             public void Later(Action work) { Thread.Sleep(200); Next.Enqueue(work); }
+            public void Notify(string title, string text) { }
         }
 
         [STAThread]

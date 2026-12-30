@@ -60,6 +60,7 @@ namespace ClaudeXDatabricks
                 case "copy": Copy(r, Made<Excel.Range>(a, 0), (string)a[1], Yes(a, 2)); return true;
                 case "cut": r.Cut(Made<Excel.Range>(a, 0)); return true;
                 case "unmerge": if (!false.Equals((object)r.MergeCells)) r.UnMerge(); return true;  // Excel refuses it in a table, also when nothing is merged
+                case "goal": return Goal(r, Num(a[0]), Made<Excel.Range>(a, 1));
                 case "sort": Sort(r.Worksheet.Sort, r, (object[])a[0], Yes(a, 1)); return true;
                 case "range.filter": if (a[1] == null) r.AutoFilter(Int(a, 0) + 1, Skip, Excel.XlAutoFilterOperator.xlAnd, Skip, Skip); else Filter(r, Int(a, 0) + 1, (Dictionary<string, object>)a[1]); return true;
                 case "shown": return Num((object)((Excel.Range)(object)Part(r, 0, 0, r.Rows.Count, 1).SpecialCells(Excel.XlCellType.xlCellTypeVisible, Skip)).CountLarge);
@@ -97,7 +98,29 @@ namespace ClaudeXDatabricks
                 case "shape.set": ShapeSet(x, (string)a[0], a[1]); return true;
                 case "shape.delete": x.Delete(); return true;
             }
-            throw new StepError("InvalidArgument", "Unknown step: " + step + ". The add-in and its page are not the same version: close Excel and open it again.");
+            return Slides(step, a) ?? throw new StepError("InvalidArgument", "Unknown step: " + step + ". The add-in and its page are not the same version: close Excel and open it again.");
+        }
+
+        /// <summary>
+        /// What must one cell be, so that a formula gives this result? Goal Seek of Excel changes the cell to find out; it gets its own number back.
+        /// Goal Seek stops at a difference of 0.001, which is a lot for a percentage, so it looks closer than that here.
+        /// </summary>
+        object Goal(Excel.Range formula, double target, Excel.Range input)
+        {
+            object was = input.Value2;
+            double change = app.MaxChange; int most = app.MaxIterations; var mode = app.Calculation;
+            try
+            {
+                app.MaxChange = Math.Max(Math.Abs(target), 1) * 1e-10; app.MaxIterations = 1000;
+                if (mode != Excel.XlCalculation.xlCalculationAutomatic) app.Calculation = Excel.XlCalculation.xlCalculationAutomatic;
+                formula.GoalSeek(target, input);
+                return new[] { input.Value2 as double?, formula.Value2 as double? }.Cast<object>().ToArray();  // an error such as #DIV/0! is not a double
+            }
+            finally
+            {
+                input.Value2 = was;
+                app.MaxChange = change; app.MaxIterations = most; app.Calculation = mode;
+            }
         }
 
         // ---------- small helpers ----------

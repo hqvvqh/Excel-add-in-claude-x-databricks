@@ -57,10 +57,11 @@ function permit({ title, note, code, yes, same }) {
     const close = v => { cards.delete(cancel); card.remove(); done(v); }, cancel = () => close({ allow: false });
     const card = el('div', 'card', el('b', '', title), note ? el('div', '', note) : null, code ? el('pre', 'code', code) : null,
       el('div', 'acts', btn(yes, 'btn main', () => close({ allow: true })), btn('No', 'btn', cancel), btn(`Always allow ${same} in this chat`, 'link', () => close({ allow: true, always: true }))));
-    cards.add(cancel); put(card); toBottom(true);
+    hold(cancel, title); put(card); toBottom(true);
   });
 }
 on.permit = async m => send({ t: 'answer', id: m.id, value: await permit(m) });
+on.plan = async m => send({ t: 'answer', id: m.id, value: await UI.plan(m) });
 
 /* ---------- models ---------- */
 function showModels() {
@@ -71,7 +72,8 @@ function showModels() {
   fill(s, opts, list.some(m => m.value === now) ? now : 'default');
   const efforts = list.find(m => m.value === s.value)?.efforts || []; $('effort').hidden = !efforts.length;  // not every model has them
   fill($('effort'), [['', 'Standard', 'What fits most work'], ...efforts.map(e => [e, ...(EFFORT[e] || [e, ''])])].map(([v, name, note]) => choice(v, note, el('span', '', name))), efforts.includes(prefs?.effort) ? prefs.effort : '');
-  fill($('edits'), [choice('ask', 'You see old and new values first', el('span', '', icon('hand'), el('i', '', 'Ask', el('i', '', ' before edits')))), choice('accept', 'Only asks about what Undo cannot bring back', el('span', '', icon('fast'), el('i', '', 'Accept all', el('i', '', ' edits'))))], prefs?.edits || 'ask');
+  fill($('edits'), [choice('ask', 'You see old and new values first', el('span', '', icon('hand'), el('i', '', 'Ask', el('i', '', ' before edits')))), choice('accept', 'Only asks about what Undo cannot bring back', el('span', '', icon('fast'), el('i', '', 'Accept all', el('i', '', ' edits')))),
+    choice('plan', 'Claude looks, then shows what it wants to do. Nothing changes before you press Start', el('span', '', icon('list'), el('i', '', 'Plan first')))], prefs?.edits || 'ask');
 }
 const choice = (value, note, name) => { const o = el('option', '', name, note ? el('small', '', note) : null); o.value = value; return o; };
 function fill(s, opts, value) {
@@ -103,6 +105,7 @@ const Settings = (() => {
     add.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) save(); };
     const opt = (title, text, value) => { const b = btn(title, 'opt', () => { setPrefs({ mode: value }); draw(); }); b.ariaPressed = String(prefs.mode === value); b.append(el('small', '', text)); return b; };
     const connect = el('input'); connect.type = 'checkbox'; connect.checked = prefs.connectors; connect.onchange = () => setPrefs({ connectors: connect.checked });
+    const told = el('input'); told.type = 'checkbox'; told.checked = prefs.notify; told.onchange = () => setPrefs({ notify: told.checked });
     const across = el('input'); across.type = 'checkbox'; across.checked = prefs.files; across.onchange = () => setPrefs({ files: across.checked });
     page.replaceChildren(el('div', 'data-head', el('h1', '', 'Settings'), x),
       row('Version', ...Update.row()),
@@ -115,6 +118,7 @@ const Settings = (() => {
       row('Commands and files', 'Some skills run scripts or save files. For changes to the workbook, choose below the message box.',
         opt('Ask me every time', 'You see each command and file before anything happens.', 'default'),
         opt('Let Claude decide', 'Claude Code checks each step itself and stops at risky ones. Faster for long skills.', 'auto')),
+      row('Notifications', '', el('label', 'tick', told, el('span', '', 'Tell me when Claude is done or needs an answer', el('small', '', 'Only while you work in another window.')))),
       row('Other open workbooks', '', el('label', 'tick', across, el('span', '', 'Let Claude read my other open workbooks', el('small', '', 'Only those where this pane is open too. It changes nothing there.')))),
       row('Connectors', '', el('label', 'tick', connect, el('span', '', 'Use the connectors of my Claude account', el('small', '', 'Chats start slower. Claude asks before it uses one.')))),
       row('Remote Control', 'Continue this chat from the Claude app on your phone or from claude.ai/code. Excel and this pane must stay open.', btn('Continue on my phone', 'btn', () => { if (busy) return toast('Wait for the current request to finish first'); send({ t: 'remote', on: true }); close(); tab('chat'); toast('Opening a Claude Code window…'); })),

@@ -189,7 +189,7 @@ const Auto = (() => {
     if (busy) return toast('Wait for the current request in Chat to finish first');
     if (!$('remote').hidden) return toast('This workbook is on Remote Control. Bring the chat back first');
     if (running) return;
-    running = true; halted = false;
+    running = true; halted = false; const start = Date.now();
     if (shown) {
       await XL.readSetup().catch(() => {});
       if (setup() !== shown) { running = false; show(); return toast(`Someone else changed the auto ${WORD[here]}s just now. Check them, then run again`); }
@@ -211,7 +211,8 @@ const Auto = (() => {
     await Promise.all(Array.from({ length: Math.min(3, jobs.length) }, lane));
     const count = k => ({ ok: good.filter(j => of(j) === k).length, all: jobs.filter(j => of(j) === k).length });
     running = false; done = { data: count('data'), ranges: count('ranges') }; setTarget(null); show();
-    toast(halted ? 'Stopped' : good.length === jobs.length ? `Updated ${both(good)}` : `Updated ${good.length} of ${new Set(jobs.map(of)).size > 1 ? jobs.length : both(jobs)}`);
+    const said = halted ? 'Stopped' : good.length === jobs.length ? `Updated ${both(good)}` : `Updated ${good.length} of ${new Set(jobs.map(of)).size > 1 ? jobs.length : both(jobs)}`;
+    toast(said); if (!halted && Date.now() - start > LONG) tell('The run is done', said);
   }
   const stopRun = () => { halted = true; closeCards(); send({ t: 'stop' }); };
   /* The pane writes the rows of this one now. In the chat, a run by Claude also ends what the last one here said */

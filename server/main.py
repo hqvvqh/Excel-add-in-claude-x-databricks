@@ -68,6 +68,7 @@ CHUNK = 4000
 
 # Built-in tools of a chat. Reading skills is free; everything else here asks the user first (see Pane.gate)
 TOOLS = ["Skill", "Read", "Glob", "Grep", "AskUserQuestion", "Bash", "PowerShell", "Write", "Edit", "WebSearch", "WebFetch", *tasks.TOOLS]
+CHANGES = {"Bash", "PowerShell", "Write", "Edit"}  # those that can change something
 ATTACHED = HOME / "attachments"  # what the user put in a chat: one folder per file
 READ_ROOTS = [ATTACHED, *(p / "skills" for p in PLUGINS), *([TEAM / "claude-databricks" / "_kb"] if TEAM else []), USER_SKILLS, Path.home() / ".claude" / "plugins"]
 # Never opened or changed from a chat, whatever the user or a rule allows: sign-ins, and what controls this add-in
@@ -241,6 +242,8 @@ class Pane:
         self.between = False     # one answer is complete, and the next one has not started
         self.write_lock = asyncio.Lock()
         self.tasks = tasks.Tasks()
+        self.planning = False    # "Plan first": nothing is changed until the user has said yes to a plan, see gate()
+        self.looks = set()       # the tools of this server that change nothing
 
     async def send(self, **msg):
         async with self.send_lock:
@@ -403,8 +406,23 @@ class Pane:
                 r = await (self.excel_in(other, op, **args) if other else self.excel(op, **args))
                 if op == "overview" and not other and (files := list(self.readable())):
                     r = r | {"other_workbooks": files}
-                return text(r)
+                png = r.pop("png", None)
+                return {"content": text(r)["content"] * bool(r) + ([{"type": "image", "data": png, "mimeType": "image/png"}] if png else [])}
             return tool(name, desc, schema, annotations=ToolAnnotations(readOnlyHint=read))(guarded(run))
+
+        async def show_plan(args):
+            if self.remote:
+                return text({"approved": False, "reason": "The user is on their phone. Write the plan in your answer and wait for their yes."})
+            r = await self.ask("plan", title=args["title"], steps=args["steps"], note=args.get("note") or "")
+            if r.get("go"):
+                self.planning = False
+                return text({"approved": True, "next": "Do these steps. With three or more, make them your task list first (TaskCreate), in the same words."})
+            for _ in range(100):  # what the user wrote instead: Claude Code must have it before this answer
+                if not r.get("change") or self.unread.get(r["change"], {}).get("there", True):
+                    break
+                await asyncio.sleep(.05)
+            return text({"approved": False, "reason": "The user wants something else. Read their message that comes now, change the plan and show it again." if r.get("change")
+                         else "The user said no. Ask what they want instead."})
 
         async def memory_save(args):
             item = prefs.remember(args["text"], self.workbook if args.get("this_workbook_only") else None)
@@ -436,10 +454,6 @@ class Pane:
                 "are added at the end. key: rows whose key values are in the new data are deleted first, then the new rows are "
                 "added, so older periods stay (safe to run twice)."}
         rng = {"type": "string", "description": "A1 address without the sheet name, e.g. B2:F20"}
-
-        async def look(args):
-            r = await self.excel("look", **args)
-            return {"content": [{"type": "image", "data": r["png"], "mimeType": "image/png"}]}
 
         async def shape(args):
             if args.get("action") == "add_picture":
@@ -548,9 +562,7 @@ class Pane:
                         "delete": B}, ["name"]),
             *(excel_tool(*t, read=False) for t in edits.TOOLS if t[0] != "excel_shape"),
             *(tool(name, desc, {"type": "object", "properties": props, "required": needed})(guarded(shape)) for name, _, desc, props, needed in edits.TOOLS if name == "excel_shape"),
-            tool("excel_look", "See a range or a chart as an image, to check how it looks.",
-                 {"type": "object", "properties": {"sheet": sheet, "range": rng, "chart": S}},
-                 annotations=ToolAnnotations(readOnlyHint=True))(guarded(look)),
+            excel_tool("excel_look", "look", "See a range or a chart as an image, to check how it looks.", {"sheet": sheet, "range": rng, "chart": S}, read=True),
             tool("databricks_query", f"Run a read-only SQL query and see the first {PREVIEW_ROWS} rows.",
                  {"type": "object", "properties": {"sql": S}, "required": ["sql"]},
                  annotations=ToolAnnotations(readOnlyHint=True))(guarded(query)),
@@ -605,6 +617,13 @@ class Pane:
             tool("memory_save", "Save one lasting fact or preference of the user, so later chats know it. The user sees it and can undo it.",
                  {"type": "object", "properties": {"text": {**S, "description": "One short sentence that makes sense on its own"},
                   "this_workbook_only": B}, "required": ["text"]})(guarded(memory_save)),
+            tool("show_plan", "Show the user what you are going to do and wait for their yes. Needed before the first change when the user chose \"Plan first\"; also use it when they ask for a plan. "
+                 "Look first, so that the plan names the real sheets, ranges and tables.",
+                 {"type": "object", "properties": {
+                     "title": {**S, "description": "What comes out of it, in a few words"},
+                     "steps": {"type": "array", "items": S, "minItems": 1, "description": "One short sentence each, in the order in which you do them. Say where: cells in backticks, e.g. `Summary!H4:H28`"},
+                     "note": {**S, "description": "What the user should know before they say yes: what is overwritten, what you assume, what you leave out"}},
+                  "required": ["title", "steps"]}, annotations=ToolAnnotations(readOnlyHint=True))(guarded(show_plan)),
             tool("memory_remove", "Delete a saved memory by its id.", {"id": str})(guarded(memory_remove)),
             excel_tool("auto_table_remove", "auto_remove", "Unlink an auto table or auto range. Its data stays in the sheet.", {"name": S}, ["name"]),
         ]
@@ -667,6 +686,8 @@ class Pane:
 
         def say(decision, reason=""):
             return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}}
+        if self.planning and (name in CHANGES or name.startswith("mcp__xl__") and name.removeprefix("mcp__xl__") not in self.looks):
+            return say("deny", "The user wants to see a plan before anything changes. Look at what you need, then call show_plan. This works after they have said yes.")
         if name in ("Skill", "AskUserQuestion", "ToolSearch", *tasks.TOOLS) or name.startswith("mcp__xl__"):
             return {}
         target = args.get("file_path") or args.get("path")
@@ -684,6 +705,7 @@ class Pane:
         await self.disconnect()
         tools, p = self.tools(), prefs.load()
         self.mode, self.stale = p["mode"], False
+        self.looks = {t.name for t in tools if t.annotations and t.annotations.read_only_hint or t.name.startswith("memory_")}
         self.client = ClaudeSDKClient(ClaudeAgentOptions(
             cli_path=claude_path(), cwd=HOME, resume=resume, model=p["model"], effort=p["effort"],
             system_prompt=(Path(__file__).parent / "prompt.md").read_text(encoding="utf-8"),
@@ -835,6 +857,10 @@ class Pane:
         if self.between and not self.unread:
             self.turn.cancel()  # it waits for an answer that does not come any more
 
+    def begin(self):
+        self.tasks.begin()
+        self.planning = prefs.load()["edits"] == "plan"
+
     def end_answer(self):
         """From here on a message starts a new answer. Gives what Claude never read."""
         left, self.unread, self.open, self.between = list(self.unread), {}, False, False
@@ -844,7 +870,7 @@ class Pane:
         """Everything that Claude says and does, until each message has its answer."""
         left = x = None
         try:
-            self.tasks.begin()
+            self.begin()
             await self.write(m)
             answer = self.client.receive_response()
             while True:
@@ -854,7 +880,7 @@ class Pane:
                 if not self.unread or not isinstance(x, ResultMessage):  # not: Claude Code has ended
                     break
                 self.between = True  # Claude Code goes on by itself with what it kept
-                self.tasks.begin()
+                self.begin()
                 await self.send(t="next")
                 answer = self.client.receive_response()
                 try:
@@ -1319,6 +1345,7 @@ async def socket(ws: WebSocket):
         elif t == "prefs":
             old, new = prefs.load(), prefs.save(**m["set"])
             pane.mode = new["mode"]
+            pane.planning = pane.planning and new["edits"] == "plan"
             await pane.send(t="prefs", prefs=new)
             if "files" in m["set"]:
                 await show_files()

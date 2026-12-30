@@ -185,6 +185,8 @@ namespace ClaudeXDatabricks
             return XlCall.PenHelper(XlCall.xlGetFmlaInfo, ref f) != 0 || f.wPointMode != XlCall.xlModeReady;
         }
 
+        void IHost.Notify(string title, string text) => Notice.Show((IntPtr)window, title, text, () => { Task.Visible = true; ToPage(); });
+
         void IHost.Later(Action work)
         {
             var t = new Timer { Interval = 200 };

@@ -29,6 +29,7 @@
     <Reference Include="$(PkgExcelDna_Interop)\lib\net452\Microsoft.Office.Interop.Excel.dll" EmbedInteropTypes="true" />
     <Reference Include="$(PkgExcelDna_Interop)\lib\net452\Office.dll" EmbedInteropTypes="true" />
     <Reference Include="System.Windows.Forms" />
+    <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
   <Target Name="Deliver" AfterTargets="Build">
     <Copy SourceFiles="$(OutDir)publish/Claude x Databricks64.xll" DestinationFiles="../Claude x Databricks.xll" />

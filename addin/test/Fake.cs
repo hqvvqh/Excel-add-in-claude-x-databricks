@@ -55,6 +55,7 @@ namespace ClaudeXDatabricks
         public override object Call(string name, Type returns, object[] args)
         {
             if (name == "Delete") { OnDelete(); return null; }
+            if (name == "Copy") { FSlides.Clipboard = "chart"; return null; }
             if (name.StartsWith("set_")) { Has[name.Substring(4)] = Duck.Bare(args[0]); return null; }
             name = name.Replace("get_", "");
             if (name == "SetSourceData") { Has["Source"] = ((FRange)Duck.Bare(args[0])).get_Address(false, false); return null; }
@@ -89,6 +90,8 @@ namespace ClaudeXDatabricks
         public bool DisplayAlerts { get; set; } = true;
         public bool EnableEvents { get; set; } = true;
         public object CutCopyMode { set { } }
+        public double MaxChange { get; set; } = .001;
+        public int MaxIterations { get; set; } = 100;
         public FWindow ActiveWindow => Book.Window;
         public FList Windows => new FList(typeof(Excel.Windows), new[] { Book.Window });
         public FCount WorksheetFunction => new FCount();
@@ -359,6 +362,20 @@ namespace ClaudeXDatabricks
             catch (COMException) when (!IsOne) { throw new OutOfMemoryException(); }  // what Excel says to a wrong formula in a block
         }
         object F(int r, int c, bool r1c1) => s.Map.TryGetValue((r, c), out var x) && x.F != null ? r1c1 ? A1.ToR1C1(x.F, r, c) : x.F : s.Value(r, c) ?? "";
+        public object Copy(object to) { FSlides.Clipboard = "table"; return true; }
+        /// <summary>Goal Seek, along the line through the last two tries. As in Excel it stops as soon as the difference is below MaxChange.</summary>
+        public bool GoalSeek(object goal, object cell)
+        {
+            var input = (FRange)cell; double want = Convert.ToDouble(goal), a = input.Value2 == null ? 0 : Convert.ToDouble(input.Value2), b = a == 0 ? 1 : a * 1.01;
+            double? F(double x) { input.Value2 = x; return Value2 as double?; }
+            double? fa = F(a), fb = F(b);
+            for (int n = 0; n < s.Book.App.MaxIterations && fa != null && fb != null && fb != fa && Math.Abs(fb.Value - want) > s.Book.App.MaxChange; n++)
+            {
+                double c = b - (fb.Value - want) * (b - a) / (fb.Value - fa.Value);
+                a = b; fa = fb; b = c; fb = F(b);
+            }
+            return fb != null && Math.Abs(fb.Value - want) <= s.Book.App.MaxChange;
+        }
         public object Value2 { get => Read((r, c) => s.Value(r, c)); set => Write(value, false); }
         public object Formula2 { get => Read((r, c) => F(r, c, false)); set => Write(value, false); }
         public object Formula2R1C1 { get => Read((r, c) => F(r, c, true)); set => Write(value, true); }

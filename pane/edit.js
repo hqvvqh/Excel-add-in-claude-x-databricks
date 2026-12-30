@@ -525,4 +525,55 @@
     UI.changed({ text: `Changed “${old}”`, ref: quote(name) + '!' + s.cells, undo: Object.keys(look).some(k => k !== 'text') ? null : () => run(async c => { of(c, now).set(before); await c.sync(); }) });
     return { done: true, name: now, cells: s.cells };
   });
+
+  /* ---------- what a cell must be for a result ---------- */
+  ops.goal = a => run(async ctx => {
+    const cell = where => { const [s, c] = split(where); return sheet(ctx, s || a.sheet).getRange(c); };
+    const formula = cell(a.cell), input = cell(a.by_changing);
+    for (const r of [formula, input]) r.load('address,cellCount,formulas,values'); await ctx.sync();
+    if (formula.cellCount > 1 || input.cellCount > 1) throw new Error('cell and by_changing are one cell each.');
+    const isFormula = r => String(r.formulas[0][0]).startsWith('='), was = input.values[0][0];
+    if (!isFormula(formula)) throw new Error(`${a.cell} holds no formula, so it does not follow ${a.by_changing}.`);
+    if (isFormula(input) || !isBlank(was) && typeof was !== 'number') throw new Error(`${a.by_changing} must hold a number that somebody typed. Now it holds ${isFormula(input) ? 'a formula' : 'text'}.`);
+    const seek = formula.seekGoal(a.target, input); await ctx.sync();
+    const [value, result] = seek.value, near = x => typeof x === 'number' && Math.abs(x - a.target) <= Math.max(Math.abs(a.target), 1) * 1e-6;
+    if (!near(result)) return { found: false, was, closest: { value, result }, note: 'Nothing was changed. Excel searches from the number that is there now, so a start closer to the answer can help. There may also be no answer.' };
+    const r = await ops.write({ cell: input.address, values: [[+value.toPrecision(10)]] });
+    formula.load('values,text'); await ctx.sync();
+    return { found: true, ...(r.written ? {} : { written: false, reason: r.reason }), cell: input.address, was, value: +value.toPrecision(10), result: r.written ? formula.values[0][0] : result, shown_as: r.written ? formula.text[0][0] : undefined };
+  });
+
+  /* ---------- PowerPoint ---------- */
+  const SLIDE_CELLS = 2000, slidesMade = new Map();  // id of a slide → where it is, for those of this chat
+  ops.slides = a => run(async ctx => {
+    one(a, ['look', 'add', 'remove']);
+    const wb = ctx.workbook;
+    if (a.action === 'look') {
+      if (a.slide) { const png = wb.getSlideImage(a.file || null, a.slide); await ctx.sync(); return { png: png.value }; }
+      const open = wb.getPresentations(); await ctx.sync();
+      return { presentations: open.value, note: open.value.length ? 'The first one is in front.' : 'No presentation is open. add starts a new one.' };
+    }
+    if (a.action === 'remove') {
+      const s = slidesMade.get(a.id); if (!s) throw new Error('Only slides that you added in this chat can be removed, with the id that add gave.');
+      wb.removeSlide(s.file, a.id, s.shapes); await ctx.sync(); slidesMade.delete(a.id);
+      UI.changed({ text: s.shapes ? `Took it off slide ${s.slide} of “${s.file}” again` : `Removed slide ${s.slide} from “${s.file}” again` });
+      return { done: true };
+    }
+    if (a.chart && a.range) throw new Error('Give chart or range, not both: one thing on a slide.');
+    if (!a.title && !a.slide) throw new Error('A new slide needs a title.');
+    let item = null;
+    if (a.chart) { item = sheet(ctx, a.sheet).charts.getItemOrNullObject(a.chart); await ctx.sync(); if (item.isNullObject) throw new Error(`There is no chart named ${a.chart} on this sheet.`); }
+    if (a.range) { item = range(ctx, a); item.load('cellCount'); await ctx.sync(); if (item.cellCount > SLIDE_CELLS) throw new Error(`${a.range} has ${n(item.cellCount, 'cell')}. Nobody can read that on a slide: choose the lines that matter.`); }
+    const add = wb.addSlide({ title: a.title || null, text: a.text || [], as: a.as || null, file: a.file || null, fresh: !!a.new_presentation, slide: a.slide || null }, item); await ctx.sync();
+    const { file, slide, id, shapes, as, too_high } = add.value;
+    const mine = slidesMade.get(id); if (!mine) slidesMade.set(id, { file, slide, shapes });  // more on a slide that Claude made: the whole slide stays its own
+    UI.changed({ text: a.slide ? `Put ${a.chart ? `chart “${a.chart}”` : a.range || 'text'} on slide ${slide} of “${file}”` : `Added slide ${slide} “${a.title}” to “${file}”`,
+      undo: () => run(async c => { c.workbook.removeSlide(file, id, shapes); await c.sync(); if (!mine) slidesMade.delete(id); }) });
+    const png = wb.getSlideImage(file, slide), notes = [];
+    if (as === 'chart') notes.push('The chart is linked to this workbook: Edit Data in PowerPoint opens it, and it can be updated there.');
+    if (a.chart && as === 'picture' && a.as !== 'picture') notes.push('PowerPoint could not link this chart, so it is a picture. It does not change with the workbook.');
+    if (too_high) notes.push('The table is higher than the slide. Use as: picture, or fewer rows.');
+    await ctx.sync().catch(() => { notes.push('No picture of the slide this time.'); });
+    return { done: true, file, slide, id, as, notes: [...notes, 'Nothing is saved: the user does that.'].join(' '), png: png.value };
+  });
 })();

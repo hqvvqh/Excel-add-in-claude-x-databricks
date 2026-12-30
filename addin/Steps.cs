@@ -47,7 +47,7 @@ namespace ClaudeXDatabricks
             "after", "entire.column", "filled", "merged", "looks.get", "sheet.of", "select", "picture", "table.get", "table.range", "table.header", "table.body",
             "table.total", "chart.get", "chart.picture", "series",
         };
-        static Steps() => Reads.UnionWith(MoreReads);
+        static Steps() { Reads.UnionWith(MoreReads); Reads.UnionWith(SlideReads); }
 
         public object Do(string step, object on, object[] a)
         {

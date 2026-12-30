@@ -224,11 +224,11 @@ globalThis.fillCases = async ({ where, tell }) => {
     // charts and pictures
     const png = async a => { const x = (await XL.run('look', a)).png; return isReal ? /^iVBORw0KGgo/.test(x) && x.length > 400 : x; }, charts = async () => (await XL.run('overview')).sheets.find(s => s.name === 'Work').charts;
     await XL.run('chart', { sheet: 'Work', name: 'Trend', type: 'ColumnClustered', source: 'Work!A1:B4', title: 'Net sales', legend: 'Bottom', gridlines: false, axis_format: '#,##0', position: 'D2:J20', series: [{ index: 0, color: '#1F4E79', name: 'Net' }, { index: 1, type: 'Line', secondary_axis: true, color: '#00A651' }], labels: true, label_format: '0.0', gap_width: 60 });
-    is('chart', [await charts(), await png({ chart: 'Trend', sheet: 'Work' })], [['Trend'], isReal || 'chart']);
+    is('chart', [await charts(), await png({ chart: 'Trend', sheet: 'Work' })], [['Trend'], isReal || 'plot']);
     await undo(); is('chart undone', await charts(), []);
     for (const type of ['Line', 'Pie', 'BarStacked', 'XYScatter']) { await XL.run('chart', { sheet: 'Work', name: 'One', type, source: 'Work!A1:B4', title: type, position: 'D2:J20' }); } is('one chart, changed three times', await charts(), ['One']);
     await XL.run('chart', { sheet: 'Work', name: 'One', delete: true }); is('chart deleted', await charts(), []);
-    is('picture of cells', await png({ range: 'Work!A1:B2' }), isReal || 'cells');
+    is('picture of cells', await png({ range: 'Work!A1:B2' }), isReal || 'cell');
     if (isReal) { const x = await Excel.run(async c => { const r = at(c, 'Work').getRange('H1'); r.numberFormat = '@'; r.values = [["''0101"]]; r.load('values'); await c.sync(); return r.values[0][0]; }); log.push(`FACT a cell with the format Text ${x === "'0101" ? 'keeps' : 'drops'} an apostrophe in front (${x})`); }
     is('no such chart', await XL.run('look', { chart: 'Nope', sheet: 'Work' }).catch(e => e.message), 'There is no chart named Nope');
   }

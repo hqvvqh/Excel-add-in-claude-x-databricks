@@ -160,6 +160,28 @@ async def check(home):
     await pane.turn
     eq("only the new list, then the older one too", [["".join(x["text"] for x in m["items"])] for m in got if m["t"] == "tasks"], [[""], [""], ["DEF"], ["ABCDEF"]])
 
+    # Plan first: nothing is changed before the user says yes. What they write instead comes right after the plan
+    got.clear()
+    main.prefs.save(edits="plan")
+    write, plan = ("mcp__xl__excel_write", {"cell": "A1", "values": [[1]]}), ("mcp__xl__show_plan", {"title": "A report", "steps": ["Write `A1`", "Check it"]})
+    script[:] = [[READ, write], [plan], [plan], [write], ["Done"], [write], ["No"]]
+    seen, slow[0] = len(heard), .1
+    say("Make a report")
+    plans = lambda: [m for m in got if m["t"] == "plan"]
+    await until(lambda: len(plans()) == 1, "the plan")
+    eq("only looked", ([m["op"] for m in got if m["t"] == "excel"], "see a plan" in heard[seen + 1], plans()[0]["steps"]), (["overview"], True, ["Write `A1`", "Check it"]))
+    other = say("Use B1")
+    pane.waiting[plans()[0]["id"]][0].set_result({"change": other})
+    await until(lambda: len(plans()) == 2, "another plan")
+    eq("Claude knows what to change", ("wants something else" in heard[seen + 2], "Use B1" in heard[seen + 2], kinds("read")[-1]), (True, True, ("read", [other])))
+    pane.waiting[plans()[1]["id"]][0].set_result({"go": True})
+    await pane.turn
+    eq("after yes", [m["op"] for m in got if m["t"] == "excel"], ["overview", "write"])
+    say("And another one")
+    await pane.turn
+    eq("the next request needs its own plan", [m["op"] for m in got if m["t"] == "excel"], ["overview", "write"])
+    main.prefs.save(edits="ask")
+
     got.clear()
     script[:] = [["short"]]
     pane.hear({"text": "/compact", "context": None}, asyncio.create_task)

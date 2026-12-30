@@ -88,7 +88,30 @@ const Mock = (() => {
   const list = (items, names, get) => items.map(x => [newId(x), ...names.map(n => get[n](x))]);
   let newId;
 
+  /* A made-up PowerPoint. open: the presentations, the first is in front */
+  const ppt = { open: [], pasted: null, linked: true, last: 256 };
+  const deck = name => name === null ? ppt.open[0] : find(ppt.open, name);
+
   const STEPS = {
+    goal: (o, target, id) => {  // Goal Seek: along the line through the last two tries
+      const i = made(id), was = cell(i.s, i.r, i.c).x, f = x => { put(i.s, i.r, i.c, { x }); return value(o.s, o.r, o.c); };
+      let a = Number(was) || 0, b = a ? a * 1.01 : 1, fa = f(a), fb = f(b);
+      for (let n = 0; n < 100 && fb !== target && fb !== fa; n++) [a, b, fa] = [b, b - (fb - target) * (b - a) / (fb - fa), fb], fb = f(b);
+      put(i.s, i.r, i.c, { x: was }); return [b, typeof fb === 'number' ? fb : null];
+    },
+    'slides.get': () => ppt.open.map(d => ({ name: d.name, titles: d.slides.map(s => s.title) })),
+    'slides.add': (_, want, id) => {
+      const item = id ? made(id) : null, d = want.fresh || !ppt.open.length && !want.file ? (ppt.open.unshift({ name: `Presentation${ppt.open.length + 1}`, slides: [] }), ppt.open[0]) : deck(want.file);
+      if (want.slide && !d.slides[want.slide - 1]) throw err('ItemNotFound', `There is no slide ${want.slide} in ${d.name}. It has ${d.slides.length}`);
+      const as = !item ? undefined : want.as || (item.nr ? item.nr > 15 || item.nc > 8 ? 'picture' : 'table' : ppt.linked ? 'chart' : 'picture'), shapes = [...(want.text.length ? ['Text'] : []), ...(as ? [as] : [])];
+      const s = want.slide ? d.slides[want.slide - 1] : { id: ++ppt.last, title: want.title, shapes: [] }; if (!want.slide) d.slides.push(s);
+      s.shapes.push(...shapes); return { file: d.name, slide: d.slides.indexOf(s) + 1, id: s.id, shapes: want.slide ? shapes : null, as };
+    },
+    'slides.picture': (_, file, n) => { if (!deck(file)?.slides[n - 1]) throw err('ItemNotFound', 'There is no such slide'); return 'iVBORw0KGgo='; },
+    'slides.remove': (_, file, id, shapes) => {
+      const d = deck(file), s = d.slides.find(x => x.id === id); if (!s) throw err('ItemNotFound', 'This slide is not there any more');
+      if (shapes) s.shapes = s.shapes.filter(x => !shapes.includes(x)); else d.slides = d.slides.filter(x => x !== s);
+    },
     'book.get': (_, ...p) => p.map(n => book[n]()), 'book.calculation': (_, v) => { wb.calc = v; },
     sheets: (_, ...p) => list(wb.sheets, p, sheet), sheet: (_, n, orNull) => n === null ? wb.active : typeof n === 'number' ? wb.sheets[n - 1] : find(wb.sheets, n, orNull),
     'sheet.add': (_, n) => { if (wb.locked) throw err('AccessDenied', 'The workbook is protected'); return addSheet(n); },
@@ -188,6 +211,6 @@ const Mock = (() => {
   store(d, 7, 0, 'Below the table'); store(r, 0, 0, 'Total'); store(r, 0, 1, '=1/0');
   wb.tables.push({ name: 'tblSales', s: d, r: 0, c: 0, nr: 5, nc: 5 });
   wb.sel = { s: d, r: 0, c: 0, nr: 3, nc: 3 };
-  return { wb, webview, press: (event, more) => say({ event, ...more }) };  // press: 'tables' or 'settings', as from the menu of the ribbon button, or 'quote' with { sheet, areas, text, send }, as from the box at the cells
+  return { wb, ppt, webview, press: (event, more) => say({ event, ...more }) };  // press: 'tables' or 'settings', as from the menu of the ribbon button, or 'quote' with { sheet, areas, text, send }, as from the box at the cells
 })();
 window.chrome = { webview: Mock.webview };

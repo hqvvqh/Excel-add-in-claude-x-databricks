@@ -18,6 +18,7 @@ for (const f of [...(addin ? [] : ['test/mock-excel.js']), 'pane/bridge.js', 'pa
   if (data) said.push('Tables: ' + await w.fillCases({ where, tell: where === 'addin' && addin.tell }));
   if (addin && data) { load('test/real_cases.js'); while (!w.caseResult) await new Promise(r => setTimeout(r, 50)); said.push('Hard cases: ' + w.caseResult); }
   if (only !== 'data' && where !== 'addin') said.push('Edits: ' + await w.editCases({ where, only }));
+  if (data && where === 'addin') said.push('Edits: ' + await w.editCases({ where, only: 'goal seek|PowerPoint' }));
   if (only !== 'data' && where !== 'addin') said.push('Ranges: ' + await w.rangeCases({ where, only }));
   if (addin) await addin.close();
   console.log(said.join('\n')); process.exit(said.every(x => /^[^:]+: PASS/.test(x)) ? 0 : 1);

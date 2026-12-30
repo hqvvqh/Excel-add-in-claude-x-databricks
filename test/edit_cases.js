@@ -208,6 +208,33 @@ globalThis.editCases = async ({ where, only }) => {
     is('picture', (await go('look', { chart: 'c1' })).png.length > 1000, true);
   });
 
+  await T('goal seek', false, async () => {
+    await X(async c => { at(c).getRange('I1:I4').formulas = [[80], [100], ['=I1/I2'], ['=1/(I2-I2)']]; });  // sales, price, share, an error
+    const r = await go('goal', { cell: 'I3', target: 0.25, by_changing: 'I2' }); is('found', [r.found, r.was, r.value, r.result, r.cell], [true, 100, 320, 0.25, 'Edits!I2']); is('filled in', (await cells('I1:I4')).flat(), [80, 320, '=I1/I2', '=1/(I2-I2)']);
+    is('asked', [asked.length, asked[0].safe, asked[0].diff], [1, true, [{ cell: 'I2', before: 100, after: 320 }]]); await undo(); is('undo', (await cells('I2'))[0][0], 100);
+    answer = false; const no = await go('goal', { cell: 'I3', target: 0.25, by_changing: 'I2' }); is('no', [no.found, no.written, no.value, (await cells('I2'))[0][0]], [true, false, 320, 100]); answer = true;
+    const never = await go('goal', { cell: 'I3', target: -1, by_changing: 'I4' }).catch(e => e.message); is('a formula cannot change', never, 'I4 must hold a number that somebody typed. Now it holds a formula.');
+    await X(async c => { at(c).getRange('I3').formulas = [['=I2*I2+1']]; }); const none = await go('goal', { cell: 'I3', target: 0, by_changing: 'I2' }); is('no answer', [none.found, (await cells('I2'))[0][0]], [false, 100]);
+    is('no formula', await wrong('goal', { cell: 'I1', target: 1, by_changing: 'I2' }), 'I1 holds no formula, so it does not follow I2.'); is('more cells', await wrong('goal', { cell: 'I3', target: 1, by_changing: 'I1:I2' }), 'cell and by_changing are one cell each.');
+    await X(async c => { at(c).getRange('I2:I3').formulas = [[''], ['=I2*4']]; }); const blank = await go('goal', { cell: 'I3', target: 10, by_changing: 'I2' }); is('from an empty cell', [blank.found, blank.value], [true, 2.5]); await undo(); is('empty again', (await cells('I2'))[0][0], '');
+  });
+  /* On the real Excel only when it is asked for by name: it opens PowerPoint, with a new presentation */
+  if (!isReal || /powerpoint/i.test(only)) await T('PowerPoint', false, async () => {
+    const file = async () => (await go('slides', { action: 'look' })).presentations[0], add = a => go('slides', { action: 'add', ...a });
+    const first = await add({ title: 'Sales grew', range: 'A1:D7', new_presentation: true, text: ['One', 'Two'] }); is('a table', [first.done, first.slide, first.as, first.png.length > 0], [true, 1, 'table', true]);
+    const name = first.file; is('in front', await file(), { name, titles: ['Sales grew'] }); is('said', last().text, `Added slide 1 “Sales grew” to “${name}”`); is('asks nothing', asked.length, 0);
+    await go('chart', { name: 'c1', type: 'ColumnClustered', source: 'B1:C7', position: 'I2:P18' });
+    const chart = await add({ title: 'By store', chart: 'c1' }); is('a chart', [chart.slide, chart.as, /linked/.test(chart.notes)], [2, 'chart', true]); is('as a picture', (await add({ title: 'Picture', chart: 'c1', as: 'picture' })).as, 'picture');
+    is('many rows', (await add({ title: 'Long', range: 'A1:D40' })).as, 'picture'); is('only text', (await add({ title: 'Next', text: ['Do this'], file: name })).as, undefined); is('in order', (await file()).titles, ['Sales grew', 'By store', 'Picture', 'Long', 'Next']);
+    await undo(); await undo(); await undo(); is('undo', (await file()).titles, ['Sales grew', 'By store']);
+    const more = await add({ slide: 1, chart: 'c1', as: 'picture' }); is('on a slide', [more.slide, more.id], [1, first.id]); await undo(); is('that, undo', (await file()).titles, ['Sales grew', 'By store']);
+    is('a picture of one', (await go('slides', { action: 'look', slide: 2 })).png.length > 0, true); await go('slides', { action: 'remove', id: chart.id }); is('removed', (await file()).titles, ['Sales grew']);
+    is('not of this chat', /Only slides that you added/.test(await wrong('slides', { action: 'remove', id: 1 })), true); is('no such slide', /no slide 9/.test(await wrong('slides', { action: 'add', slide: 9, text: ['x'] })), true);
+    is('no title', await wrong('slides', { action: 'add', chart: 'c1' }), 'A new slide needs a title.'); is('no chart', /no chart named c9/.test(await wrong('slides', { action: 'add', title: 'x', chart: 'c9' })), true); is('no file', /not|no/.test(await wrong('slides', { action: 'add', title: 'x', file: 'Nope.pptx' })), true);
+    is('too much', /has 40,000 cells/.test(await wrong('slides', { action: 'add', title: 'x', range: 'A1:D10000' })), true); is('nothing half', (await file()).titles, ['Sales grew']); is('the workbook is as it was', (await cells()).length, 8);
+    await go('slides', { action: 'remove', id: first.id }); is('empty', (await file()).titles, []);
+  });
+
   await X(async c => { const s = c.workbook.worksheets.getItemOrNullObject('Edits'); await c.sync(); if (!s.isNullObject) s.delete(); });
   Object.assign(UI, own);
   return `${fails ? `${fails} of ${count} FAILED` : `PASS ${count} checks`}${log.map(x => '\n' + x).join('')}`;

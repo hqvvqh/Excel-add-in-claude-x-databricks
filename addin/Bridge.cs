@@ -15,12 +15,13 @@ namespace ClaudeXDatabricks
         bool Editing();               // the user is typing in a cell, or a dialog is open
         void Post(string json);       // to the page
         void Later(Action work);      // in a moment, on this thread
+        void Notify(string title, string text);  // tell the user, who is working in another window
     }
 
     /// <summary>
     /// Carries out what the page asks. A message is a list of steps that belong together (one ctx.sync() in the page):
     ///   {id, run, steps: [[step, number for the result or 0, number of what it works on or 0, …], …]}
-    /// The answer is {id, values: [one per step], error: {code, text} or null}. {end: run} frees what a run made.
+    /// The answer is {id, values: [one per step], error: {code, text} or null}. {end: run} frees what a run made. {notify: title, text} goes to the user.
     /// Everything happens on Excel's own thread, one message after the other.
     /// </summary>
     sealed class Bridge
@@ -55,6 +56,7 @@ namespace ClaudeXDatabricks
         {
             var m = (Dictionary<string, object>)Json.Read(json);
             if (m.TryGetValue("end", out object ended)) { runs.Remove((int)(double)ended); return; }
+            if (m.TryGetValue("notify", out object title)) { host.Notify((string)title, (string)m["text"]); return; }  // also while Excel is busy
             int run = (int)(double)m["run"];
             if (!runs.TryGetValue(run, out var made)) runs[run] = made = new Dictionary<int, object>();
             var steps = (object[])m["steps"];

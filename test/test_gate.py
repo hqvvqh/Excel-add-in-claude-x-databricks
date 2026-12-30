@@ -16,6 +16,7 @@ import main
 assert main.PLUGINS == [TEAM / "plugins" / "sales"]
 
 pane = main.Pane.__new__(main.Pane)
+pane.planning, pane.looks = False, {"excel_read", "memory_save"}
 W, H = main.ROOT, Path.home()
 CASES = [
     ("Skill", {"skill": "x"}, None), ("mcp__xl__excel_read", {}, None),
@@ -59,6 +60,13 @@ async def go():
     if shown[0] != long or not shown[1].startswith("(Long text: only the first 20,000 of 30,003 characters are shown)"):
         bad += 1
         print("BAD approval card", [len(s) for s in shown])
+    pane.planning = True  # Plan first: only look until the user has said yes
+    for name, args, want in [("mcp__xl__excel_read", {}, None), ("mcp__xl__memory_save", {}, None), ("mcp__xl__excel_write", {}, "deny"), ("Bash", {"command": "dir"}, "deny"), ("Write", {"file_path": "note.md"}, "deny"), ("WebSearch", {"query": "x"}, "ask"), ("Skill", {"skill": "x"}, None)]:
+        got = (await pane.gate({"tool_name": name, "tool_input": args}, None, None)).get("hookSpecificOutput", {}).get("permissionDecision")
+        if got != want and (pane.mode, want) != ("auto", "ask"):
+            bad += 1
+            print("BAD while planning", name, "want", want, "got", got)
     print("PASS" if not bad else f"{bad} failed")
+    sys.exit(bool(bad))
 
 asyncio.run(go())

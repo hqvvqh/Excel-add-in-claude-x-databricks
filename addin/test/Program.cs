@@ -18,12 +18,15 @@ namespace ClaudeXDatabricks
             public bool Editing() => Typing > 0 && Typing-- > 0;
             public void Post(string json) => Console.WriteLine(json);
             public void Later(Action work) => Next.Enqueue(work);
+            public void Notify(string title, string text) => Console.WriteLine(Json.Write(new Dictionary<string, object> { ["event"] = "notified", ["title"] = title, ["text"] = text }));
         }
 
         static void Main()
         {
             Console.OutputEncoding = Console.InputEncoding = new System.Text.UTF8Encoding(false);  // not every Windows writes “ in its console
             Steps.LateBinder = (o, name, how, args) => ((Duck)o).It.Call((how == BindingFlags.GetProperty ? "get_" : "set_") + name, typeof(object), args);
+            var office = new FSlides();
+            Steps.PowerPoint = () => office; Steps.PowerPointRuns = () => true;
             var host = new Host();
             var bridge = new Bridge(host);
             host.Fake.Selected = () => bridge.Tell("selection");
@@ -41,7 +44,7 @@ namespace ClaudeXDatabricks
 
     static class Picture
     {
-        public static string Of(object o) => o is Excel.Range ? "cells" : "chart";
+        public static string Of(object o) => o is Excel.Range ? "cell" : "plot";
         public static T KeepClipboard<T>(Func<T> work) => work();
     }
 }

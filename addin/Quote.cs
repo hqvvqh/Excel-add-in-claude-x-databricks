@@ -31,7 +31,6 @@ namespace ClaudeXDatabricks
         readonly DateTime since = DateTime.UtcNow;
         string typed = "";  // read by Excel's thread
         int given;
-        bool ownLine = true;
 
         // ---------- on Excel's thread ----------
 
@@ -172,7 +171,7 @@ namespace ClaudeXDatabricks
             words.Height = lines * words.Font.Height + 1;
             int top = words.Bottom + Px(8), end = Px(Wide) - Px(8);
             add.Location = new Point(end - add.Width, top);
-            now.Location = new Point(Px(12) - Px(2), top + (add.Height - now.Height) / 2);
+            now.Location = new Point(Px(7), top + (add.Height - now.Height) / 2);
             var size = new Size(Px(Wide), add.Bottom + Px(8));
             Bounds = new Rectangle(Where(cells, size, room, Px(Gap)), size);
             Invalidate();
@@ -188,8 +187,8 @@ namespace ClaudeXDatabricks
             try
             {
                 int round = 2, line = Line.R | Line.G << 8 | Line.B << 16;
-                DwmSetWindowAttribute(Handle, 33, ref round, 4);
-                ownLine = DwmSetWindowAttribute(Handle, 34, ref line, 4) != 0;  // from Windows 11 on, Windows draws the line around the round corners
+                DwmSetWindowAttribute(Handle, 33, ref round, 4);  // from Windows 11 on: round corners, and the line around them
+                DwmSetWindowAttribute(Handle, 34, ref line, 4);
             }
             catch (Exception) { }
         }
@@ -199,12 +198,12 @@ namespace ClaudeXDatabricks
             get { var p = base.CreateParams; p.ClassStyle |= 0x20000; p.ExStyle |= 0x80; return p; }  // a shadow, and not in Alt+Tab
         }
 
-        protected override void OnShown(EventArgs e) { base.OnShown(e); Arrange(); words.Focus(); }
+        protected override void OnShown(EventArgs e) { base.OnShown(e); SendMessage(words.Handle, 0xD3, (IntPtr)3, IntPtr.Zero); Arrange(); words.Focus(); }  // EM_SETMARGINS: the text starts where the hint does
 
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            if (ownLine) using (var pen = new Pen(Line)) e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            using (var pen = new Pen(Line)) e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);  // Windows says yes to its own line on a virtual computer too, and draws none
         }
 
         protected override bool ProcessCmdKey(ref Message m, Keys keys)
@@ -219,7 +218,7 @@ namespace ClaudeXDatabricks
         {
             base.OnDeactivate(e);
             if (typed.Trim() != "" || given != 0) return;
-            if (MouseButtons != MouseButtons.None) Close();
+            if (GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0) Close();  // the click itself is for another thread, so MouseButtons does not know it yet
             else if (DateTime.UtcNow - since < TimeSpan.FromSeconds(2)) BeginInvoke(new Action(() => { if (OursInFront()) Activate(); }));
         }
 
@@ -242,6 +241,7 @@ namespace ClaudeXDatabricks
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Box box);
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr window, out int process);
         [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
         [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr window);
@@ -283,7 +283,7 @@ namespace ClaudeXDatabricks
                 {
                     if (Main) using (var fill = new SolidBrush(over ? DarkClay : BackColor)) g.FillPath(fill, shape);
                     else if (over && Cross) using (var fill = new SolidBrush(Color.FromArgb(0xF0, 0xEE, 0xE6))) g.FillPath(fill, shape);
-                    if (Focused && ShowFocusCues) using (var pen = new Pen(Main ? Ink : Clay, Math.Max(1.5f, Height / 20f))) g.DrawPath(pen, shape);
+                    if (Focused) using (var pen = new Pen(Main ? Ink : Clay, Math.Max(1.5f, Height / 20f))) g.DrawPath(pen, shape);
                 }
                 if (Cross) using (var pen = new Pen(ForeColor, Height / 18f)) { float a = Width * .34f, b = Width - a; g.DrawLine(pen, a, a, b, b); g.DrawLine(pen, a, b, b, a); }
                 else TextRenderer.DrawText(g, Text, Font, ClientRectangle, ForeColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);

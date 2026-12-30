@@ -64,6 +64,10 @@ const Excel = (() => {
     getActiveCell() { return this.make(Range, 'cell.active'); }
     setName(name, formula) { this.do('name.set', name, formula); }
     deleteName(name) { this.do('name.delete', name); }
+    getPresentations() { return this.ask('slides.get'); }  // the ones that are open in PowerPoint: [{name, titles}], the first is in front
+    addSlide(want, item = null) { return this.ask('slides.add', want, item); }  // want: title, text, as, file, fresh, slide. item: a chart or cells
+    getSlideImage(file, slide) { return this.ask('slides.picture', file, slide); }
+    removeSlide(file, id, shapes) { this.do('slides.remove', file, id, shapes); }  // shapes: only these, from a slide that was there already
   }
   class Name extends Thing {}
   class Sheets extends List {
@@ -148,6 +152,7 @@ const Excel = (() => {
     clearFormats() { this.do('clear.formats'); }
     copyTo(range, what = 'All', transpose = false) { this.do('copy', range, what, transpose); }  // All, Values, Formulas, Formats, ColumnWidths, ValuesAndNumberFormats
     moveTo(range) { this.do('cut', range); }
+    seekGoal(target, input) { return this.ask('goal', target, input); }  // what this formula needs in the cell input: [number, result]. Nothing changes
     sort(keys, headers) { this.do('sort', keys, headers); }  // [[column from 0, descending], …]
     filter(column, criteria) { this.do('range.filter', column, criteria); }
     getShownRows() { return this.ask('shown'); }  // how many rows a filter leaves
@@ -232,5 +237,7 @@ const Excel = (() => {
     post('ready');
     return true;
   }
-  return { run, start, settings, Range, Context, startServer: () => post('start') };
+  /* A message of Windows for a user who works in another window. The add-in shows it only when this window of Excel is not in front */
+  const notify = (title, text) => { if (host) post({ notify: title, text }); };
+  return { run, start, settings, notify, Range, Context, startServer: () => post('start') };
 })();

@@ -102,4 +102,19 @@ TOOLS = [
       "file": {**S, "description": "add_picture: path of an image that the user attached, or that you made in the working folder"},
       "of": {**S, "description": "add_slicer: name of a table or a pivot table"}, "field": S,
       "fill": {**S, "description": "Hex colour, or 'none'"}, "border": {**S, "description": "Hex colour, or 'none'"}, "color": {**COLOR, "description": "Text colour"}, "size": N, "bold": B}, ["action"]),
+    ("excel_goal_seek", "goal",
+     "Goal Seek: finds the number that one cell needs so that a formula gives a certain result, and fills it in (the user sees the old and the new number). "
+     "For questions such as: what must the price be for a margin of 25%? Use this instead of trying numbers yourself.",
+     {"sheet": SHEET, "cell": {**S, "description": "The cell with the formula, e.g. D20 or Report!D20"}, "target": {**N, "description": "What it must give. 25% is 0.25"},
+      "by_changing": {**S, "description": "The cell that may change, e.g. B3. It holds a number, not a formula"}}, ["cell", "target", "by_changing"]),
+    ("powerpoint", "slides",
+     "Slides in PowerPoint on this computer, from this workbook. look: which presentations are open and their slides, or a picture of one slide. "
+     "add: a new slide at the end with a title and a chart, cells or text, or put it on a slide that is there. It returns a picture: check it. "
+     "remove: a slide that you added in this chat. What was in the presentation before is never changed, and nothing is saved.",
+     {"action": one_of("look", "add", "remove"), "file": {**S, "description": "Name of an open presentation. Default: the one in front"},
+      "slide": {**N, "description": "look: a picture of this slide. add: put it on this slide, below its title, instead of on a new one. Only when there is room"},
+      "new_presentation": {**B, "description": "add: start a new presentation"}, "title": {**S, "description": "What the reader must remember, e.g. Sales grew 8% in November"},
+      "sheet": SHEET, "chart": {**S, "description": "Name of a chart of the workbook"}, "range": {**RANGE, "description": "Cells to show, with their headers"},
+      "as": one_of("chart", "table", "picture", description="Default: a chart stays a real chart, linked to the workbook. Cells become a table, or a picture above 15 rows or 8 columns"),
+      "text": some(S, "Short lines. Beside the chart or the cells, or alone on the slide"), "id": {**N, "description": "remove: from add"}}, ["action"]),
 ]
