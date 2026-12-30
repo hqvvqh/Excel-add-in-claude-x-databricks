@@ -84,7 +84,7 @@ namespace ClaudeXDatabricks
                     if (!InEnglish(() => Carry(q)))
                     {
                         waiting = true;
-                        if (++q.Waited % 10 == 0) Tell("busy");  // every 2 seconds
+                        if (++q.Waited % 10 == 0) Tell("busy", new Dictionary<string, object> { ["slides"] = q.Steps.ElementAtOrDefault(q.Values.Count) is object[] s && ((string)s[0]).StartsWith("slides.") });  // every 2 seconds
                         host.Later(() => { waiting = false; Work(); });
                         return;
                     }

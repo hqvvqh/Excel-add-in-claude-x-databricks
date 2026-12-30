@@ -11,7 +11,7 @@ Update your Excel reports from Databricks in one click, then ask Claude about th
 
 </div>
 
-![A short film of the add-in. 1: one click brings the rows of the new month from Databricks into the table, and the chart follows. 2: a report with a column for each month gets a new column, and the totals take it along. 3: Claude says which region missed its budget. 4: it finds a newer budget in another workbook that is open. 5: a card shows old and new values before cells change, and Undo brings them back.](docs/images/demo.en.gif)
+![A short film of the add-in. 1: one click brings the rows of the new month from Databricks into the table, and the chart follows. 2: a report with a column for each month gets a new column, and the totals take it along. 3: a question typed right at three rows goes to the chat, and Claude says which region missed its budget. 4: it finds a newer budget in another workbook that is open. 5: a card shows old and new values before cells change, and Undo brings them back.](docs/images/demo.en.gif)
 
 <div align="center"><sub>All names and figures in the pictures are made up.</sub></div>
 
@@ -51,6 +51,12 @@ Everyone on the team can press **Run**: the setup is saved in the workbook, so c
 
 ![Two workbooks are open. In Sales report.xlsx, Claude compares the budgets with those in Budget 2026.xlsx and finds one that differs. A button with a link in the message box shows that it can read one other file.](docs/images/other-files.png)
 
+**Is it for a presentation?** Ask for a slide. Claude puts the chart in the PowerPoint file that you have open, with the conclusion as its title. Your own slides stay as they are.
+
+![In the chat Claude has added slide 4 to Board pack.pptx. PowerPoint shows it: the title says that South missed its budget, with the chart from Excel and three short reasons.](docs/images/powerpoint.png)
+
+**Is it a bigger task?** Claude shows its [plan first](docs/en/user-guide.md#see-the-plan-first) if you want, and then a list of what is done and what is next. You can write on while it works, or do something else: Windows tells you when it is done.
+
 Some things to ask:
 
 - *Which region missed its budget, and why?*
@@ -58,6 +64,8 @@ Some things to ask:
 - *Build an actual vs budget table from these two sheets, with a chart*
 - *Compare the budgets with Budget 2026.xlsx* (when that file is open too)
 - *Make a pivot table of sales by store and month, and colour what is below budget*
+- *Which price gives us a margin of 25%?*
+- *Put this chart on a slide, with the reason beside it*
 - *Build this table in a new sheet* (with a screenshot of it)
 - *Get last month's sales by region from Databricks and put them in a new sheet*
 - *Set up these cells as an auto range, so that I can update them every month*

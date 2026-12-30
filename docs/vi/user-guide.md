@@ -6,6 +6,7 @@
 - [Bạn luôn là người quyết định](#bạn-luôn-là-người-quyết-định)
 - [Hỏi về một vùng ô](#hỏi-về-một-vùng-ô)
 - [Dùng số từ một file khác đang mở](#dùng-số-từ-một-file-khác-đang-mở)
+- [Làm slide trong PowerPoint](#làm-slide-trong-powerpoint)
 - [Auto tables: báo cáo tự cập nhật](#auto-tables-báo-cáo-tự-cập-nhật)
 - [Auto ranges: báo cáo theo mẫu riêng của bạn](#auto-ranges-báo-cáo-theo-mẫu-riêng-của-bạn)
 - [Skill](#skill)
@@ -27,6 +28,7 @@ Claude biết file nào đang mở và bạn đang chọn ô nào. Vì vậy ch�
 | Làm đẹp | *Định dạng bảng này giống sheet Summary* |
 | Làm nổi bật | *Tô đỏ mọi số thấp hơn ngân sách, kể cả khi số thay đổi* |
 | Tổng hợp | *Tạo pivot table doanh thu thuần theo cửa hàng và tháng* |
+| Tìm con số cần có | *Giá bán bao nhiêu thì biên lợi nhuận đạt 25%?* |
 | Nhập liệu cho đúng | *Tạo danh sách thả xuống các cửa hàng ở cột B* |
 | Dọn dẹp | *Xóa các sheet không công thức nào dùng tới, và cố định dòng tiêu đề* |
 | Lấy dữ liệu từ Databricks | *Bảng nào chứa doanh thu? Đưa doanh thu thuần tháng trước theo vùng vào sheet mới* |
@@ -48,6 +50,14 @@ Nhấn **Ctrl+V** trong ô nhập để thêm ảnh, ví dụ ảnh chụp màn 
 
 Mỗi tin nhắn gửi kèm được 10 file, mỗi file tối đa 30 MB.
 
+### Trong lúc Claude làm việc
+
+<img src="../images/tasks.png" width="406" alt="Danh sách bốn việc nằm trên ô nhập: một việc đã xong, một việc đang làm. Bên dưới có một tin nhắn đang chờ Claude làm xong bước này.">
+
+- **Bạn thấy đã làm đến đâu.** Với yêu cầu nhiều bước, một danh sách phía trên ô nhập cho biết việc nào đã xong, việc nào tiếp theo. Bấm vào để thu gọn. Khi xong hết, danh sách chuyển vào chat.
+- **Bạn vẫn nhắn tiếp được.** Quên điều gì? Gõ rồi nhấn **Enter**. Tin nhắn nằm chờ, và Claude đọc nó sau bước đang làm. Trong lúc chờ, bạn sửa được bằng biểu tượng bút chì hoặc bỏ đi bằng dấu **×**. Riêng skill thì bắt đầu sau khi trả lời xong.
+- **Bạn cứ làm việc khác.** Khi bạn đang ở một cửa sổ khác, Windows báo cho bạn lúc một việc dài đã xong hoặc Claude cần bạn trả lời. Bấm vào thông báo để quay lại Excel. Có thể tắt trong **Settings**.
+
 ## Bạn luôn là người quyết định
 
 <img src="../images/approve.png" width="406" alt="Câu hỏi Overwrite 9 cells with data, có số cũ, số mới và các nút Overwrite, No, Yes to all for this request.">
@@ -60,22 +70,38 @@ Mỗi tin nhắn gửi kèm được 10 file, mỗi file tối đa 30 MB.
 
 ### Bớt câu hỏi
 
-<img src="../images/edits.png" width="406" alt="Danh sách dưới ô nhập có Ask before edits và Accept all edits. Bên cạnh là mô hình và mức effort.">
+<img src="../images/edits.png" width="406" alt="Danh sách dưới ô nhập có Ask before edits, Accept all edits và Plan first. Bên cạnh là mô hình và mức effort.">
 
 Bạn tin tưởng việc này, hoặc chỉ muốn xem kết quả sau cùng? Chọn **Accept all edits** (chấp nhận mọi thay đổi) dưới ô nhập. Khi đó Claude sửa file mà không hỏi, và mỗi thay đổi vẫn có chữ **Undo**. Chỉ những gì Undo không lấy lại được mới hỏi bạn. Chọn **Ask before edits** (hỏi trước khi sửa) để được hỏi lại như cũ.
 
 > [!TIP]
 > Undo dùng được cho thay đổi tới 500.000 ô. Trước một thay đổi thật lớn, hãy lưu file.
 
+### Xem kế hoạch trước
+
+<img src="../images/plan.png" width="406" alt="Kế hoạch gồm bốn bước, những gì sẽ bị ghi đè, và các nút Start, No. Bên dưới là Start, but ask before each edit.">
+
+Với việc lớn, hãy chọn **Plan first** (lên kế hoạch trước) dưới ô nhập. Khi đó Claude chỉ xem file và dữ liệu của bạn, rồi cho biết nó định làm gì: từng bước, ghi vào đâu, và điều gì bạn cần biết trước. Chưa có gì thay đổi cho đến khi bạn quyết định:
+
+- **Start** (bắt đầu): Claude làm đúng theo kế hoạch, không hỏi ở từng thay đổi. Thay đổi nào cũng có **Undo**, và những gì Undo không lấy lại được thì vẫn hỏi.
+- **Start, but ask before each edit** (bắt đầu, nhưng hỏi trước mỗi thay đổi): lần nào bạn cũng thấy số cũ và số mới.
+- **Muốn khác đi?** Gõ vào ô nhập. Bạn nhận được kế hoạch mới.
+- **No** (không): không làm gì cả.
+
 ## Hỏi về một vùng ô
 
-Muốn hỏi về đúng những ô nào đó? Hãy đính kèm chúng vào câu hỏi.
+Muốn hỏi về đúng những ô nào đó? Hỏi ngay tại chỗ.
 
-![1: chọn các ô. 2: bấm chuột phải, chọn Quote to Claude x Databricks. 3: các ô đã nằm trong câu hỏi.](../images/quote.png)
+![1: chọn các ô. 2: một ô nhỏ mở ra ngay bên dưới để bạn gõ yêu cầu. 3: khung chat hiện từng vùng kèm yêu cầu riêng của nó.](../images/quote.png)
 
-1. Chọn các ô.
-2. Bấm chuột phải, chọn **Quote to Claude x Databricks**, hoặc nhấn **Ctrl+Alt+Q**.
-3. Gõ câu hỏi. Bạn có thể đính kèm nhiều vùng, kể cả từ nhiều sheet.
+1. Chọn các ô. Bấm chuột phải, chọn **Quote to Claude x Databricks**, hoặc nhấn **Ctrl+Alt+Q**.
+2. Gõ yêu cầu vào hộp nhỏ hiện ra cạnh các ô, rồi nhấn **Enter**. Vùng ô vào ô nhập, yêu cầu nằm ngay bên dưới.
+3. Làm tương tự với các vùng khác nếu cần, kể cả ở sheet khác. Vùng nào đi liền với yêu cầu của vùng đó, nên Claude không nhầm.
+4. Gửi tin nhắn. Những gì bạn gõ trong chính ô nhập là dành cho tất cả các vùng.
+
+**Chỉ có một vùng?** Nhấn **Ctrl+Enter** trong hộp nhỏ, hoặc bấm **Send now** (gửi luôn). Yêu cầu được gửi ngay.
+
+Bạn có thể để trống hộp nhỏ: khi đó chỉ có vùng ô được thêm vào. **Esc** đóng hộp mà không thêm gì. Trong ô nhập, bạn vẫn sửa được từng yêu cầu, hoặc bỏ một vùng bằng dấu **×**.
 
 ## Dùng số từ một file khác đang mở
 
@@ -98,6 +124,22 @@ Ngân sách nằm ở một file, báo cáo ở file khác? Claude đọc đư�
 
 - **Không cho đọc một file:** bấm nút hình mắt xích và bỏ dấu ở file đó. Từ các file khác, Claude sẽ không đọc file này cho đến khi bạn đánh dấu lại. Chỉ đóng khung chat trong file đó là chưa đủ.
 - **Không cho đọc file nào khác:** tắt **Let Claude read my other open workbooks** (cho Claude đọc các file khác đang mở) trong **Settings**.
+
+## Làm slide trong PowerPoint
+
+Phân tích xong và cần đưa vào bài trình bày? Cứ nhờ ngay trong chat.
+
+![Trong chat, Claude đã thêm slide 4 vào Board pack.pptx. PowerPoint hiện slide đó: tiêu đề nói South không đạt ngân sách, kèm biểu đồ lấy từ Excel và ba lý do ngắn.](../images/powerpoint.png)
+
+1. Mở bài trình bày trong PowerPoint. Nếu chưa có, Claude tạo một bài mới.
+2. Nói bạn cần slide gì:
+   - *Đưa biểu đồ này vào một slide của Board pack, ghi lý do bên cạnh*
+   - *Làm ba slide từ sheet này: kết quả, nguyên nhân, việc cần làm tiếp*
+3. Xem lại các slide, rồi tự lưu bài trình bày.
+
+- **Slide có sẵn vẫn giữ nguyên.** Slide mới nằm ở cuối, theo đúng mẫu của bài đó. **Undo** trong chat sẽ bỏ chúng đi.
+- **Biểu đồ vẫn là biểu đồ.** Bạn chỉnh được trong PowerPoint, và nó liên kết với file Excel: chọn **Chart Design > Refresh Data** để lấy số mới. Liên kết bị hỏng nếu file Excel bị chuyển chỗ hoặc đổi tên.
+- **Vùng ô thành bảng**, tối đa 15 dòng và 8 cột. Lớn hơn thì thành ảnh.
 
 ## Auto tables: báo cáo tự cập nhật
 
@@ -230,10 +272,12 @@ Muốn tự tạo skill? [Skill là gì](https://support.claude.com/en/articles/
 | **Instructions** (chỉ dẫn) | Những điều Claude luôn phải nhớ: đơn vị, định nghĩa, văn phong, ngôn ngữ |
 | **Memory** (ghi nhớ) | Từng điều riêng lẻ. Bạn cũng có thể nói trong chat: *hãy nhớ năm ngân sách của chúng tôi bắt đầu từ tháng 4* |
 | **Commands and files** (lệnh và file) | **Ask me every time** là lần nào cũng hỏi bạn. **Let Claude decide** là để Claude tự quyết, cho việc dài |
+| **Notifications** (thông báo) | Windows có báo cho bạn khi Claude làm xong hoặc cần trả lời không, lúc bạn đang ở cửa sổ khác |
 | **Other open workbooks** (các file khác đang mở) | Claude có được đọc [các file khác đang mở](#dùng-số-từ-một-file-khác-đang-mở) không |
 | **Connectors** | Cho Claude dùng những gì bạn đã kết nối trong tài khoản Claude, như email hay lịch |
 | **Remote Control** | Tiếp tục chat [trên điện thoại](#tiếp-tục-trên-điện-thoại) |
 | **This chat** (chat này) | Cho biết chat đã dài đến đâu. Chat dài có thể được tóm tắt lại |
+| **This computer** (máy tính này) | Bộ nhớ đã đầy đến đâu, và chương trình nào dùng nhiều nhất. Xem [Excel chậm hoặc bị đứng](faq.md#nút-bấm-và-khung-chat) |
 
 Bạn chọn **mô hình** và **effort** (mức suy nghĩ) ở dưới ô nhập. **Default** và **Standard** hợp với hầu hết công việc. Mức cao hơn trả lời câu khó tốt hơn, nhưng lâu hơn và tốn nhiều hạn mức hơn. Chưa thấy mô hình mới? Hãy mở một chat mới: danh sách này lấy từ Claude Code, được cập nhật mỗi ngày một lần.
 
@@ -247,7 +291,8 @@ Tính năng này cần một gói Claude. Tài khoản Anthropic Console không 
 
 | Phím | Tác dụng |
 |---|---|
-| **Ctrl+Alt+Q** | Đính kèm các ô đang chọn và mở khung chat |
+| **Ctrl+Alt+Q** | Hỏi về các ô đang chọn |
+| **Ctrl+Enter** | Trong hộp nhỏ cạnh các ô: gửi ngay |
 | **Enter** | Gửi |
 | **Ctrl+V** | Thêm ảnh hoặc file bạn vừa sao chép |
 | **Shift+Enter** | Xuống dòng |

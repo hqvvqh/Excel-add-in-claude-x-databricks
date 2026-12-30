@@ -560,7 +560,7 @@ function showSetup(s, problem) {
 $('btn-start').onclick = () => Excel.startServer();
 XL.start({
   onSelection: s => { selection = s; showSelection(); Auto.selected(s); Auto.look().catch(() => {}); }, onQuote: addQuote, onGo: goTo, onWorkbook: () => { Auto.show(); tellFile(); },
-  onBusy: () => { if (busy || Auto.isRunning()) toast('Excel is waiting for you: finish typing in the cell, or close the open window'); },
+  onBusy: m => { if (busy || Auto.isRunning()) toast(m.slides ? 'PowerPoint or Excel is waiting for you: close the window that is open there' : 'Excel is waiting for you: finish typing in the cell, or close the open window'); },
 }).then(ok => {
   if (!ok) { $('offline').hidden = false; $('offline').replaceChildren(el('b', '', 'Open this pane in Excel'), el('span', '', 'This page only works inside Excel on your computer.')); return; }
   showSelection(); Auto.show();

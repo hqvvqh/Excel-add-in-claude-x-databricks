@@ -12,7 +12,8 @@ namespace ClaudeXDatabricks
         static int late = 1;  // the clipboard is not ready at the first try, as in life
         public int Visible;
         public readonly PList<PShow> Shows = new PList<PShow>();
-        public PShowList Presentations => new PShowList(this);
+        public int Busy;  // so many times it refuses, because a window is open in it
+        public PShowList Presentations => Busy-- > 0 ? throw new System.Runtime.InteropServices.COMException("Call was rejected by callee.", unchecked((int)0x80010001)) : new PShowList(this);
         public PShow ActivePresentation => Shows[0];
         public PList<PShow> Windows => Shows;
         public PList<PShow> ProtectedViewWindows => new PList<PShow>();

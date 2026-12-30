@@ -190,6 +190,7 @@ const PICTURES = {
     return alone(await page(372, 566, async () => {
       talk(['me', 'Make the November report, with the chart'], ['tool', 'databricks_to_excel', { name: 'Sales by region' }], ['say', 'The sales of November are in: 1,284 rows. Now I add the month to `Summary!H4`.'], ['tool', 'excel_rows_columns', { action: 'insert', sheet: 'Summary', range: 'H:H' }]);
       on.tasks({ items: ['Load the sales of November', 'Add November to Summary', 'Colour what is below budget', 'Draw the chart again'].map((text, i) => ({ text, state: ['completed', 'in_progress'][i] || 'pending' })) });
+      ws.send = () => {};  // nothing goes to Claude
       submit('Leave out the channel Internal'); await until(() => document.querySelector('.wait')); await frames2(); toBottom(true); await frames2();
     }), 372);
   },
@@ -230,9 +231,9 @@ const PICTURES = {
     tab('ranges'); await Auto.show(); document.querySelector('#auto-list .item .btn').click(); await until(() => document.querySelector('.card .btn.main')); document.querySelector('.card .btn.main').click(); await until(() => !Auto.isRunning()); $('data').scrollTop = 0; await frames2();
   })), 372),
   async 'range-setup'() {
-    const [w, h] = [336, 640], select = () => Excel.run(async c => { c.workbook.worksheets.getItem('Monthly').getRange('A4:E13').select(); await c.sync(); });
-    const first = await ranged(w, h, async p => { await p.evaluate(select); await p.evaluate(async () => { talk(); finish(); await addQuote(); input.value = 'Set up these cells as an auto range: net sales by region and category, in thousands'; sync(); await frames2(); }); }, { ask: true });
-    const second = await ranged(w, h, async p => { await p.evaluate(select); await p.evaluate(async () => { const card = document.querySelector('#log .card'); talk(['me', 'Set up these cells as an auto range: net sales by region and category, in thousands']); $('log').append(card); $('log').scrollTop = 1e6; await frames2(); }); }, { ask: true });
+    const SETUP = 'Set up these cells as an auto range: net sales by region and category, in thousands', [w, h] = [336, 640], select = () => Excel.run(async c => { c.workbook.worksheets.getItem('Monthly').getRange('A4:E13').select(); await c.sync(); });
+    const first = await ranged(w, h, async p => { await p.evaluate(select); await p.evaluate(async text => { talk(); finish(); Mock.press('quote', { sheet: 'Monthly', areas: ['A4:E13'], text }); await until(() => quotes[0]?.ask); await frames2(); }, SETUP); }, { ask: true });
+    const second = await ranged(w, h, async p => { await p.evaluate(select); await p.evaluate(async text => { const card = document.querySelector('#log .card'); talk(['me', text]); $('log').append(card); $('log').scrollTop = 1e6; await frames2(); }, SETUP); }, { ask: true });
     return steps([first, second], w);
   },
   async 'range-month'() {

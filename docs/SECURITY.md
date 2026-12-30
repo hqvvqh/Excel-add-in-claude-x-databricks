@@ -12,12 +12,14 @@ Please tell us in private. Open the **Security** tab of this repository and clic
 | Your messages, with the name of the workbook, the address of the selected cells, and the names of your other open workbooks that Claude can read. Cells that you quote, and cells that Claude reads or has written. Pictures of a range or chart that it checks | To Claude, with your own account |
 | Cells in another workbook that is open with this pane | To Claude, when it reads them for your question. You can switch off each workbook with the link button in the message box, or all of them in Settings |
 | Pictures and files that you attach to a message | To Claude, with your message. A copy stays on your computer for 60 days, in `home\attachments` |
+| When you ask for slides: the names of the presentations that are open in PowerPoint, the titles of their slides, and a picture of a slide that Claude adds or looks at | To Claude |
 | Results of a query that Claude runs to answer you | To Claude, at most 50 rows each time |
 | When Claude sets up an auto range: how many cells are the same as in the sheet, and at most 20 that differ | To Claude |
 | Your name in Windows, when you run an auto table or auto range | Into the workbook, so that colleagues who open it see who ran it last |
 | Your instructions and memory (Settings) | On your computer, in `home\prefs.json`. To Claude with each new chat |
 | Your sign-in to Databricks | On your computer, in `home\databricks.bin`. Windows encrypts it, so that only your Windows account on this computer can read it. Never to Claude, to the page in the pane, or into a log |
 | Your chats | On your computer, in the folder of Claude Code: `.claude\projects` in your user folder |
+| How full the memory of your computer is, and which programs use most of it | Shown in the pane. Not kept, and not sent to Claude |
 | Error logs | On your computer: `server.log` in the folder of the add-in, and `%LOCALAPPDATA%\Claude x Databricks\addin.log` |
 | The question whether there is a new version | To GitHub, at most twice a day. It holds nothing about you or your work. You can switch it off in Settings |
 | Anything to the makers of this add-in | Nothing. It has no server of its own and does not track you |

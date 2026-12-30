@@ -13,3 +13,4 @@
 /addin/*.xml export-ignore
 /addin/test export-ignore
 /addin/test-excel export-ignore
+/addin/test-quote export-ignore

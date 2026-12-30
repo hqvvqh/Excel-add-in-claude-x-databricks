@@ -11,7 +11,7 @@ Cập nhật báo cáo Excel từ Databricks bằng một nút, rồi hỏi Clau
 
 </div>
 
-![Phim ngắn về add-in. 1: bấm một nút, các dòng của tháng mới đi từ Databricks vào bảng, và biểu đồ đổi theo. 2: báo cáo mỗi tháng một cột có thêm cột mới, và các ô tổng cộng thêm tháng đó. 3: Claude cho biết miền nào không đạt ngân sách. 4: Claude tìm thấy ngân sách mới hơn trong một file khác đang mở. 5: một thẻ hiện số cũ và số mới trước khi ô thay đổi, và Undo trả lại như cũ.](../images/demo.vi.gif)
+![Phim ngắn về add-in. 1: bấm một nút, các dòng của tháng mới đi từ Databricks vào bảng, và biểu đồ đổi theo. 2: báo cáo mỗi tháng một cột có thêm cột mới, và các ô tổng cộng thêm tháng đó. 3: câu hỏi gõ ngay cạnh ba dòng số được đưa vào khung chat, và Claude cho biết miền nào không đạt ngân sách. 4: Claude tìm thấy ngân sách mới hơn trong một file khác đang mở. 5: một thẻ hiện số cũ và số mới trước khi ô thay đổi, và Undo trả lại như cũ.](../images/demo.vi.gif)
 
 <div align="center"><sub>Mọi tên và số liệu trong hình đều là ví dụ.</sub></div>
 
@@ -53,12 +53,20 @@ Cả nhóm đều bấm **Run** được: thiết lập nằm trong file, nên �
 
 ![Hai file đang mở. Trong Sales report.xlsx, Claude so ngân sách với file Budget 2026.xlsx và tìm ra một số khác nhau. Nút hình mắt xích trong ô nhập cho biết Claude đọc được một file khác.](../images/other-files.png)
 
+**Cần đưa vào bài trình bày?** Cứ nhờ Claude làm slide. Claude đưa biểu đồ vào file PowerPoint bạn đang mở, lấy kết luận làm tiêu đề. Các slide có sẵn vẫn giữ nguyên.
+
+![Trong chat, Claude đã thêm slide 4 vào Board pack.pptx. PowerPoint hiện slide đó: tiêu đề nói South không đạt ngân sách, kèm biểu đồ lấy từ Excel và ba lý do ngắn.](../images/powerpoint.png)
+
+**Việc lớn, nhiều bước?** Nếu bạn muốn, Claude cho xem [kế hoạch trước](user-guide.md#xem-kế-hoạch-trước), rồi hiện danh sách việc nào đã xong, việc nào tiếp theo. Bạn vẫn nhắn thêm được trong lúc nó làm, hoặc cứ làm việc khác: xong thì Windows báo cho bạn.
+
 Vài câu để thử:
 
 - *Vùng nào không đạt ngân sách, vì sao?*
 - *Tìm và sửa lỗi công thức trong sheet này*
 - *Lập bảng so sánh thực tế với ngân sách từ hai sheet này, kèm biểu đồ*
 - *So ngân sách ở đây với file Budget 2026.xlsx* (khi file đó cũng đang mở)
+- *Giá bán bao nhiêu thì biên lợi nhuận đạt 25%?*
+- *Đưa biểu đồ này vào một slide, ghi lý do bên cạnh*
 - *Lấy doanh thu tháng trước theo vùng từ Databricks và đưa vào sheet mới*
 - *Thiết lập các ô này thành auto range, để tháng nào tôi cũng cập nhật được*
 - *Chuyển script Python này sang auto ranges* (kèm file script)

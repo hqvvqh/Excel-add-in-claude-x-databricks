@@ -12,7 +12,7 @@ window.tourResult = null;
   const ref = a => `'${sheet.replace(/'/g, "''")}'!${a}`;
   await XL.go(ref('B2:D6')); await until(() => $('ctx').innerText.includes('B2:D6')); is('selection chip', $('ctx').innerText.includes('B2:D6'), $('ctx').innerText);
   $('ctx').click(); await until(() => quotes.length === 1); is('one quote', quotes.length === 1 && quotes[0].ref.endsWith('B2:D6'), quotes); $('ctx').click(); await wait(500); is('not twice', quotes.length === 1, quotes.length);
-  await XL.go(ref('F3')); await wait(400); $('ctx').click(); await until(() => quotes.length === 2); is('two quotes', document.querySelectorAll('#quotes .quote').length === 2, quotes.length); is('hint', input.placeholder.startsWith('Ask about the quoted'), input.placeholder);
+  await XL.go(ref('F3')); await wait(400); $('ctx').click(); await until(() => quotes.length === 2); is('two quotes', document.querySelectorAll('#quotes .quote').length === 2, quotes.length); is('hint', input.placeholder.startsWith('Anything else'), input.placeholder);
   document.querySelectorAll('#quotes .quote .icon')[1].click(); document.querySelectorAll('#quotes .quote .icon')[0].click(); is('quotes removed', quotes.length === 0 && !$('quotes').children.length, quotes.length);
 
   // skills
@@ -36,7 +36,7 @@ window.tourResult = null;
   document.activeElement?.blur(); const add = page.querySelector('.addrow input'); add.value = 'zz test memory'; [...page.querySelectorAll('.addrow button')][0].click(); await until(() => prefs.memory.some(m => m.text === 'zz test memory')); is('memory added', page.innerText.includes('zz test memory'), prefs.memory);
   [...page.querySelectorAll('.fact .icon')].find(b => b.ariaLabel === 'Delete: zz test memory')?.click(); await until(() => !prefs.memory.some(m => m.text === 'zz test memory')); is('memory removed', !page.innerText.includes('zz test memory'), prefs.memory);
   const opt = t => [...page.querySelectorAll('.opt')].find(b => b.innerText.startsWith(t)); opt('Let Claude decide').click(); await wait(150); is('Let Claude decide', prefs.mode === 'auto' && opt('Let Claude decide').ariaPressed === 'true', prefs.mode); opt('Ask me every time').click(); await wait(150); is('Ask me every time', prefs.mode === 'default', prefs.mode);
-  const tick = page.querySelector('.tick input'); tick.click(); await wait(150); is('connectors on', prefs.connectors === !was.connectors, prefs.connectors); page.querySelector('.tick input').click(); await wait(150); is('connectors back', prefs.connectors === was.connectors, prefs.connectors);
+  const tick = () => [...page.querySelectorAll('.tick')].find(l => l.innerText.startsWith('Use the connectors')).querySelector('input'); tick().click(); await wait(150); is('connectors on', prefs.connectors === !was.connectors, prefs.connectors); tick().click(); await wait(150); is('connectors back', prefs.connectors === was.connectors, prefs.connectors);
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); is('Escape closes settings', page.hidden, page.hidden);
 
   // history

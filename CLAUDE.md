@@ -14,6 +14,9 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 - Permission rules are in `Pane.gate`: deny sign-in files and the add-in's own files, read skills freely, ask for the rest.
 - Claude Code only loads a skill by itself when the message starts with `/name`; the Excel context goes after it. A `/name` further on is text, and `prompt.md` tells Claude to load it.
 - Instructions and memory travel in a `<user_settings>` block in the first message, because a resumed chat keeps its old system prompt.
+- Plan first is our own (`planning` in `Pane.gate`, the tool `show_plan`), not the plan mode of Claude Code: that one writes a file for programmers. While it is on, only what is in `looks` runs.
+- A message that is sent while a tool runs is read right after that tool. One with a `/skill`, or one that comes during the last text, gets an answer of its own: `run_turn` goes on until each message has its answer.
+- In PowerPoint only slides are added, and only what this chat added is removed (`slidesMade`). Nothing is saved. A chart that cannot be linked becomes a picture, because otherwise the whole workbook travels inside the presentation.
 - Never open a real Remote Control session in tests (`test/serve.py` starts a stand-in).
 - Never put a real workspace address, warehouse, table name or company figure in the repo. Examples use `adb-1234567890123456.7.azuredatabricks.net` and `main.sales.orders`.
 - Updates install by themselves (`server/update.py`, `setup/update.ps1`). The new version runs its own `update.ps1`, with the `home` of the old one: settings and saved setups of older versions must keep working. `.xll` and `addin/` only change with a reason, because then an update has to wait for Excel.
@@ -36,6 +39,8 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 - The arrow of a dropdown in a cell is in `Worksheet.Shapes` once its cell was selected, and refuses to say where it is (`IsArrow`).
 - A pivot filter that is set while `ManualUpdate` is on stays empty on a sheet that is not in front.
 - Excel loads the add-ins in the registry values `OPEN`, `OPEN1`, ... and stops at the first number that is missing. When it closes it can write that list again and drop what was added meanwhile, sometimes up to half a minute after its window is gone. So the setup adds the .xll through `AddIns` of the open Excel, or waits until the program is gone (`setup/excel.ps1`). An update never does this: the user can have taken the tick away.
+- `GoalSeek` stops at a difference of 0.001 (`MaxChange`), which is far too much for a margin or a percentage: `Goal` makes it smaller meanwhile. The old value is put back, and the page writes the new one with the usual card and Undo.
+- The box at the cells is a window on a thread of its own, because Excel keeps some keys for itself on its thread. A click in Excel is for another thread, so only `GetAsyncKeyState` knows about it. Windows says that it draws the line around the box on a virtual computer too, but it does not: `Quote.cs` draws its own.
 - Excel remembers the shortcuts of Office.js add-ins in `%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\AggregatedCache`, and they win over the .xll, also when that add-in is gone.
 
 ## What others found, and the .xll allows for

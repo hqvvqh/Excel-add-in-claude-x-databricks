@@ -84,10 +84,13 @@ print(f"""
 YOUR TURN, in the same Excel. Note the numbers that go wrong:
   1. Send a message in the pane. Then click a cell and type a number: it must go into the cell, not into the chat.
   2. Double-click a cell, so that you are editing it, then click in the pane: the pane must react.
-  3. Select some cells, right-click > Quote to Claude x Databricks: they must appear above your message.
-  4. Select other cells and press Ctrl+Alt+Q: the same must happen.
+  3. Select some cells, right-click > Quote to Claude x Databricks: a small box must open at the last cell. Type a request, also with accents, and press Enter: the cells must appear in the message box with your request below them.
+  4. Select other cells and press Ctrl+Alt+Q: the same must happen. Press Esc in the box, and do it again with a click on a cell: each time the empty box must go.
   5. Drag the left edge of the pane: it must get wider and narrower.
   6. Save the workbook, close this Excel, open the workbook again (File > Open > Recent) and open the pane: Auto tables must still show "Sales by store".
   7. Home tab, group Claude: below the logo there must be two lines, "Claude x" and "Databricks" with an arrow. In the menu of the arrow, Auto tables and Settings must each have an icon and open that part of the pane.
-  8. Close every Excel window and open Excel again: Claude x Databricks must still be on the Home tab.
+  8. Choose "Plan first" below the message box, ask for a table with a chart, and press Start under the plan. Go to another program meanwhile: Windows must tell you when Claude is done, and a click on that message must bring Excel back.
+  9. Open a presentation in PowerPoint and ask Claude to put that chart on a slide: it must be a chart that you can edit, in the design of the presentation. Undo must take the slide out.
+  10. Type 100 in A1 and =A1*0.3 in B1, and ask which number A1 needs for 60 in B1: Claude must find 200.
+  11. Close every Excel window and open Excel again: Claude x Databricks must still be on the Home tab.
 The report is in {REPORT}""")

@@ -1,5 +1,17 @@
 # What is new
 
+## 2.9.0
+
+- **Ask right at the cells:** right-click and choose **Quote to Claude x Databricks**, or press **Ctrl+Alt+Q**, and a small box opens at the cells for your request. Quote more ranges, and each one keeps its own request.
+- **See how far Claude is:** a list above the message box shows what is done and what is next.
+- **Write while Claude works:** your message waits, and Claude reads it after the step it is busy with. Until then you can change or remove it.
+- **Plan first:** a new choice below the message box. Claude shows what it wants to do, and nothing changes before you press **Start**.
+- **Slides in PowerPoint:** ask for a slide with a chart or cells of your workbook. The chart stays a real chart, and your own slides stay as they are.
+- **Goal Seek:** ask which number you need for a certain result, such as the price for a margin of 25%.
+- **A message when Claude is done** or needs an answer, while you work in another window.
+- **A warning when the memory of your computer is nearly full**, before Excel freezes, with the programs that use most of it.
+- **Close Excel to get it:** this update also changes the part inside Excel, so it installs once Excel is closed.
+
 ## 2.8.0
 
 - **Installing is one step shorter:** the setup puts the add-in in Excel by itself. No more **Options**, **Browse** and pasting a path: when the setup is ready, the button is on the Home tab. If Excel is open, it appears there at once.

@@ -1,6 +1,6 @@
 /* What Claude can change besides cells, charts and auto tables (pane/edit.js). node test/fill_test.js runs these on the stand-in for Excel,
    node test/fill_test.js excel on the real one: only that shows what Excel does. The stand-ins skip the groups that they do not know. */
-globalThis.editCases = async ({ where, only }) => {
+globalThis.editCases = async ({ where, only, tell }) => {
   const isReal = where === 'excel', changes = [], asked = [], own = { approve: UI.approve, changed: UI.changed };
   let answer = true, fails = 0, count = 0, group = '';
   const log = [], is = (what, a, b) => { count++; const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) { fails++; log.push(`FAIL ${group}: ${what}\n  got  ${x}\n  want ${y}`); } };
@@ -227,6 +227,9 @@ globalThis.editCases = async ({ where, only }) => {
     const chart = await add({ title: 'By store', chart: 'c1' }); is('a chart', [chart.slide, chart.as, /linked/.test(chart.notes)], [2, 'chart', true]); is('as a picture', (await add({ title: 'Picture', chart: 'c1', as: 'picture' })).as, 'picture');
     is('many rows', (await add({ title: 'Long', range: 'A1:D40' })).as, 'picture'); is('only text', (await add({ title: 'Next', text: ['Do this'], file: name })).as, undefined); is('in order', (await file()).titles, ['Sales grew', 'By store', 'Picture', 'Long', 'Next']);
     await undo(); await undo(); await undo(); is('undo', (await file()).titles, ['Sales grew', 'By store']);
+    if (tell) {  // a window is open in PowerPoint: wait, and say so
+      const events = []; await Excel.start({ busy: m => events.push(m.slides) }); tell('!office 25'); is('waits for PowerPoint', [(await file()).titles.length, events], [2, [true, true]]);
+    }
     const more = await add({ slide: 1, chart: 'c1', as: 'picture' }); is('on a slide', [more.slide, more.id], [1, first.id]); await undo(); is('that, undo', (await file()).titles, ['Sales grew', 'By store']);
     is('a picture of one', (await go('slides', { action: 'look', slide: 2 })).png.length > 0, true); await go('slides', { action: 'remove', id: chart.id }); is('removed', (await file()).titles, ['Sales grew']);
     is('not of this chat', /Only slides that you added/.test(await wrong('slides', { action: 'remove', id: 1 })), true); is('no such slide', /no slide 9/.test(await wrong('slides', { action: 'add', slide: 9, text: ['x'] })), true);

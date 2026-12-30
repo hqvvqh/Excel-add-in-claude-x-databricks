@@ -14,7 +14,7 @@ No. With each question it gets the name of the workbook, the address of the sele
 It asks before it overwrites cells with data, unless you chose [Accept all edits](user-guide.md#fewer-questions). Most changes can be undone in the chat, and what cannot is always asked. It never saves your workbook. So the version on your disk stays as it was until you press **Ctrl+S**.
 
 **What can Claude do in Excel, and what not?**<br>
-It works with cells and formulas, sheets, rows and columns, formats, colour rules (conditional formatting), dropdowns (data validation), sorting and filters, tables, pivot tables and slicers, charts, pictures and text boxes, notes, names and the page setup. It cannot run or write macros, and it cannot open, save or close workbooks.
+It works with cells and formulas, sheets, rows and columns, formats, colour rules (conditional formatting), dropdowns (data validation), sorting and filters, tables, pivot tables and slicers, charts, pictures and text boxes, notes, names and the page setup. It can also [make slides in PowerPoint](user-guide.md#make-slides-in-powerpoint). It cannot run or write macros, and it cannot open, save or close workbooks.
 
 **Can it change something in Databricks?**<br>
 No. It only reads, and only what your own account may see.
@@ -81,7 +81,15 @@ After you start your computer this can take up to a minute. If it takes longer, 
 Windows 11 has it. On Windows 10, install the **Evergreen Bootstrapper** from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2), or ask your IT.
 
 **The pane does nothing, and says that Excel is waiting for you**<br>
-You are still typing in a cell, or a window of Excel is open. Press **Enter** or **Esc**, or close the window.
+You are still typing in a cell, or a window of Excel is open. Press **Enter** or **Esc**, or close the window. While Claude makes slides, that window can also be in PowerPoint.
+
+**Excel is slow or freezes**<br>
+Most often the memory of the computer is full. The pane warns you above the message box, from 85%, and shows what uses the most when it is nearly full. Save your workbook, then close what you do not need, such as tabs in the browser. **Close idle chats** frees memory too: those chats open again when you write in them. In **Settings**, under **This computer**, you can always look.
+
+<img src="../images/memory.png" width="406" alt="A red box above the message box: memory is 96% full. It lists the programs that use most, with the buttons Close 2 idle chats and Hide.">
+
+**Windows does not tell me that Claude is done**<br>
+It only does that while you work in another window, and for a finished task only when that took more than 10 seconds. Look in **Settings** whether **Tell me when Claude is done or needs an answer** is on. In Windows, *Do not disturb* and *Focus* hide these messages.
 
 **Ctrl+Alt+Q does nothing**<br>
 Another program uses this key. Right-click the cells and choose **Quote to Claude x Databricks**.

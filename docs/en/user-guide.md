@@ -6,6 +6,7 @@
 - [You stay in control](#you-stay-in-control)
 - [Quote cells](#quote-cells)
 - [Use another open file](#use-another-open-file)
+- [Make slides in PowerPoint](#make-slides-in-powerpoint)
 - [Auto tables: reports that fill themselves](#auto-tables-reports-that-fill-themselves)
 - [Auto ranges: a report in your own layout](#auto-ranges-a-report-in-your-own-layout)
 - [Skills](#skills)
@@ -27,6 +28,7 @@ Claude knows which workbook is open and which cells you have selected. So *this 
 | Make it look better | *Give this table the same style as the sheet Summary* |
 | Mark what matters | *Colour every amount below budget red, also when the figures change* |
 | Sum up | *Make a pivot table of net sales by store and month* |
+| Find the right number | *Which price gives us a margin of 25%?* |
 | Keep input clean | *Put a dropdown with the stores in column B* |
 | Tidy up | *Delete the sheets that nothing refers to, and freeze the header row* |
 | Get data from Databricks | *Which tables have our sales? Put last month's net sales by region in a new sheet* |
@@ -48,6 +50,14 @@ Press **Ctrl+V** in the message box to add a picture, for example a screenshot. 
 
 A message can hold 10 files of up to 30 MB each.
 
+### While Claude works
+
+<img src="../images/tasks.png" width="406" alt="A list of four tasks above the message box: one is done, one is busy. Below it a message waits until Claude has finished this step.">
+
+- **You see how far it is.** For a request with several steps, a list above the message box shows what is done and what is next. Click it to make it smaller. When everything is done, it moves to the chat.
+- **You can write on.** Forgot something? Type it and press **Enter**. The message waits, and Claude reads it after the step it is busy with. Until then you can change it with the pencil or remove it with **×**. A skill starts after the answer.
+- **You can do something else.** When you work in another window, Windows tells you when a longer task is done or when Claude needs an answer. Click the message to go back to Excel. You can switch this off in **Settings**.
+
 ## You stay in control
 
 <img src="../images/approve.png" width="406" alt="The question Overwrite 9 cells with data, with the old and new values and the buttons Overwrite, No, and Yes to all for this request.">
@@ -60,22 +70,38 @@ A message can hold 10 files of up to 30 MB each.
 
 ### Fewer questions
 
-<img src="../images/edits.png" width="406" alt="The list below the message box with Ask before edits and Accept all edits. Next to it are the model and the effort.">
+<img src="../images/edits.png" width="406" alt="The list below the message box with Ask before edits, Accept all edits and Plan first. Next to it are the model and the effort.">
 
 Do you trust the task, or do you want to look at the result only at the end? Choose **Accept all edits** below the message box. Claude then changes the workbook without asking, and each change still has its **Undo**. Only what Undo cannot bring back is asked. **Ask before edits** brings the questions back.
 
 > [!TIP]
 > Undo works for changes of up to 500,000 cells. Save your workbook before a really big change.
 
+### See the plan first
+
+<img src="../images/plan.png" width="406" alt="A plan with four steps, what will be overwritten, and the buttons Start and No. Below them: Start, but ask before each edit.">
+
+For a bigger task, choose **Plan first** below the message box. Claude then only looks at your workbook and your data, and shows what it wants to do: each step, where it writes, and what you should know first. Nothing changes until you decide:
+
+- **Start:** Claude does what the plan says, without asking at each edit. Each change has its **Undo**, and what Undo cannot bring back is still asked.
+- **Start, but ask before each edit:** you see the old and the new values each time.
+- **Something else?** Type it in the message box. You get a new plan.
+- **No:** nothing happens.
+
 ## Quote cells
 
-Do you want to ask about certain cells? Attach them to your question.
+Do you want to ask about certain cells? Say it right there.
 
-![1: select the cells. 2: right-click and choose Quote to Claude x Databricks. 3: the cells are now part of your question.](../images/quote.png)
+![1: select the cells. 2: a small box opens below them, in which you type what you want. 3: the pane shows each range with its own request.](../images/quote.png)
 
-1. Select the cells.
-2. Right-click and choose **Quote to Claude x Databricks**, or press **Ctrl+Alt+Q**.
-3. Type your question. You can quote more than one range, also from different sheets.
+1. Select the cells. Right-click and choose **Quote to Claude x Databricks**, or press **Ctrl+Alt+Q**.
+2. Type what you want in the small box at the cells, and press **Enter**. The range is now in the message box, with your request below it.
+3. Do the same for other cells if you like, also on another sheet. Each range keeps its own request, so Claude knows which one belongs to which cells.
+4. Send the message. What you type in the message box itself is for all the ranges.
+
+**Only one range?** Press **Ctrl+Enter** in the small box, or click **Send now**. It is sent at once.
+
+You can leave the small box empty: then only the cells are added. **Esc** closes it without adding anything. In the message box you can still change each request, or remove a range with **×**.
 
 ## Use another open file
 
@@ -98,6 +124,22 @@ The budget is in one file and your report in another? Claude can read both, whil
 
 - **Not this file:** click the button with the link and remove its tick. Claude does not read it from any other file until you tick it again. Closing the pane in that file is not enough.
 - **No other files at all:** switch off **Let Claude read my other open workbooks** in **Settings**.
+
+## Make slides in PowerPoint
+
+Is the analysis ready, and does it have to go into a presentation? Ask for it in the chat.
+
+![In the chat Claude has added slide 4 to Board pack.pptx. PowerPoint shows it: the title says that South missed its budget, with the chart from Excel and three short reasons.](../images/powerpoint.png)
+
+1. Open the presentation in PowerPoint. Without one, Claude starts a new presentation.
+2. Ask for the slide:
+   - *Put this chart on a slide of the board pack, with the reason beside it*
+   - *Make three slides of this sheet: result, reason, what we do next*
+3. Look at the slides, and save the presentation yourself.
+
+- **Your slides stay as they are.** New ones come at the end, in the design of that presentation. **Undo** in the chat takes them out again.
+- **A chart stays a chart.** You can change it in PowerPoint, and it is linked to your workbook: choose **Chart Design > Refresh Data** for new figures. The link breaks when the workbook is moved or gets another name.
+- **Cells become a table**, up to 15 rows and 8 columns. Larger ones become a picture.
 
 ## Auto tables: reports that fill themselves
 
@@ -230,10 +272,12 @@ You want to make your own? [What are skills](https://support.claude.com/en/artic
 | **Instructions** | What Claude should always keep in mind: units, definitions, style, language |
 | **Memory** | Single facts. In the chat you can also say *remember that our budget year starts in April* |
 | **Commands and files** | **Ask me every time**, or **Let Claude decide** for long tasks |
+| **Notifications** | Whether Windows tells you that Claude is done or needs an answer, while you work in another window |
 | **Other open workbooks** | Whether Claude may read your [other open files](#use-another-open-file) |
 | **Connectors** | Lets Claude use what you have connected in your Claude account, such as mail or calendar |
 | **Remote Control** | Go on with the chat [from your phone](#from-your-phone) |
 | **This chat** | How full this chat is. Long chats can be summarised |
+| **This computer** | How full the memory is, and which programs use most of it. See [Excel is slow or freezes](faq.md#the-buttons-and-the-pane) |
 
 You choose the **model** and the **effort** below the message box. **Default** and **Standard** are right for most work. More effort gives better answers to hard questions, but takes longer and uses more of your limit. A new model is missing? Start a new chat: the list comes from Claude Code, which is updated once a day.
 
@@ -247,7 +291,8 @@ This needs a Claude plan. With an Anthropic Console account it does not work, an
 
 | Key | What it does |
 |---|---|
-| **Ctrl+Alt+Q** | Quote the selected cells, and open the pane |
+| **Ctrl+Alt+Q** | Quote the selected cells |
+| **Ctrl+Enter** | In the small box at the cells: send at once |
 | **Enter** | Send |
 | **Ctrl+V** | Add the picture or file that you copied |
 | **Shift+Enter** | New line |

@@ -35,6 +35,7 @@ namespace ClaudeXDatabricks
                 string[] words = line.Split(' ', 2);
                 if (words[0] == "!typing") host.Typing = int.Parse(words[1]);
                 else if (words[0] == "!busy") host.Fake.Busy = int.Parse(words[1]);  // the write after so many others fails once, because Excel is busy
+                else if (words[0] == "!office") office.Busy = int.Parse(words[1]);
                 else if (words[0] == "!file") host.Fake.Book.Name = words[1];
                 else if (line[0] == '{') bridge.Receive(line);
                 while (host.Next.Count > 0) host.Next.Dequeue()();

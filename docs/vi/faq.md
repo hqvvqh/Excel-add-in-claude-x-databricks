@@ -14,7 +14,7 @@ Không. Với mỗi câu hỏi, Claude nhận tên file, địa chỉ các ô đ
 Add-in hỏi trước khi ghi đè ô có dữ liệu, trừ khi bạn đã chọn [Accept all edits](user-guide.md#bớt-câu-hỏi). Phần lớn thay đổi hoàn tác được ngay trong chat, còn những gì không hoàn tác được thì luôn hỏi. Nó không bao giờ tự lưu file. Vì vậy bản trên ổ đĩa vẫn như cũ cho đến khi bạn nhấn **Ctrl+S**.
 
 **Claude làm được gì trong Excel, và không làm được gì?**<br>
-Claude làm việc được với ô và công thức, sheet, dòng và cột, định dạng, tô màu theo điều kiện (conditional formatting), danh sách thả xuống (data validation), sắp xếp và lọc, bảng, pivot table và slicer, biểu đồ, ảnh và hộp chữ, ghi chú, tên vùng và cài đặt trang in. Claude không chạy hay viết macro, và không mở, lưu hay đóng file.
+Claude làm việc được với ô và công thức, sheet, dòng và cột, định dạng, tô màu theo điều kiện (conditional formatting), danh sách thả xuống (data validation), sắp xếp và lọc, bảng, pivot table và slicer, biểu đồ, ảnh và hộp chữ, ghi chú, tên vùng và cài đặt trang in. Claude còn [làm được slide trong PowerPoint](user-guide.md#làm-slide-trong-powerpoint). Claude không chạy hay viết macro, và không mở, lưu hay đóng file.
 
 **Add-in có thay đổi gì trong Databricks không?**<br>
 Không. Nó chỉ đọc, và chỉ đọc những gì tài khoản của bạn được xem.
@@ -81,7 +81,15 @@ Sau khi bật máy, bước này có thể mất tới một phút. Nếu lâu h
 Windows 11 có sẵn. Với Windows 10, cài **Evergreen Bootstrapper** từ [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2), hoặc nhờ IT.
 
 **Khung chat không phản ứng, và báo Excel đang đợi bạn**<br>
-Bạn đang gõ dở trong một ô, hoặc Excel đang mở một cửa sổ. Nhấn **Enter** hoặc **Esc**, hoặc đóng cửa sổ đó.
+Bạn đang gõ dở trong một ô, hoặc Excel đang mở một cửa sổ. Nhấn **Enter** hoặc **Esc**, hoặc đóng cửa sổ đó. Lúc Claude đang làm slide, cửa sổ đó cũng có thể nằm bên PowerPoint.
+
+**Excel chậm hoặc bị đứng**<br>
+Thường là do bộ nhớ của máy đã đầy. Từ mức 85%, khung chat cảnh báo ngay trên ô nhập, và khi gần đầy thì cho biết chương trình nào dùng nhiều nhất. Hãy lưu file, rồi đóng những gì không cần, ví dụ các tab trong trình duyệt. **Close idle chats** (đóng các chat đang nghỉ) cũng giải phóng bộ nhớ: các chat đó mở lại khi bạn viết tiếp vào. Lúc nào bạn cũng xem được trong **Settings**, mục **This computer**.
+
+<img src="../images/memory.png" width="406" alt="Khung đỏ phía trên ô nhập: bộ nhớ đã đầy 96%. Có danh sách các chương trình dùng nhiều nhất, và hai nút Close 2 idle chats, Hide.">
+
+**Windows không báo cho tôi khi Claude làm xong**<br>
+Windows chỉ báo khi bạn đang ở một cửa sổ khác, và với việc đã xong thì chỉ khi việc đó mất hơn 10 giây. Hãy xem trong **Settings** mục **Tell me when Claude is done or needs an answer** có đang bật không. Trong Windows, chế độ *Do not disturb* (không làm phiền) và *Focus* (tập trung) sẽ ẩn các thông báo này.
 
 **Ctrl+Alt+Q không có tác dụng**<br>
 Chương trình khác đang dùng phím này. Hãy bấm chuột phải vào các ô và chọn **Quote to Claude x Databricks**.

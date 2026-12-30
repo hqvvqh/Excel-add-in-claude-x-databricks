@@ -140,7 +140,7 @@ async function make(browser, url, lang) {
   await move(await spot(pane.locator('#send')), 6); await ring(8); await frame(70);
   await pane.evaluate(() => { const list = quotes.map(({ card, ...q }) => q); quotes = []; showQuotes(); busy = true; sync(); addMine('', list); }); await ring(0);
   await step('a', 'excel_overview', {}, 500); await step('b', 'excel_read', { sheet: 'Sales', range: 'A4:E13' }, 600); await answer(T.a1); await pane.evaluate(async () => { finish(); await settle(); }); await frame(900);
-  await click(pane.locator('#log .ref').first(), 1500);
+  await click(pane.locator('#log .reply .ref').first(), 1500);
 
   const other = await another(pane, REPORT, { file: PLAN.file, tab: PLAN.tab, rows: PLAN.rows });
   await stage.evaluate(html => document.getElementById('grid').insertAdjacentHTML('afterend', html), W.second({ title: PLAN.file, tab: PLAN.tab, width: 424, height: 101, style: 'left:52px;top:518px;z-index:5', cols: [92, 100, 100, 100], rows: 4, cells: Object.fromEntries(PLAN.rows.flatMap((r, i) => r.map((v, j) => ['ABCD'[j] + (i + 1), [v, `${i ? i % 2 ? '' : 'band' : 'h'}${j ? ' n' : ''}`]]))) }));
