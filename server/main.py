@@ -38,16 +38,19 @@ from claude_agent_sdk import (
     AssistantMessage, ClaudeAgentOptions, ClaudeSDKClient, HookMatcher, PermissionResultAllow,
     PermissionResultDeny, ResultMessage, SystemMessage, TextBlock, ToolAnnotations, ToolResultBlock,
     ToolUseBlock, UserMessage, create_sdk_mcp_server, get_session_messages, list_sessions, tool)
+from claude_agent_sdk._internal import sessions
 from claude_agent_sdk.types import RateLimitEvent, StreamEvent
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 
+import computer
 import connection
 import db
 import edits
 import prefs
+import tasks
 from explain import explain
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,7 +67,7 @@ STOPPED = "Stopped by the user"
 CHUNK = 4000
 
 # Built-in tools of a chat. Reading skills is free; everything else here asks the user first (see Pane.gate)
-TOOLS = ["Skill", "Read", "Glob", "Grep", "AskUserQuestion", "Bash", "PowerShell", "Write", "Edit", "WebSearch", "WebFetch"]
+TOOLS = ["Skill", "Read", "Glob", "Grep", "AskUserQuestion", "Bash", "PowerShell", "Write", "Edit", "WebSearch", "WebFetch", *tasks.TOOLS]
 ATTACHED = HOME / "attachments"  # what the user put in a chat: one folder per file
 READ_ROOTS = [ATTACHED, *(p / "skills" for p in PLUGINS), *([TEAM / "claude-databricks" / "_kb"] if TEAM else []), USER_SKILLS, Path.home() / ".claude" / "plugins"]
 # Never opened or changed from a chat, whatever the user or a rule allows: sign-ins, and what controls this add-in
@@ -75,13 +78,15 @@ PLUGINS_OFF = {"tokeneconomizer@tokeneconomizer": False}  # of the user's own pl
 HIDDEN_SKILLS = {"android-widget-builder", "iphone-widget-builder", "built-in-browser", "chrome-browser", "computer-use", "setup-claude", "tokens"}
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 NEW_CONSOLE = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+AFTER_EXCEL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
-# The Agent SDK starts Claude Code without NO_WINDOW. This server has no console, so Windows would open a terminal for it
+# The Agent SDK starts Claude Code without NO_WINDOW. This server has no console, so Windows would open a terminal for it.
+# On a busy computer Excel goes first: Claude Code, and every command that it runs, gets the processor time that is left
 popen_init = subprocess.Popen.__init__
 
 
 def quiet_init(self, *args, creationflags=0, **kw):
-    popen_init(self, *args, creationflags=creationflags or NO_WINDOW, **kw)
+    popen_init(self, *args, creationflags=creationflags or NO_WINDOW | AFTER_EXCEL, **kw)
 
 
 subprocess.Popen.__init__ = quiet_init
@@ -93,7 +98,9 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 warehouse = db.Databricks()
 PANES = set()    # one per Excel window
 OTHER_WAIT = 30  # seconds to wait for cells of another workbook
+NEXT_WAIT = 20   # and for the answer to a message that Claude Code kept until the one before it was complete
 CLOSING = set()  # Claude Code processes on their way out
+WATCH, watching = computer.Watch(), None
 
 
 # ---------- Claude Code on this machine ----------
@@ -228,6 +235,12 @@ class Pane:
         self.remote = None       # the Claude Code window while the chat is on Remote Control
         self.sign_in = None      # the sign-in to Claude that this pane waits for
         self.jobs = 0            # what the auto tables tab is waiting for
+        self.unread = {}         # messages that Claude has not read yet: id -> message, see hear()
+        self.first = None        # the message that the answer started with
+        self.open = False        # an answer is on its way, so a new message can join it
+        self.between = False     # one answer is complete, and the next one has not started
+        self.write_lock = asyncio.Lock()
+        self.tasks = tasks.Tasks()
 
     async def send(self, **msg):
         async with self.send_lock:
@@ -654,7 +667,7 @@ class Pane:
 
         def say(decision, reason=""):
             return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}}
-        if name in ("Skill", "AskUserQuestion", "ToolSearch") or name.startswith("mcp__xl__"):
+        if name in ("Skill", "AskUserQuestion", "ToolSearch", *tasks.TOOLS) or name.startswith("mcp__xl__"):
             return {}
         target = args.get("file_path") or args.get("path")
         path = (HOME / target).resolve() if target else HOME
@@ -674,7 +687,7 @@ class Pane:
         self.client = ClaudeSDKClient(ClaudeAgentOptions(
             cli_path=claude_path(), cwd=HOME, resume=resume, model=p["model"], effort=p["effort"],
             system_prompt=(Path(__file__).parent / "prompt.md").read_text(encoding="utf-8"),
-            tools=TOOLS, allowed_tools=["Skill"] + [f"mcp__xl__{t.name}" for t in tools],
+            tools=TOOLS, allowed_tools=["Skill", *tasks.TOOLS] + [f"mcp__xl__{t.name}" for t in tools],
             mcp_servers={"xl": create_sdk_mcp_server("xl", tools=tools)}, strict_mcp_config=not p["connectors"],
             setting_sources=["user"], permission_mode=self.mode, skills="all",
             settings=json.dumps({"enabledPlugins": PLUGINS_OFF}),
@@ -702,6 +715,13 @@ class Pane:
         except Exception:
             await self.disconnect()  # the first message tries again and shows the error
 
+    async def show_computer(self):
+        """How the computer is doing, and how many chats could be closed to free memory: those where Claude does nothing now."""
+        if computer.HERE:
+            v = await asyncio.to_thread(WATCH.view, sum(bool(p.client) for p in PANES), len(idle()))
+            with contextlib.suppress(Exception):  # the pane was closed
+                await self.send(t="computer", **v)
+
     async def switch(self, session):
         """Go to another chat, or a new one. A message sent right after this waits for it in ensure(), nothing else does."""
         self.going_to = mine = object()
@@ -709,7 +729,7 @@ class Pane:
             if self.going_to is not mine:
                 return  # the user has already gone on to another chat
             await self.disconnect()
-            self.session_id, self.sent_brief, self.allowed = session, "", set()
+            self.session_id, self.sent_brief, self.allowed, self.tasks = session, "", set(), tasks.Tasks()
         await self.warm()
 
     async def usage(self):
@@ -746,12 +766,28 @@ class Pane:
             CLOSING.add(task)
             task.add_done_callback(CLOSING.discard)
 
-    # ---------- a turn ----------
+    # ---------- messages and answers ----------
 
-    async def run_turn(self, prompt, context, skill=None, files=None):
-        try:
-            files = attached(files)
-            await self.ensure()
+    def hear(self, m, start):
+        """A message of the user. While Claude works it joins the answer: Claude Code keeps it until the step that runs now
+        is done, or, when it starts a skill, until the answer is complete. start: runs something in the background."""
+        m["id"] = str(uuid.UUID(m["id"])) if m.get("id") else str(uuid.uuid4())
+        self.unread[m["id"]] = m
+        if self.open:
+            start(self.join(m))
+        else:
+            self.open, self.first = True, m["id"]
+            self.turn = start(self.run_turn(m))
+
+    async def write(self, m):
+        """Hand a message to Claude Code, in the order in which the user sent them."""
+        async with self.write_lock:
+            if m["id"] not in self.unread:
+                return  # taken back meanwhile
+            m["going"] = True
+            files, context, skill = attached(m.get("files")), m.get("context") or {}, m.get("skill")
+            if m["id"] == self.first:
+                await self.ensure()
             self.workbook = context.get("workbook") or self.workbook
             if context and (names := list(self.readable())):
                 context["other_workbooks"] = names
@@ -763,25 +799,88 @@ class Pane:
                 about = f"<user_settings>\n{brief or '(all instructions and memories were deleted)'}\n</user_settings>\n{about}"
                 self.sent_brief = brief
             # a skill is only recognised at the very start of a message
-            say = f"/{skill} {prompt}\n\n{about}" if skill else f"{about}\n\n{prompt}".strip()
+            say = f"/{skill} {m['text']}\n\n{about}" if skill else f"{about}\n\n{m['text']}".strip()
+            say = await asyncio.to_thread(content, say, files) if files else say
 
             async def message():
-                yield {"type": "user", "message": {"role": "user", "content": await asyncio.to_thread(content, say, files)}, "parent_tool_use_id": None}
-            await self.client.query(message() if files else say)
-            async for m in self.client.receive_response():
-                await self.forward(m)
+                yield {"type": "user", "uuid": m["id"], "message": {"role": "user", "content": say}, "parent_tool_use_id": None}
+            await self.client.query(message())
+            m["there"] = True
+
+    async def join(self, m):
+        try:
+            await self.write(m)
+        except Exception as e:
+            await self.send(t="error", text=str(e)[:600])
+            await self.take_back([m["id"]])
+
+    async def was_read(self, ids):
+        if read := [i for i in ids if self.unread.pop(i, None)]:
+            await self.send(t="read", ids=read)
+
+    async def take_back(self, ids):
+        """The user wants these messages back. One that Claude reads at this moment stays, and so does the one that the answer started with."""
+        ids = [i for i in ids if i != self.first]
+        back = [i for i in ids if i in self.unread and not self.unread[i].get("going")]
+        for i in back:
+            del self.unread[i]
+        if gone := [i for i in ids if i in self.unread]:
+            async with self.write_lock:
+                for i in gone:
+                    with contextlib.suppress(Exception):  # the SDK has no function of its own for this request
+                        if (await self.client._query._send_control_request({"subtype": "cancel_async_message", "message_uuid": i})).get("cancelled") and self.unread.pop(i, None):
+                            back.append(i)
+        if back:
+            await self.send(t="back", ids=back)
+        if self.between and not self.unread:
+            self.turn.cancel()  # it waits for an answer that does not come any more
+
+    def end_answer(self):
+        """From here on a message starts a new answer. Gives what Claude never read."""
+        left, self.unread, self.open, self.between = list(self.unread), {}, False, False
+        return left
+
+    async def run_turn(self, m):
+        """Everything that Claude says and does, until each message has its answer."""
+        left = x = None
+        try:
+            self.tasks.begin()
+            await self.write(m)
+            answer = self.client.receive_response()
+            while True:
+                async for x in answer:
+                    self.between = False
+                    await self.forward(x)
+                if not self.unread or not isinstance(x, ResultMessage):  # not: Claude Code has ended
+                    break
+                self.between = True  # Claude Code goes on by itself with what it kept
+                self.tasks.begin()
+                await self.send(t="next")
+                answer = self.client.receive_response()
+                try:
+                    x = await asyncio.wait_for(anext(answer), NEXT_WAIT)
+                    self.between = False
+                except (asyncio.TimeoutError, StopAsyncIteration):  # an older one does not say which messages it took into its answer
+                    await self.was_read([i for i, u in self.unread.items() if u.get("there")])
+                    break
+                await self.forward(x)
+            left = self.end_answer()
         except asyncio.CancelledError:
             raise
         except Exception as e:
+            left = self.end_answer()
             await self.disconnect()
             await self.send(t="error", text=str(e)[:600])
         finally:
-            try:
+            if left is None:
+                left = self.end_answer()
+            with contextlib.suppress(Exception):  # the pane was closed
+                if left:
+                    await self.send(t="back", ids=left)
                 await self.send(t="done", session=self.session_id)
-            except Exception:
-                pass  # the pane was closed
 
     async def forward(self, m):
+        await self.was_read((m.data.get("user_message_uuids") if isinstance(m, SystemMessage) else getattr(m, "user_message_uuids", None)) or [])
         if isinstance(m, StreamEvent):
             e = m.event
             if e.get("type") == "content_block_delta" and e["delta"].get("type") == "text_delta":
@@ -790,11 +889,16 @@ class Pane:
                 await self.send(t="block", kind=e["content_block"]["type"])
         elif isinstance(m, AssistantMessage):
             for b in m.content:
-                if isinstance(b, ToolUseBlock) and b.name != "AskUserQuestion":
+                if isinstance(b, ToolUseBlock) and b.name in tasks.TOOLS:
+                    self.tasks.ask(b.id, b.name, b.input)
+                elif isinstance(b, ToolUseBlock) and b.name != "AskUserQuestion":
                     await self.send(t="tool", id=b.id, name=b.name.removeprefix("mcp__xl__"), input=b.input)
         elif isinstance(m, UserMessage) and isinstance(m.content, list):
             for b in m.content:
-                if isinstance(b, ToolResultBlock):
+                if isinstance(b, ToolResultBlock) and b.tool_use_id in self.tasks.asked:
+                    if self.tasks.answer(b.tool_use_id, str(b.content), b.is_error):
+                        await self.send(t="tasks", items=self.tasks.view())
+                elif isinstance(b, ToolResultBlock):
                     await self.send(t="tool_end", id=b.tool_use_id, error=bool(b.is_error))
         elif isinstance(m, SystemMessage) and m.subtype == "init":
             self.session_id = m.data.get("session_id")
@@ -806,6 +910,7 @@ class Pane:
             await self.send(t="limit", used=r.utilization, resets=r.resets_at)
         elif isinstance(m, ResultMessage):
             self.session_id = m.session_id
+            await self.was_read([self.first])  # /compact and the like name no message
             if m.is_error and m.terminal_reason not in ("aborted_streaming", "aborted_tools"):
                 await self.send(t="error", text=m.result or "; ".join(m.errors or []) or m.subtype)
 
@@ -851,11 +956,12 @@ class Pane:
     on_remote = None  # (pane, manager) while a chat is on Remote Control
 
     async def stop(self):
+        await self.take_back(list(self.unread))  # first, or Claude Code would start with them
         for f, op, _ in list(self.waiting.values()):
             if op != "load_end" and not f.done():  # rows on their way into a table are finished, never left halfway
                 f.set_result({"ok": False, "error": STOPPED})
         self.end_queries("run")
-        if self.client and self.turn and not self.turn.done():
+        if self.client and self.open and (self.unread or not self.between):
             await self.client.interrupt()
 
 
@@ -936,21 +1042,34 @@ def history():
              "at": s.last_modified} for s in list_sessions(directory=str(HOME), limit=30)]
 
 
+def joined(session_id):
+    """Messages that were sent while Claude worked. Claude Code keeps them apart, and get_session_messages leaves them out:
+    here they are by the message that they came after."""
+    out, before = {}, None
+    for e in sessions._build_conversation_chain(sessions._parse_transcript_entries(sessions._read_session_file(session_id, str(HOME)) or "")):
+        a = e.get("attachment") or {}
+        if a.get("type") == "queued_command" and a.get("commandMode") == "prompt":
+            out.setdefault(before, []).append(a["prompt"])
+        elif sessions._is_visible_message(e):
+            before = e["uuid"]
+    return out
+
+
 def transcript(session_id):
-    out = []
-    for m in get_session_messages(session_id, directory=str(HOME)):
-        content = m.message.get("content")
+    out, late = [], joined(session_id)
+    for role, content in [x for m in get_session_messages(session_id, directory=str(HOME))
+                          for x in [(m.type, m.message.get("content")), *(("user", c) for c in late.get(m.uuid, []))]]:
         blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content or []
         text = "\n\n".join(b["text"] for b in blocks if b.get("type") == "text")
         files = []
-        if m.type == "user":
+        if role == "user":
             about = re.search(r"<excel_context>(.*?)</excel_context>", text, re.S)
             with contextlib.suppress(ValueError):
                 files = about and json.loads(about[1]).get("attachments") or []
             command = COMMAND.search(text)
             text = f"/{command[1].split(':')[-1].lstrip('/')} {CONTEXT.sub('', command[2])}" if command else CONTEXT.sub("", text) if CONTEXT.search(text) else ""
         if text.strip() or files:
-            out.append({"role": m.type, "text": text, "files": [{"name": f["name"], "id": "/".join(Path(f["path"]).parts[-2:])} for f in files]})
+            out.append({"role": role, "text": text, "files": [{"name": f["name"], "id": "/".join(Path(f["path"]).parts[-2:])} for f in files]})
     return out
 
 
@@ -979,6 +1098,24 @@ async def remote_tools(scope, receive, send):
 
 
 app.mount("/mcp", remote_tools)
+
+
+def idle():
+    return [p for p in PANES if p.client and not p.open and not p.connect_lock.locked()]
+
+
+async def watch():
+    """Tell the panes when the memory of this computer runs full, and that it is over. Goes on while one is open."""
+    global watching
+    try:
+        for n in itertools.count():
+            if not PANES:
+                break
+            if WATCH.look() or WATCH.level and n % 5 == 0:
+                await asyncio.gather(*(p.show_computer() for p in PANES))
+            await asyncio.sleep(computer.EVERY)
+    finally:
+        watching = None
 
 
 @app.get("/")
@@ -1029,6 +1166,9 @@ async def socket(ws: WebSocket):
     await ws.accept()
     pane = Pane(ws)
     PANES.add(pane)
+    global watching
+    if computer.HERE and not watching:
+        watching = asyncio.create_task(watch())
     held = (ROOT / "addin" / "x64" / "WebView2Loader.dll").open("rb")  # update.ps1 waits for this file. Excel holds it too, unless its .xll is a copy in another folder
     jobs = set()
 
@@ -1133,8 +1273,10 @@ async def socket(ws: WebSocket):
         elif t == "file_on":
             prefs.save(files_off=[n for n in prefs.load()["files_off"] if n != m["name"]] + ([] if m["on"] else [m["name"]]))
             await show_files()
-        elif t == "prompt" and (not pane.turn or pane.turn.done()):
-            pane.turn = start(pane.run_turn(m["text"], m.get("context") or {}, m.get("skill"), m.get("files")))
+        elif t == "prompt":
+            pane.hear(m, start)
+        elif t == "take_back":
+            start(pane.take_back([m["id"]]))
         elif t == "stop":
             await pane.stop()
         elif t == "stop_check":
@@ -1188,6 +1330,13 @@ async def socket(ws: WebSocket):
         elif t == "forget":
             prefs.forget(m["id"])
             await pane.send(t="prefs", prefs=prefs.load())
+        elif t == "computer":
+            start(pane.show_computer())
+        elif t == "close_idle":
+            closed = idle()
+            for p in closed:
+                await p.disconnect()  # ensure() opens the chat again with the next message
+            await pane.send(t="closed_idle", count=len(closed))
         elif t == "usage" and pane.client and (not pane.turn or pane.turn.done()):
             start(pane.usage())
         elif t == "remote":

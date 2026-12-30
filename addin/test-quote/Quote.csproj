@@ -1,0 +1,17 @@
+<!-- Opens the box of Quote.cs over a plain window, types in it and takes pictures. On Windows: dotnet run -c Release --project addin/test-quote -- <folder for the pictures> -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Log.cs;..\Quote.cs" />
+    <PackageReference Include="ExcelDna.Interop" Version="15.0.1" ExcludeAssets="all" GeneratePathProperty="true" />
+    <Reference Include="$(PkgExcelDna_Interop)\lib\net452\Microsoft.Office.Interop.Excel.dll" EmbedInteropTypes="true" />
+    <Reference Include="$(PkgExcelDna_Interop)\lib\net452\Office.dll" EmbedInteropTypes="true" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+</Project>

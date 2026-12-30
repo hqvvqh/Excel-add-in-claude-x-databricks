@@ -108,14 +108,15 @@ async def cases():
         said = []
 
         class Client:
-            async def query(self, text):
-                said.append(text)
+            async def query(self, messages):
+                said.extend([m["message"]["content"] async for m in messages])
 
             async def receive_response(self):
                 for x in ():
                     yield x
         sales.pane.client = Client()
-        await sales.pane.run_turn("hi", context)
+        sales.pane.hear({"text": "hi", "context": context}, asyncio.create_task)
+        await sales.pane.turn
         sales.pane.client = None
         return json.loads(said[0].split("<excel_context>\n")[1].split("\n</excel_context>")[0]).get("other_workbooks") if "<excel_context>" in said[0] else said[0]
     eq("the message says which others there are", await heard({"workbook": "Sales.xlsx"}), ["Budget 2027.xlsx"])

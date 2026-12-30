@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -31,7 +32,7 @@ namespace ClaudeXDatabricks
         readonly Focus focus;
         WebView2 web;
         bool opened, ready;
-        string then;  // what the page does as soon as it is there
+        readonly Queue<Action> then = new Queue<Action>();  // what the page hears as soon as it is there
 
         internal CustomTaskPane Task { get; set; }  // Excel's side of this pane: visible, width
 
@@ -146,7 +147,7 @@ namespace ClaudeXDatabricks
 
         void Hear(string message)
         {
-            if (message == "ready") { ready = true; if (then != null) { Tell(then); then = null; } }
+            if (message == "ready") { ready = true; while (then.Count > 0) then.Dequeue()(); }
             else if (message == "start") Open();  // the page lost the assistant
             else bridge.Receive(message);
         }
@@ -154,12 +155,14 @@ namespace ClaudeXDatabricks
         /// <summary>Tell the page that something happened in Excel.</summary>
         internal void Tell(string what) { if (ready) bridge.Tell(what); }
 
-        /// <summary>What the user chose on the ribbon or in the right-click menu: tell the page, as soon as it is there.</summary>
-        internal void Then(string what)
+        /// <summary>What the user chose on the ribbon, in the right-click menu or in the box at the cells: tell the page, as soon as it is there.</summary>
+        internal void Then(string what, Dictionary<string, object> more = null)
         {
-            if (ready) Tell(what); else then = what;
-            web?.Focus();
+            if (ready) bridge.Tell(what, more); else then.Enqueue(() => bridge.Tell(what, more));
         }
+
+        internal void ToPage() => web?.Focus();
+        internal void ToCells() => focus.ToCells((IntPtr)window);
 
         static void Outside(string address)
         {
@@ -207,6 +210,7 @@ namespace ClaudeXDatabricks
         [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref ThreadInfo info);
         [DllImport("user32.dll")] static extern bool IsChild(IntPtr parent, IntPtr child);
         [DllImport("user32.dll")] static extern IntPtr SetFocus(IntPtr window);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string title);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
         [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
         [DllImport("user32.dll")] static extern bool EnableWindow(IntPtr window, bool on);
@@ -243,6 +247,13 @@ namespace ClaudeXDatabricks
         {
             var i = new ThreadInfo { Size = Marshal.SizeOf(typeof(ThreadInfo)) };
             return GetGUIThreadInfo(GetCurrentThreadId(), ref i) ? i.Focus : IntPtr.Zero;
+        }
+
+        /// <summary>The keyboard goes back to the cells of this Excel window.</summary>
+        public void ToCells(IntPtr excel)
+        {
+            IntPtr cells = FindWindowEx(FindWindowEx(excel, IntPtr.Zero, "XLDESK", null), IntPtr.Zero, "EXCEL7", null);
+            if (cells != IntPtr.Zero) SetFocus(cells);
         }
 
         static string Kind(IntPtr w) { var name = new StringBuilder(32); GetClassName(w, name, name.Capacity); return name.ToString(); }

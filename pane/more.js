@@ -33,10 +33,9 @@ const Skills = (() => {
     const c = $('skill'); c.hidden = !skill; if (!skill) return;
     const x = btn('', 'icon', () => { skill = null; chip(); sync(); input.focus(); }); x.ariaLabel = `Remove skill ${skill.label}`; x.append(icon('x'));
     c.replaceChildren(el('b', '', '/' + skill.label), el('span', '', skill.text), x);
-    input.placeholder = 'Add details, or just send…';
   }
   function key(e) {
-    if (box.hidden) { if (e.key === 'Backspace' && skill && !input.value) { skill = null; chip(); sync(); showQuotes(); } return false; }
+    if (box.hidden) { if (e.key === 'Backspace' && skill && !input.value) { skill = null; chip(); sync(); } return false; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { at = (at + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % (hits.length || 1); mark(); }
     else if ((e.key === 'Enter' || e.key === 'Tab') && hits[at]) choose(hits[at]);
     else if (e.key === 'Escape') { if (to - from === input.value.length) input.value = ''; else left = from; box.hidden = true; sync(); }
@@ -108,6 +107,7 @@ const Settings = (() => {
     page.replaceChildren(el('div', 'data-head', el('h1', '', 'Settings'), x),
       row('Version', ...Update.row()),
       row('Databricks', Dbx.ready() ? `Connected: ${Dbx.where()}.` : 'Not connected. Auto tables and questions about your company’s data need it.', btn(Dbx.ready() ? 'Change connection' : 'Connect to Databricks', 'btn', () => Dbx.open(null, 'btn-settings'))),
+      Computer.section(),
       row('Instructions', 'Followed in every chat, in every workbook on this computer.', say, keep),
       row('Memory', 'Facts Claude keeps between chats. Say “remember that…” in Chat, or add one here.',
         ...prefs.memory.map(m => { const d = btn('', 'icon', () => send({ t: 'forget', id: m.id })); d.ariaLabel = `Delete: ${m.text}`; d.append(icon('x')); return el('div', 'fact', el('span', '', m.text, m.workbook ? el('small', '', `Only for ${m.workbook}`) : null), d); }),
@@ -124,7 +124,7 @@ const Settings = (() => {
   $('btn-settings').onclick = open;
   return { draw, close, open };
 })();
-function compact() { busy = true; sync(); working('Summarising the chat'); send({ t: 'prompt', text: '/compact', context: null }); }
+function compact() { busy = true; sync(); working('Summarising the chat'); inTurn(() => send({ t: 'prompt', text: '/compact', context: null })); }
 
 on.caps = m => { caps = m; showModels(); if (!$('settings').hidden) Settings.draw(); if (!$('skills').hidden) Skills.show(); };
 on.prefs = m => {

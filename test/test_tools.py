@@ -115,7 +115,7 @@ async def check():
     assert pane.client.options.max_buffer_size > 2 * main.FILE_MAX * 4 / 3, pane.client.options.max_buffer_size
 
     # an old chat: files come back with the message, and what is not from the user stays out
-    say = lambda kind, content: type("Message", (), {"type": kind, "message": {"content": content}})
+    say = lambda kind, content: type("Message", (), {"type": kind, "uuid": "", "message": {"content": content}})
     about = '<excel_context>{"attachments": [{"name": "a.png", "path": "C:\\\\x\\\\attachments\\\\ab12\\\\a.png"}]}</excel_context>'
     main.get_session_messages = lambda *a, **k: [say("user", [{"type": "image"}, {"type": "text", "text": about + "\n\nSee this"}]), say("user", about), say("assistant", [{"type": "text", "text": "Yes"}]),
                                                  say("user", [{"type": "tool_result", "content": "x"}]), say("user", "<excel_context>{}</excel_context>\n\nNext"), say("user", "Caveat: not the user")]

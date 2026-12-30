@@ -48,7 +48,8 @@ namespace ClaudeXDatabricks
         /// <summary>The page was loaded again: nobody waits for the old answers.</summary>
         public void Forget() { queue.Clear(); runs.Clear(); }
 
-        public void Tell(string what) => host.Post(Json.Write(new Dictionary<string, object> { ["event"] = what }));
+        /// <summary>An event for the page, with what it needs to know about it.</summary>
+        public void Tell(string what, Dictionary<string, object> more = null) => host.Post(Json.Write(new Dictionary<string, object>(more ?? new Dictionary<string, object>()) { ["event"] = what }));
 
         public void Receive(string json)
         {

@@ -188,6 +188,6 @@ const Mock = (() => {
   store(d, 7, 0, 'Below the table'); store(r, 0, 0, 'Total'); store(r, 0, 1, '=1/0');
   wb.tables.push({ name: 'tblSales', s: d, r: 0, c: 0, nr: 5, nc: 5 });
   wb.sel = { s: d, r: 0, c: 0, nr: 3, nc: 3 };
-  return { wb, webview, press: event => say({ event }) };  // press: 'quote', 'tables' or 'settings', as from the ribbon and the right-click menu
+  return { wb, webview, press: (event, more) => say({ event, ...more }) };  // press: 'tables' or 'settings', as from the menu of the ribbon button, or 'quote' with { sheet, areas, text, send }, as from the box at the cells
 })();
 window.chrome = { webview: Mock.webview };

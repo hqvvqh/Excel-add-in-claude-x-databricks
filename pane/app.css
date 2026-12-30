@@ -150,6 +150,33 @@ option::checkmark { display: none; }
 .month .name svg, .date svg { width: 15px; height: 15px; color: var(--slate-3); } .date { display: flex; align-items: center; justify-content: space-between; text-align: left; }
 .send { width: 32px; height: 32px; border: 0; border-radius: 10px; background: var(--clay); color: #fff; display: grid; place-items: center; flex: none; transition: background .15s; }
 .send:hover { background: #B25535; } .send:disabled { background: var(--oat-2); color: var(--slate-3); cursor: default; }
+.send.quiet { background: var(--paper); color: var(--slate); border: 1px solid var(--line); } .send.quiet:hover { background: var(--oat); }  /* Stop, while there is something to send */
+
+/* on top of the message box: the tasks of Claude, and the messages that it has not read yet (shelf.js) */
+#shelf { background: var(--oat); border: 1px solid var(--line); border-bottom: 0; border-radius: 14px 14px 0 0; margin: 0 8px; padding: 7px 8px 9px 12px; display: flex; flex-direction: column; max-height: min(44vh, 360px); overflow-y: auto; }
+.tasks > button { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 2px 4px 2px 0; text-align: left; border-radius: 6px; }
+.tasks b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tasks.open b, .tasks.done b { font-weight: 400; color: var(--slate-2); }
+.tasks button > span { color: var(--slate-3); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; } .tasks button > svg { width: 14px; height: 14px; color: var(--slate-3); transition: rotate .2s var(--ease); }
+#shelf .tasks button[aria-expanded=false] > svg:last-child, .tasks.done button[aria-expanded=true] > svg:last-child { rotate: 180deg; }  /* where the list goes: down to close it above the box, up to open it */
+.tasks .ring { width: 16px; height: 16px; stroke-width: 2.4; stroke-linecap: butt; } .ring circle { stroke: #D3CFC1; } .ring circle + circle { stroke: var(--clay); rotate: -90deg; transform-origin: center; transition: stroke-dasharray .4s var(--ease); } .ring.full circle + circle { stroke: var(--ok); }
+.tasks ol { list-style: none; margin: 5px 0 0; padding: 0; } .tasks li { display: flex; gap: 8px; padding: 3px 0; line-height: 1.5; color: var(--slate-2); } .tasks li > span:last-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tasks .mark { width: 16px; flex: none; text-align: center; font-size: 11px; line-height: 20px; color: var(--slate-3); } .tasks .mark svg { display: block; width: 16px; height: 16px; margin-top: 2px; color: var(--ok); } .tasks .mark .dot { display: block; margin: 6px 4px 0; }
+.tasks li.completed { color: var(--slate-3); } .tasks li.in_progress { color: var(--slate); font-weight: 600; }
+.tasks.done { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 7px 8px 7px 12px; }
+.waits { display: flex; flex-direction: column; gap: 8px; } .waits:not(:empty):not(:first-child) { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.wait { display: flex; align-items: flex-start; gap: 2px; } .wait > div { flex: 1; min-width: 0; margin-right: 4px; } .wait .icon { width: 26px; height: 26px; flex: none; } .wait .icon:hover { background: var(--oat-2); } .wait .icon svg { width: 15px; height: 15px; } .wait .icon:disabled { opacity: .4; }
+.wait p { white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.wait small { display: flex; align-items: flex-start; gap: 5px; margin-top: 2px; color: var(--slate-3); font-size: 12px; line-height: 1.5; } .wait small svg { width: 13px; height: 13px; margin-top: 3px; }
+.wait .ask, body:has(#log > .card) .wait .step { display: none; } body:has(#log > .card) .wait .ask { display: inline; }
+
+/* the memory of the computer runs full (computer.js) */
+#computer { margin: 0 max(12px, (100% - 728px) / 2) 10px; border-radius: 10px; padding: 7px 12px; display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.5; animation: rise .22s var(--ease); } #computer > svg { width: 16px; height: 16px; margin-top: 1px; } #computer > span { flex: 1; min-width: 0; }
+#computer.high { background: #FBF1DC; color: #6B4508; padding-right: 6px; } #computer.high .link { color: inherit; font-size: inherit; padding: 0; } #computer.high .icon { width: 24px; height: 24px; margin: -3px 0; color: inherit; flex: none; } #computer.high .icon:hover { background: #F3E3BF; } #computer.high .icon svg { width: 14px; height: 14px; }
+#computer.good { background: #EDF1E6; color: #3F562E; }
+#computer.full { background: var(--bad-soft); border: 1px solid #E3B4A9; border-radius: 12px; padding: 11px 12px; flex-wrap: wrap; color: #8E2F22; } #computer.full > svg { width: 18px; height: 18px; } #computer.full > div { flex: 1 0 calc(100% - 30px); } #computer.full > div:nth-child(2) { flex: 1 0 0; } #computer.full b { font-weight: 600; font-size: 13px; } #computer.full p { color: var(--slate-2); } #computer.full .btn { font-size: 13px; } #computer.full .btn:not(.main) { color: var(--slate); }
+.use { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--slate-2); } .use div { display: flex; justify-content: space-between; gap: 8px; } .use span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meter { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 8px; } .meter small { color: var(--slate-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+meter { grid-column: 1 / -1; width: 100%; height: 6px; border: 0; background: none; display: block; } meter::-webkit-meter-inner-element { display: block; } meter::-webkit-meter-bar { height: 6px; border: 0; border-radius: 3px; background: var(--oat-2); } meter::-webkit-meter-optimum-value { background: var(--ok); border-radius: 3px; } meter::-webkit-meter-suboptimum-value { background: #B7791F; border-radius: 3px; }
 
 /* setup, data, history */
 #setup { overflow: auto; }
@@ -176,11 +203,13 @@ option::checkmark { display: none; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* quotes */
-#quotes { display: flex; flex-direction: column; gap: 6px; } #quotes:not(:empty) { margin-bottom: 8px; }
-.quote { display: flex; align-items: flex-start; gap: 4px; border-left: 2px solid var(--clay); padding: 1px 0 1px 9px; }
-.quote > div { flex: 1; min-width: 0; } .quote .icon { width: 24px; height: 24px; } .quote .icon svg { width: 14px; height: 14px; }
-.quote span, blockquote span { display: block; color: var(--slate-3); font-size: 12px; line-height: 1.45; white-space: pre-line; max-height: 2.9em; overflow: hidden; }
-blockquote { margin: 0 0 6px; padding: 0 0 0 9px; border-left: 2px solid var(--clay); white-space: normal; }
+#quotes { display: flex; flex-direction: column; gap: 6px; max-height: 38vh; overflow-y: auto; } #quotes:not(:empty) { margin: 0 0 8px -4px; }
+.quote { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 4px; flex: none; background: var(--ivory); border: 1px solid var(--line); border-radius: 10px; padding: 5px 5px 7px 10px; } .quote:focus-within { border-color: #B9B5A7; }
+.quote .icon { width: 24px; height: 24px; grid-area: 1 / 2; } .quote .icon svg { width: 14px; height: 14px; }
+.quote textarea { grid-column: 1 / -1; min-height: 21px; max-height: 105px; margin-left: 26px; width: auto; field-sizing: content; }
+.place { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; } .place > i { width: 18px; height: 18px; border-radius: 50%; background: var(--clay); color: #fff; font: 600 11px/18px var(--sans); text-align: center; flex: none; }
+.place .ref { overflow: hidden; text-overflow: ellipsis; } .place span { flex: 1 1 0; min-width: 0; color: var(--slate-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.pair > div + div { padding-left: 26px; } .pair:not(:last-child) { margin-bottom: 8px; }
 
 /* auto tables */
 #run-all { width: 100%; min-height: 36px; margin: 4px 0 12px; } #run-what { display: block; margin: -7px 0 12px; text-align: center; color: var(--slate-3); font-size: 12px; } #auto-other:not(:empty) { margin-bottom: 12px; }

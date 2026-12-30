@@ -6,7 +6,7 @@ from pathlib import Path
 
 FILE = Path(__file__).resolve().parents[1] / "home" / "prefs.json"
 DEFAULT = {"model": None, "effort": None, "mode": "default", "edits": "ask", "connectors": False, "files": True, "files_off": [], "instructions": "", "memory": [],
-           "updates": True, "news_hidden": None, "update_failed": None}  # edits: "ask" before cells with data change, or "accept" what Undo can bring back; files: may Claude read the other open workbooks, and which ones not; install new versions without asking; the version whose message was closed; the one that did not work here
+           "updates": True, "news_hidden": None, "update_failed": None, "memory_full": True}  # edits: "ask" before cells with data change, or "accept" what Undo can bring back; files: may Claude read the other open workbooks, and which ones not; install new versions without asking; the version whose message was closed; the one that did not work here; say it when the memory of the computer runs full
 
 
 def load():

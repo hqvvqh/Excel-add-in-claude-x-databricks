@@ -7,7 +7,7 @@ const Excel = (() => {
   const post = m => host.postMessage(typeof m === 'string' ? m : JSON.stringify(m));
   host?.addEventListener('message', ({ data }) => {
     const m = JSON.parse(data);
-    if (m.event) return listeners[m.event]?.();
+    if (m.event) return listeners[m.event]?.(m);
     waiting.get(m.id)?.(m); waiting.delete(m.id);
   });
 

@@ -5,7 +5,7 @@ const icon = n => { const s = document.createElementNS('http://www.w3.org/2000/s
 const btn = (label, cls, fn) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = fn; return b; };
 const vn = n => Number(n).toLocaleString('en-GB');
 
-let ws, busy = false, session = null, selection = null, lastPrompt = '', lastFiles = [], allowTurn = false, viaRemote = 0, ready = null;  // null: not known yet
+let ws, busy = false, session = null, selection = null, last = null, allowTurn = false, viaRemote = 0, ready = null;  // null: not known yet
 const cards = new Set(), closeCards = () => { UI.halts++; for (const c of [...cards]) c(); };  // open approval / question cards; closed when the user stops
 
 function toast(text) { const t = $('toast'); t.textContent = text; t.style.bottom = $('data').hidden ? '' : '16px'; t.classList.add('on'); clearTimeout(t.timer); t.timer = setTimeout(() => t.classList.remove('on'), 2600); }
@@ -19,6 +19,7 @@ function connect() {
   ws.onmessage = e => { const m = JSON.parse(e.data); on[m.t]?.(m); };
   ws.onclose = () => {
     $('offline').hidden = Update.running();
+    putBack(Shelf.lost());
     if (busy) finish();
     for (const [, bad] of calls.values()) bad(new Error('The assistant was disconnected'));
     calls.clear();
@@ -46,7 +47,13 @@ const on = {
   tool: m => addStep(m),
   tool_end: m => { const li = stepItems.get(m.id); if (li && m.error) li.classList.add('bad'); working('Thinking'); },
   error: m => { working(null); showError(m.text); },
-  done: m => { session = m.session || session; finish(); },
+  read: m => {
+    for (const x of Shelf.read(m.ids)) { closeSteps(); reply = null; allowTurn = false; last = x; mine(x); working('Thinking'); }
+  },
+  back: m => putBack(Shelf.back(m.ids)),
+  next: () => { closeSteps(); reply = null; Shelf.end(); working('Thinking'); },  // one answer is complete, and the message that waited gets its own
+  done: m => { session = m.session || session; Shelf.waits() ? on.next() : finish(); },  // waits: sent just now, so it starts a new answer
+  tasks: m => Shelf.tasks(m.items),
   excel: async m => {
     let value;
     viaRemote += !!m.remote;  // approved in the Remote Control window or on the phone, so no second card here
@@ -91,8 +98,9 @@ function put(node) {
   $('empty').hidden = true; const stick = nearBottom(); log.append(node); if (stick) toBottom(true); return node;
 }
 function addMine(text, quotes = [], files = []) {
-  put(el('div', 'me', Attach.sent(files), ...quotes.map(q => el('blockquote', '', refLink(q.ref), el('span', '', q.preview || ''))), text));
+  put(el('div', 'me', Attach.sent(files), ...quotes.map((q, i) => el('div', 'pair', place(q, i), q.ask ? el('div', '', q.ask) : null)), quotes.length && text ? el('div', '', text) : text));
 }
+const mine = m => addMine(m.skill ? `/${m.skill.label} ${m.text}`.trim() : m.text, m.quotes, m.files);
 
 function newReply() { closeSteps(); reply = put(el('div', 'reply')); raw = ''; }
 function addText(t) {
@@ -215,7 +223,7 @@ function closeSteps() {
 function showError(t) {
   const box = el('div', 'oops', plain(t), ' ');
   if (/[Ss]ign in/.test(box.textContent)) box.append(btn('Sign in', 'link', () => { showSetup({ installed: true, loggedIn: false }); signIn(); }), ' ');
-  if (lastPrompt || lastFiles.length) box.append(btn('Retry', 'link', () => { box.remove(); Attach.put(lastFiles); submit(lastPrompt); }));
+  const again = last; if (again) box.append(btn('Retry', 'link', () => { if (!held()) { box.remove(); post(again); } }));
   put(box);
 }
 
@@ -332,55 +340,103 @@ function askQuestions(questions) {
 const input = $('input');
 function sync() {
   input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 160) + 'px';
-  const b = $('send');
-  b.disabled = !ready || (!busy && (Attach.loading() || !input.value.trim() && !skill && !Attach.any()));
-  b.ariaLabel = busy ? 'Stop' : 'Send';
-  b.querySelector('use').setAttribute('href', busy ? '#i-stop' : '#i-up');
+  const some = filled() || Attach.loading();
+  if (!busy && document.activeElement === $('stop')) input.focus();  // the button goes away
+  $('stop').hidden = !busy; $('stop').classList.toggle('quiet', some);
+  $('send').hidden = busy && !some; $('send').disabled = !ready || Attach.loading() || !some;
+  input.placeholder = skill ? 'Add details, or just send…' : quotes.length ? `Anything else${quotes.length > 1 ? ', for all of them' : ''}? (optional)` : busy ? 'Add something while Claude works…' : 'Ask a question or give a task…';
 }
+/* Is there something to send? A range alone is not: what should happen with it? */
+const filled = () => !!(input.value.trim() || skill || Attach.any() || quotes.some(q => q.ask.trim()));
 /* The user can drag the pane to any width: refit the message box and stay at the newest message */
 let atEnd = true;
 log.addEventListener('scroll', () => { atEnd = nearBottom(); });
 addEventListener('resize', () => { const end = atEnd; sync(); toBottom(end); });
 
-async function submit(text) {
-  if (busy || Attach.loading() || !text && !skill && !Attach.any()) return;
-  if (!$('remote').hidden) return toast('This chat is on Remote Control. Bring it back first');
-  if (Auto.isRunning()) return toast('Wait for the run to finish first');
-  busy = true; allowTurn = false; lastPrompt = text; reply = null;
-  const sent = quotes, use = skill, files = lastFiles = Attach.take(); quotes = []; skill = null; Skills.chip(); showQuotes();
-  addMine(use ? `/${use.label} ${text}`.trim() : text, sent, files); input.value = ''; sync(); working('Thinking'); toBottom(true);
+/* Send what is in the message box. While Claude works the message waits above the box, until the server says that Claude has read it */
+function submit(text) {
+  if (Attach.loading() || !text && !filled() || held()) return;
+  const m = { text, quotes: quotes.map(({ card, ...q }) => ({ ...q, ask: q.ask.trim() })), skill, files: Attach.take() };
+  quotes = []; skill = null; input.value = ''; Skills.chip(); showQuotes();
+  return post(m);
+}
+function held() {
+  const why = !$('remote').hidden ? 'This chat is on Remote Control. Bring it back first' : !busy && Auto.isRunning() ? 'Wait for the run to finish first' : '';
+  if (why) toast(why);
+  return !!why;
+}
+function post(m) {
+  m = { ...m, id: crypto.randomUUID() };
+  if (busy) Shelf.wait(m); else { busy = true; allowTurn = false; reply = null; last = m; mine(m); sync(); working('Thinking'); toBottom(true); }
+  return inTurn(() => deliver(m));
+}
+let queue = Promise.resolve();  // one message after the other, in the order in which they were sent
+const inTurn = job => queue = queue.then(job, job);
+async function deliver(m) {
   let context = {};
   try { context = await XL.context(); } catch (e) { context = { error: friendly(e) }; }
-  if (sent.length) context.quotes = sent.map(({ preview, ...q }) => q);
-  if (!send({ t: 'prompt', text, context, skill: use?.name, files: files.map(f => f.id) })) { showError('The message was not sent because the assistant is still starting.'); finish(); }
+  if (m.gone) return;
+  if (m.quotes.length) context.quotes = m.quotes.map(({ preview, ask, ...q }, i) => ({ number: i + 1, ...q }));
+  if (!send({ t: 'prompt', id: m.id, text: words(m), context, skill: m.skill?.name, files: m.files.map(f => f.id) })) { showError('The message was not sent because the assistant is still starting.'); finish(); }
+}
+/* Requests that belong to a range carry its number, and so do the ranges in the context */
+const words = ({ text, quotes }) => quotes.some(q => q.ask) ? [quotes.map((q, i) => `${i + 1}. ${q.ref}${q.ask ? `: ${q.ask}` : ' (no request of its own)'}`).join('\n'), text].filter(Boolean).join('\n\n') : text;
+/* Back into the message box, before what is there already: messages that Claude has not read */
+function putBack(list) {
+  if (!list.length) return;
+  input.value = [...list.map(m => m.text), input.value].filter(Boolean).join('\n');
+  quotes = [...list.flatMap(m => m.quotes.map(q => ({ ...q }))), ...quotes]; skill = list.find(m => m.skill)?.skill || skill;
+  Attach.put([...list.flatMap(m => m.files), ...Attach.take()]); Skills.chip(); showQuotes();
 }
 function finish() {
   busy = false; allowTurn = false;
   closeCards();
-  closeSteps(); reply = null; sync(); Auto.show();
+  closeSteps(); reply = null; Shelf.end(); sync(); Auto.show();
 }
 const stop = () => { closeCards(); send({ t: 'stop' }); working('Stopping'); };
-$('composer').onsubmit = e => { e.preventDefault(); busy ? stop() : submit(input.value.trim()); };
+$('stop').onclick = stop;
+$('composer').onsubmit = e => { e.preventDefault(); submit(input.value.trim()); };
 input.oninput = () => { sync(); Skills.show(); };
-input.onkeydown = e => { if (Skills.key(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy && ready) submit(input.value.trim()); } };
+input.onkeydown = e => { if (Skills.key(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (ready) submit(input.value.trim()); } };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.cal, select:open')) { if (!$('update').hidden) { if (!Update.running()) Update.close(); } else if (!$('connect').hidden) Dbx.close(); else if (!$('history').hidden) $('history').hidden = true; else if (!$('settings').hidden) Settings.close(); else if (!$('form').hidden) $('form').hidden = true; else if (busy) stop(); } });
 $('ctx').onclick = () => addQuote();
 
-/* Quote: attach the selected range to the next message (right-click menu, ribbon, Ctrl+Alt+Q, or the chip) */
+/* Quote: a range in the message, with its own request. From the box at the cells (addin/Quote.cs) with what was typed there: { sheet, areas, text, send }.
+   From the chip below: the selected cells, and the request is typed here */
 let quotes = [];
-async function addQuote() {
+async function addQuote(from) {
   tab('chat'); $('history').hidden = $('form').hidden = $('settings').hidden = $('connect').hidden = true;
-  const got = await XL.quoteSelection().catch(() => []);
-  for (const q of got) if (!quotes.some(x => x.ref === q.ref)) quotes.push(q);
-  if (!got.length) toast(selection?.chart ? 'Claude already sees the chart you selected' : 'Select a range of cells first');
-  showQuotes(); input.focus();
+  const got = await (from?.areas ? XL.quoteCells(from.sheet, from.areas) : XL.quoteSelection()).catch(() => []);
+  let ask = from?.text || '', at;
+  for (const q of got) {
+    const same = quotes.find(x => x.ref === q.ref && (!ask || !x.ask));
+    if (same) same.ask ||= ask; else quotes.push({ ...q, ask });
+    at ??= same || quotes.at(-1); if (same?.card) same.card.querySelector('textarea').value = same.ask;
+    ask = '';  // more areas at once: one request, with the first
+  }
+  if (!got.length && ask) input.value = [input.value, ask].filter(Boolean).join('\n');  // what was typed is never lost
+  if (!got.length) toast(from?.areas ? 'These cells are no longer in the workbook' : selection?.chart ? 'Claude already sees the chart you selected' : 'Select a range of cells first');
+  showQuotes();
+  if (from?.areas) { $('quotes').lastChild?.scrollIntoView({ block: 'nearest' }); if (from.send && got.length) submit(input.value.trim()); }  // the user is in the cells
+  else (at?.card.querySelector('textarea') || input).focus();
+}
+const place = (q, i) => { const n = el('i', '', String(i + 1)); n.ariaHidden = 'true'; return el('div', 'place', n, refLink(q.ref), el('span', '', (q.preview || '').replace(/\n/g, ' · '))); };
+function card(q) {
+  const x = btn('', 'icon', () => { quotes = quotes.filter(y => y !== q); showQuotes(); input.focus(); }), ask = el('textarea'); x.ariaLabel = `Remove ${q.ref}`; x.append(icon('x'));
+  ask.rows = 1; ask.value = q.ask; ask.placeholder = 'What should Claude do with these cells?'; ask.ariaLabel = `Request for ${q.ref}`;
+  ask.oninput = () => { q.ask = ask.value; sync(); };
+  ask.onkeydown = e => {  // Enter goes on to the next range without a request, and then to the message. Only there it sends
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+    e.preventDefault(); (quotes.find(y => y !== q && !y.ask.trim())?.card.querySelector('textarea') || input).focus();
+  };
+  return el('div', 'quote', el('div', ''), ask, x);
 }
 function showQuotes() {
-  $('quotes').replaceChildren(...quotes.map(q => {
-    const x = btn('', 'icon', () => { quotes = quotes.filter(y => y !== q); showQuotes(); input.focus(); }); x.ariaLabel = `Remove ${q.ref}`; x.append(icon('x'));
-    return el('div', 'quote', el('div', '', refLink(q.ref), el('span', '', q.preview)), x);
-  }));
-  if (quotes.length) input.placeholder = 'Ask about the quoted range…'; else input.placeholder = 'Ask a question or give a task…';
+  const at = document.activeElement;
+  quotes.forEach((q, i) => { q.card ||= card(q); q.card.firstChild.replaceChildren(place(q, i)); });
+  $('quotes').replaceChildren(...quotes.map(q => q.card));
+  if (at !== document.activeElement && at.isConnected) at.focus();  // still typing in one of them
+  sync();
 }
 
 function showSelection() {
@@ -407,6 +463,7 @@ function tab(name) {
   for (const t of ['chat', 'data', 'ranges']) $('tab-' + t).ariaSelected = String(t === name);
   $('data').hidden = name === 'chat'; $('chat').hidden = name !== 'chat' || ready === false; $('setup').hidden = name !== 'chat' || ready !== false;
   $('btn-new').hidden = $('btn-history').hidden = $('btn-settings').hidden = ready === false;
+  Computer.move(name);
   if (name !== 'chat') { Auto.show(name); Auto.look().catch(() => {}); }
 }
 /* From the ribbon: straight to Auto tables or Settings. When the pane has only just opened, this waits until the page knows whether Claude Code is ready */
@@ -428,7 +485,7 @@ function showHistory(items) {
     b.append(el('small', '', new Date(x.at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }))); return b;
   }) : [el('p', 'none', 'No chats yet.')]));
 }
-function clearLog() { for (const n of [...log.children]) if (n !== $('empty')) n.remove(); $('empty').hidden = false; reply = steps = null; lastPrompt = ''; lastFiles = []; stepItems.clear(); }
+function clearLog() { for (const n of [...log.children]) if (n !== $('empty')) n.remove(); $('empty').hidden = false; reply = steps = last = null; Shelf.clear(); stepItems.clear(); }
 $('btn-new').onclick = () => { if (busy) return toast('Stop the current request before starting a new chat'); clearLog(); session = null; send({ t: 'new' }); tab('chat'); showSelection(); input.focus(); };
 
 /* ---------- setup: Claude Code installed and signed in? ---------- */

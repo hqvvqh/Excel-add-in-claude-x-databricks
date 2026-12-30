@@ -81,9 +81,11 @@ const XL = (() => {
   const selection = () => run(async ctx => { const s = await selected(ctx); return { ...s, label: s.refs.join(', ') || s.chart || 'Nothing selected' }; });
 
   /* The selected areas with their content, to attach to a message */
-  const quoteSelection = () => run(async ctx => {
-    const s = await selected(ctx), out = [];
-    for (const ref of s.refs) {
+  const quoteSelection = () => run(async ctx => content(ctx, (await selected(ctx)).refs));
+  const quoteCells = (name, areas) => run(ctx => content(ctx, areas.map(a => quote(name) + '!' + bare(a))));
+  async function content(ctx, refs) {
+    const out = [];
+    for (const ref of refs) {
       const [name, a] = split(ref), ws = ctx.workbook.worksheets.getItem(name);
       let r = ws.getRange(a);
       const used = r.getUsedRangeOrNullObject(true);  // a whole column becomes its filled part
@@ -102,7 +104,7 @@ const XL = (() => {
       });
     }
     return out;
-  });
+  }
 
   const KIND = { months: 'month_table', list: 'list' };
   const context = () => run(async ctx => {
@@ -855,5 +857,5 @@ const XL = (() => {
 
   const kit = { ops, run, quiet, split, quote, bare, colName, sheet, range, snapshot, putBack, restore, dropSheet, sheetOrNew, refOf, asText, plain, isBlank, hex, UNDO_MAX,
     isF, keep, cmp, rowKey, wantsNumbers, withMerged, autoMap, newKey, inTurn, queue, loads, show, PERIOD, store, readSetup, saveJob, forget, setupOf, runOf, fillTable };  // for edit.js and ranges.js
-  return { kit, run: exec, start, file, unlink, context, selection, quoteSelection, go, goTable, store, readSetup, setupOf, saveJob, forget, saveParam, resolveFor, resolveDate, paramNames, listTables, tableOf, tableSample, plain, wantsNumbers, addColumns, autoMap, norm, newKey, DATES, colName };
+  return { kit, run: exec, start, file, unlink, context, selection, quoteSelection, quoteCells, go, goTable, store, readSetup, setupOf, saveJob, forget, saveParam, resolveFor, resolveDate, paramNames, listTables, tableOf, tableSample, plain, wantsNumbers, addColumns, autoMap, norm, newKey, DATES, colName };
 })();
