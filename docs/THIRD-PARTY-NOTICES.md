@@ -12,6 +12,13 @@ Claude x Databricks itself is under the [MIT licence](../LICENSE). It is built o
 | [Be Vietnam Pro](https://github.com/bettergui/BeVietnamPro) | The font of the pane, in `pane/fonts` | [SIL Open Font License 1.1](../pane/fonts/OFL.txt) |
 | The sign in the icon | The logo of Databricks, drawn after [Simple Icons](https://github.com/simple-icons/simple-icons) 16.41.0 | The drawing is CC0. The logo is a trademark of Databricks, Inc., and the MIT licence of this project does not cover it |
 
+## On the website
+
+| What | Used for | Licence |
+|---|---|---|
+| [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) | The font, in `docs/site` | SIL Open Font License 1.1, in `docs/site/OFL.txt` |
+| The logos of Excel, Claude and Databricks | Show what the add-in brings together. Drawn after [Simple Icons](https://github.com/simple-icons/simple-icons) 11.0.0 (Excel) and 16.41.0 | Trademarks of Microsoft, Anthropic and Databricks. The MIT licence of this project does not cover them |
+
 ## Downloaded by the installer
 
 These packages are not in the download. `Install` gets them from [PyPI](https://pypi.org), each with its own licence:
