@@ -325,6 +325,16 @@ With **Code mode** Claude does several steps in one go, and only reads the resul
 
 It is on at first. The switch is at the bottom of the list of models, below the message box. A chat that began without Code mode stays that way, so switch it on before you start a new chat. When it says **Needs Git for Windows**, install [Git for Windows](https://git-scm.com/downloads/win), or go on without: everything else works. Code mode is an experimental part of Claude Code, so switch it off if a chat behaves strangely.
 
+### Browser
+
+Claude can work on websites in your own browser: look something up, copy figures to your sheet, or fill in a form. It uses the websites where you are signed in, so you see everything happen in a tab of its own.
+
+1. Once: install the extension [Claude in Chrome](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) in Chrome or Edge. Sign in there with the same Claude account and organisation as here.
+2. Open the list of models below the message box and switch on **Browser**. It is for this chat only: a new chat starts without it.
+3. Ask for what you need. Claude asks before it uses a website. **Always allow** holds for that website, in this chat.
+
+Read what Claude wants to do before you allow a website where it can send, pay or change something. [Code mode](#code-mode) is off while the browser is on, and this chat goes on without it. The browser needs a Claude plan: it does not work with an Anthropic Console account.
+
 ### From your phone
 
 Click **Continue on my phone**, then open the Claude app and choose **Claude x Databricks**. Leave Excel and the pane open on your computer: the work happens there. Click **Bring it back here** when you are done. That chat then goes on without [Code mode](#code-mode); new chats have it.

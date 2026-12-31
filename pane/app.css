@@ -137,7 +137,7 @@ select::picker-icon { content: ""; width: 14px; height: 14px; flex: none; backgr
 option { display: flex; align-items: center; gap: 14px; padding: 7px 10px; border-radius: 8px; min-height: 0; cursor: pointer; } option small { color: var(--slate-3); font-size: 11.5px; margin-left: auto; white-space: nowrap; }
 option:hover, option:focus-visible { background: var(--oat); outline: none; } option:checked { background: var(--clay-soft); }
 option::checkmark { display: none; }
-.how .code-mode { display: flex; align-items: center; gap: 10px; position: sticky; bottom: -5px; } .code-mode:not(:hover, :focus-visible) { background: var(--paper); } .code-mode svg { width: 16px; height: 16px; flex: none; color: var(--slate-3); } .code-mode span { flex: 1; min-width: 0; } .code-mode small { display: block; margin: 0; white-space: normal; }
+.how optgroup { position: sticky; bottom: -5px; background: var(--paper); } .how .flip { display: flex; align-items: center; gap: 10px; } .flip svg { width: 16px; height: 16px; flex: none; color: var(--slate-3); } .flip span { flex: 1; min-width: 0; } .flip small { display: block; margin: 0; white-space: normal; }
 .switch { display: block; box-sizing: border-box; flex: none; width: 28px; height: 16px; border-radius: 8px; padding: 2px; background: #B9B5A7; } .switch::after { content: ""; display: block; width: 12px; height: 12px; border-radius: 50%; background: #fff; } .switch.on { background: var(--clay); } .switch.on::after { margin-left: auto; }
 
 /* calendars */

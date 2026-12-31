@@ -13,12 +13,16 @@
   is('the choices are shown', ['edits', 'model', 'effort'].map(i => $(i).querySelector('selectedcontent').innerText.trim()), ['Ask before edits', 'Default', 'Standard']);
   is('what is kept of the model', sent.filter(m => m.t === 'prefs').map(m => m.set), [{ effort: 'high' }, { model: 'small' }, { model: null }, { effort: null }]);
   // Code mode: the switch below the models, on at first
-  const line = () => { const o = $('model').querySelector('.code-mode'); return [o.ariaLabel, o.querySelector('small').textContent, $('model').value, $('model').querySelector('selectedcontent').innerText.trim(), $('toast').textContent]; }, about = 'Better with a lot of data', was = $('toast').textContent;
+  const line = () => { const o = $('model').querySelector('[value=code-mode]') || [...$('model').options].at(-1); return [o.ariaLabel, o.querySelector('small').textContent, $('model').value, $('model').querySelector('selectedcontent').innerText.trim(), $('toast').textContent]; }, about = 'Better with a lot of data', was = $('toast').textContent;
   is('Code mode is on', line(), ['Code mode: on', about, 'default', 'Default', was]);
   pick('model', 'code-mode'); is('off, and the model stays', line(), ['Code mode: off', about, 'default', 'Default', 'Code mode is off']);
   session = 's1'; pick('model', 'code-mode'); is('a chat that has begun', line().at(-1), 'Code mode starts with your next new chat'); session = null;
   on.code({ old: true }); is('this chat has none', line()[1], 'From your next new chat'); on.code({ why: 'Needs Git for Windows on this computer' }); is('why not', line().slice(0, 2), ['Code mode: off', 'Needs Git for Windows on this computer']);
   pick('model', 'code-mode'); is('off: no reason', line()[1], about); pick('model', 'code-mode'); on.code({}); is('on again', line(), ['Code mode: on', about, 'default', 'Default', 'Code mode is on']);
+  const web = () => { const o = [...$('model').options].at(-2); return [o.ariaLabel, o.querySelector('small').textContent]; };
+  is('no browser at first', web(), ['Browser: off', 'Work on websites in Chrome']); pick('model', 'browser'); is('the browser is on, without Code mode', [...web(), ...line()], ['Browser: on', 'On for this chat', 'Code mode: off', 'Off while the browser is on', 'default', 'Default', 'Claude can use your browser in this chat']);
+  pick('model', 'code-mode'); is('first the browser', line().at(-1), 'Switch the browser off first'); on.code({ browser: false }); is('a new chat has none', [web()[0], line()[0]], ['Browser: off', 'Code mode: on']);
+  is('the server knows', sent.filter(m => m.t === 'browser').map(m => m.on), [true]);
   is('Code mode is kept', sent.splice(0).filter(m => m.set && 'code' in m.set).map(m => m.set.code), [false, true, false, true]);
   is('asks at first', [names('edits'), $('edits').value], [['Ask before edits', 'Accept all edits', 'Plan first'], 'ask']); pick('edits', 'accept');
   is('what is kept', sent.filter(m => m.t === 'prefs').map(m => m.set), [{ edits: 'accept' }]);

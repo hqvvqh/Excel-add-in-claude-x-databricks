@@ -72,6 +72,7 @@ GO_ON = "<go_on>\nThe user's account reached its usage limit before you were don
 
 # Built-in tools of a chat. Reading skills is free; everything else here asks the user first (see Pane.gate)
 TOOLS = ["Skill", "Read", "Glob", "Grep", "AskUserQuestion", "Bash", "PowerShell", "Write", "Edit", "WebSearch", "WebFetch", "TaskStop", *tasks.TOOLS]
+LATER = "The user wants to see a plan before anything changes. Look at what you need, then call show_plan. This works after they have said yes."
 CHANGES = {"Bash", "PowerShell", "Write", "Edit"}  # those that can change something
 ATTACHED = HOME / "attachments"  # what the user put in a chat: one folder per file
 READ_ROOTS = [ATTACHED, *(p / "skills" for p in PLUGINS), *([TEAM / "claude-databricks" / "_kb"] if TEAM else []), USER_SKILLS, Path.home() / ".claude" / "plugins"]
@@ -105,6 +106,8 @@ PANES = set()    # one per Excel window
 OTHER_WAIT = 30  # seconds to wait for cells of another workbook
 USED_AGE = 300   # seconds before Claude is asked again how much of an account is used: it answers only so many of these questions
 CODE = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"  # only counts in the settings that Claude Code is started with, not in its environment
+WEB = "mcp__claude-in-chrome__"  # the tools of the extension Claude in Chrome
+WEB_LOOKS = {"tabs_context_mcp", "tabs_create_mcp", "tabs_close_mcp", "list_connected_browsers", "navigate", "read_page", "get_page_text", "find"}
 NEXT_WAIT = 20   # and for the answer to a message that Claude Code kept until the one before it was complete
 CLOSING = set()  # Claude Code processes on their way out
 BEHIND = set()   # what goes on when the pane that asked for it is closed
@@ -354,6 +357,7 @@ class Pane:
         self.tasks = tasks.Tasks()
         self.planning = False    # "Plan first": nothing is changed until the user has said yes to a plan, see gate()
         self.looks = set()       # the tools of this server that change nothing
+        self.browser = False     # may this chat use the browser of the user? Only until they go to another chat
 
     async def send(self, **msg):
         async with self.send_lock:
@@ -745,6 +749,8 @@ class Pane:
             if not answers or answers.get("ok") is False:
                 return PermissionResultDeny(message="The user closed the question without answering.")
             return PermissionResultAllow(updated_input={"questions": args["questions"], "answers": answers})
+        if name.startswith(WEB):
+            return await self.on_website(name, args, ctx)
         if self.rule(name, args) in self.allowed:
             return PermissionResultAllow()
         r = await self.ask("permit", **self.describe(name, args))
@@ -753,6 +759,16 @@ class Pane:
         if r.get("always"):
             self.allowed.add(self.rule(name, args))
         return PermissionResultAllow()
+
+    async def on_website(self, name, args, ctx):
+        """Claude Code knows on which website a step in the browser is, asks once for each, and keeps the answer until it is started again."""
+        site = next((r.rule_content for s in ctx.suggestions or [] for r in s.rules or [] if r.tool_name == "ClaudeInChromeDomain" and r.rule_content), None)
+        what = re.fullmatch(r"Allow Claude in Chrome to (.+?)\?", ctx.description or "", re.S)
+        card = self.describe(name, args) | {"title": f"Use {site} in your browser?" if site else "Use your browser?", "note": f"Claude wants to {what[1]}." if what else ""}
+        r = await self.ask("permit", **card | {"code": typed(args), "same": site or "this step"})
+        if not r or not r.get("allow"):
+            return PermissionResultDeny(message="The user said no. Ask what they want instead.")
+        return PermissionResultAllow(updated_permissions=ctx.suggestions if r.get("always") else None)
 
     @staticmethod
     def rule(name, args):
@@ -798,7 +814,9 @@ class Pane:
         def say(decision, reason=""):
             return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}}
         if self.planning and (name in CHANGES or name.startswith("mcp__xl__") and name.removeprefix("mcp__xl__") not in self.looks):
-            return say("deny", "The user wants to see a plan before anything changes. Look at what you need, then call show_plan. This works after they have said yes.")
+            return say("deny", LATER)
+        if self.planning and name.startswith(WEB) and name.removeprefix(WEB) not in WEB_LOOKS:
+            return say("deny", LATER)
         # REPL is the code of Code Mode: it reaches nothing by itself, and each tool that it calls comes by here too
         if name in ("Skill", "AskUserQuestion", "ToolSearch", "TaskStop", "REPL", *tasks.TOOLS) or name.startswith("mcp__xl__"):
             return {}
@@ -807,6 +825,10 @@ class Pane:
         checked = {k: v for k, v in args.items() if k not in ("content", "old_string", "new_string", "description")}
         if name not in ("WebSearch", "WebFetch") and any(SECRET.search(str(v)) for v in checked.values()):
             return say("deny", "This file holds sign-in data. It cannot be used from the Excel add-in.")
+        if name in (WEB + "tabs_context_mcp", WEB + "tabs_create_mcp"):  # a window or tab of its own. The user switched the browser on for this
+            return say("allow")
+        if name.startswith(WEB):
+            return {}  # Claude Code asks for each website, see on_website()
         if name in ("Write", "Edit") and (path.is_relative_to(ROOT) and not path.is_relative_to(HOME) or any(path.is_relative_to(p) for p in PROTECTED)):
             return say("deny", "This file controls the add-in or Claude itself. It cannot be changed from here.")
         if name in ("Read", "Glob", "Grep") and target and any(path.is_relative_to(r.resolve()) for r in READ_ROOTS) and ".." not in str(args.get("pattern", "")):
@@ -827,7 +849,8 @@ class Pane:
             tools=TOOLS, allowed_tools=["Skill", "TaskStop", *tasks.TOOLS] + [f"mcp__xl__{t.name}" for t in tools],
             mcp_servers={"xl": create_sdk_mcp_server("xl", tools=tools)}, strict_mcp_config=not p["connectors"],
             setting_sources=["user"], permission_mode=self.mode, skills="all",
-            settings=json.dumps({"enabledPlugins": PLUGINS_OFF, "env": {CODE: "1" if p["code"] else "0"}}),
+            settings=json.dumps({"enabledPlugins": PLUGINS_OFF, "env": {CODE: "1" if p["code"] and not self.browser else "0"}}),  # Anthropic does not support the two together
+            extra_args={"chrome" if self.browser else "no-chrome": None},
             plugins=[{"type": "local", "path": str(p)} for p in PLUGINS],
             can_use_tool=self.on_permission,
             hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[self.gate])]},
@@ -837,7 +860,7 @@ class Pane:
         await self.client.connect()
         behind(self.listen(self.client))
         self.session_id = resume
-        await self.send(t="code")
+        await self.send(t="code", browser=self.browser)
         await self.send(t="caps", **caps(await self.client.get_server_info() or {}))
         if accounts.old(self.account, USED_AGE):
             behind(self.first_look(self.client))
@@ -874,7 +897,7 @@ class Pane:
             if self.going_to is not mine:
                 return  # the user has already gone on to another chat
             await self.disconnect()
-            self.session_id, self.sent_brief, self.allowed, self.outputs, self.tasks = session, "", set(), set(), tasks.Tasks()
+            self.session_id, self.sent_brief, self.allowed, self.outputs, self.tasks, self.browser = session, "", set(), set(), tasks.Tasks(), False
         await self.warm()
 
     async def usage(self):
@@ -1188,6 +1211,13 @@ class Pane:
         self.end_queries("run")
         if self.client and self.open and (self.unread or not self.between):
             await self.client.interrupt()
+
+
+def typed(args):
+    """What a step in the browser types, runs, opens or uploads, for the card. A batch has several steps."""
+    steps = [a.get("input") or {} for a in args.get("actions") or [] if isinstance(a, dict)] or [args]
+    found = [v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for s in steps for k in ("url", "action_summary", "text", "value", "paths") if (v := s.get(k)) not in (None, "")]
+    return "\n".join(found)
 
 
 def without_code(said):
@@ -1608,6 +1638,9 @@ async def socket(ws: WebSocket):
                 await show_files()
             if not pane.remote:
                 start(pane.apply(old, new))
+        elif t == "browser":
+            pane.browser = bool(m["on"])
+            start(pane.restart())
         elif t == "remember":
             prefs.remember(m["text"])
             await pane.send(t="prefs", prefs=prefs.load())

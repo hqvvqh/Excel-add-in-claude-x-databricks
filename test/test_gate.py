@@ -26,6 +26,7 @@ CASES = [
     ("Read", {"file_path": str(H / "Desktop" / "a.xlsx")}, "ask"), ("Read", {"file_path": "../server/main.py"}, "ask"),
     ("Glob", {"pattern": "../../**", "path": str(main.USER_SKILLS)}, "ask"),
     ("Bash", {"command": "python --version"}, "ask"), ("PowerShell", {"command": "dir"}, "ask"),
+    (main.WEB + "tabs_create_mcp", {}, "allow"), (main.WEB + "navigate", {"url": "https://example.com"}, None), (main.WEB + "file_upload", {"paths": ["C:/x/.env"]}, "deny"),
     ("WebFetch", {"url": "https://example.com"}, "ask"), ("mcp__flow__flow_status", {}, "ask"),
     ("Bash", {"command": "cat ../x/.env"}, "deny"), ("Bash", {"command": "type a\\token_cache.json"}, "deny"),
     ("Read", {"file_path": "C:/x/.env"}, "deny"), ("Read", {"file_path": "C:/x/.credentials.json"}, "deny"), ("Read", {"file_path": "C:/x/.tool/my_session.bin"}, "deny"), ("Read", {"file_path": "C:/x/cookies.sqlite"}, "deny"),
@@ -62,7 +63,7 @@ async def go():
         bad += 1
         print("BAD approval card", [len(s) for s in shown])
     pane.planning = True  # Plan first: only look until the user has said yes
-    for name, args, want in [("mcp__xl__excel_read", {}, None), ("mcp__xl__memory_save", {}, None), ("mcp__xl__excel_write", {}, "deny"), ("Bash", {"command": "dir"}, "deny"), ("Write", {"file_path": "note.md"}, "deny"), ("WebSearch", {"query": "x"}, "ask"), ("Skill", {"skill": "x"}, None)]:
+    for name, args, want in [("mcp__xl__excel_read", {}, None), ("mcp__xl__memory_save", {}, None), ("mcp__xl__excel_write", {}, "deny"), ("Bash", {"command": "dir"}, "deny"), ("Write", {"file_path": "note.md"}, "deny"), ("WebSearch", {"query": "x"}, "ask"), ("Skill", {"skill": "x"}, None), (main.WEB + "read_page", {}, None), (main.WEB + "form_input", {}, "deny"), (main.WEB + "computer", {"action": "screenshot"}, "deny")]:
         got = (await pane.gate({"tool_name": name, "tool_input": args}, None, None)).get("hookSpecificOutput", {}).get("permissionDecision")
         if got != want and (pane.mode, want) != ("auto", "ask"):
             bad += 1
