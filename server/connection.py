@@ -264,6 +264,16 @@ def open_sql():
                        credentials_provider=lambda: lambda: {"Authorization": f"Bearer {token()}"})
 
 
+def renew_team():
+    """The sign-in of the team's helper, which scripts and skills use too. Opens the browser only when it has ended, also when the add-in itself is connected in another way."""
+    conn = _open_team()
+    try:
+        with conn.cursor() as c:
+            c.execute("SELECT 1")
+    finally:
+        conn.close()
+
+
 def _open_team():
     folder = str(TEAM / "claude-databricks" / "_connection")
     if folder not in sys.path:

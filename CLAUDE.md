@@ -55,7 +55,7 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 
 ## Databricks and chats
 - Two ways to connect, both in `connection.py`. SSO: OAuth with PKCE in the browser, through the public app `databricks-sql-python` that every Databricks account has; it allows only the ports 8020 to 8024. Directly: an access token. With the scope BI Tools it may only run queries, so any 403 on the list of warehouses means "paste the HTTP path", except when Databricks calls the token itself wrong: that is in the header `WWW-Authenticate`, not in the text (`WRONG_TOKEN`). What the user chose is in `home/databricks.bin`, encrypted by Windows for this user.
-- A third one appears only when a folder above the add-in holds `claude-databricks/_connection/db_connection.py` with `get_connection()`: a team can share a ready-made connection, and with it its plugins and notes. See docs/en/for-it.md.
+- A third one appears only when a folder above the add-in holds `claude-databricks/_connection/db_connection.py` with `get_connection()`: a team can share a ready-made connection, and with it its plugins and notes. See docs/en/for-it.md. Scripts use its sign-in too: `databricks_script_sign_in` renews it, because Claude may not touch that file.
 - `connection.token()` runs before every query: an error inside the connector's own token call would lose its text. Tokens are renewed 2 minutes before their end, because the connector keeps one until 1 minute before.
 - A connection whose sign-in has ended fails for ever: `Databricks.query` drops all idle ones and tries once more.
 - The form checks a query with `DESCRIBE QUERY` (about 1 s, nothing runs), then loads 5 rows as examples.
