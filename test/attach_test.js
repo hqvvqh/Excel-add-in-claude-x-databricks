@@ -11,8 +11,17 @@
   is('efforts of the model', [names('effort'), $('effort').hidden, $('effort').value], [['Standard', 'Low', 'High', 'Maximum'], false, '']);
   pick('effort', 'high'); pick('model', 'small'); is('a model without efforts', $('effort').hidden); pick('model', 'default'); is('the effort comes back', [$('effort').hidden, $('effort').value], [false, 'high']); pick('effort', '');
   is('the choices are shown', ['edits', 'model', 'effort'].map(i => $(i).querySelector('selectedcontent').innerText.trim()), ['Ask before edits', 'Default', 'Standard']);
+  is('what is kept of the model', sent.filter(m => m.t === 'prefs').map(m => m.set), [{ effort: 'high' }, { model: 'small' }, { model: null }, { effort: null }]);
+  // Code mode: the switch below the models, on at first
+  const line = () => { const o = $('model').querySelector('.code-mode'); return [o.ariaLabel, o.querySelector('small').textContent, $('model').value, $('model').querySelector('selectedcontent').innerText.trim(), $('toast').textContent]; }, about = 'Better with a lot of data', was = $('toast').textContent;
+  is('Code mode is on', line(), ['Code mode: on', about, 'default', 'Default', was]);
+  pick('model', 'code-mode'); is('off, and the model stays', line(), ['Code mode: off', about, 'default', 'Default', 'Code mode is off']);
+  session = 's1'; pick('model', 'code-mode'); is('a chat that has begun', line().at(-1), 'Code mode starts with your next new chat'); session = null;
+  on.code({ old: true }); is('this chat has none', line()[1], 'From your next new chat'); on.code({ why: 'Needs Git for Windows on this computer' }); is('why not', line().slice(0, 2), ['Code mode: off', 'Needs Git for Windows on this computer']);
+  pick('model', 'code-mode'); is('off: no reason', line()[1], about); pick('model', 'code-mode'); on.code({}); is('on again', line(), ['Code mode: on', about, 'default', 'Default', 'Code mode is on']);
+  is('Code mode is kept', sent.splice(0).filter(m => m.set && 'code' in m.set).map(m => m.set.code), [false, true, false, true]);
   is('asks at first', [names('edits'), $('edits').value], [['Ask before edits', 'Accept all edits', 'Plan first'], 'ask']); pick('edits', 'accept');
-  is('what is kept', sent.filter(m => m.t === 'prefs').map(m => m.set), [{ effort: 'high' }, { model: 'small' }, { model: null }, { effort: null }, { edits: 'accept' }]);
+  is('what is kept', sent.filter(m => m.t === 'prefs').map(m => m.set), [{ edits: 'accept' }]);
   const card = () => document.querySelector('#log .card'), ask = async safe => { const a = UI.approve({ title: 'Overwrite?', safe }); await nap(10); const c = !!card(); [...cards].forEach(x => x()); return [c, await a]; };
   is('outside a turn it still asks', await ask(true), [true, false]); busy = true;
   is('accept all: no card when Undo can bring it back', await ask(true), [false, true]); is('accept all: a card for what is gone for good', await ask(false), [true, false]);

@@ -69,12 +69,24 @@ function showModels() {
   const current = list.length > 7 ? 6 : list.length;  // current models first; older ones below the line, by name only
   const opts = list.map((m, i) => { const note = m.note.split(' · ')[0], o = el('option', '', el('span', '', m.name.replace(' (recommended)', '')), i < current && note ? el('small', '', m.value === 'default' ? `Recommended, now ${note}` : note) : null); o.value = m.value; return o; });
   if (current < list.length) opts.splice(current, 0, el('hr'));
+  opts.push(el('hr'), codeSwitch());
   fill(s, opts, list.some(m => m.value === now) ? now : 'default');
   const efforts = list.find(m => m.value === s.value)?.efforts || []; $('effort').hidden = !efforts.length;  // not every model has them
   fill($('effort'), [['', 'Standard', 'What fits most work'], ...efforts.map(e => [e, ...(EFFORT[e] || [e, ''])])].map(([v, name, note]) => choice(v, note, el('span', '', name))), efforts.includes(prefs?.effort) ? prefs.effort : '');
   fill($('edits'), [choice('ask', 'You see old and new values first', el('span', '', icon('hand'), el('i', '', 'Ask', el('i', '', ' before edits')))), choice('accept', 'Only asks about what Undo cannot bring back', el('span', '', icon('fast'), el('i', '', 'Accept all', el('i', '', ' edits')))),
     choice('plan', 'Claude looks, then shows what it wants to do. Nothing changes before you press Start', el('span', '', icon('list'), el('i', '', 'Plan first')))], prefs?.edits || 'ask');
 }
+/* Code Mode: a switch as the last line of the list of models. A chat that began without it stays that way */
+const CODE = 'code-mode'; let code = {};  // of this chat. why: it does not work here, old: it began without
+function codeSwitch() {
+  const lit = prefs?.code && !code.why, o = el('option', 'code-mode', icon('code'), el('span', '', 'Code mode', el('small', '', prefs?.code && (code.why || code.old && 'From your next new chat') || 'Better with a lot of data')), el('i', lit ? 'switch on' : 'switch'));
+  o.value = CODE; o.ariaLabel = `Code mode: ${lit ? 'on' : 'off'}`; return o;
+}
+function switchCode() {
+  setPrefs({ code: !prefs.code }); showModels();
+  toast(!prefs.code ? 'Code mode is off' : session || busy ? 'Code mode starts with your next new chat' : 'Code mode is on');
+}
+on.code = m => { code = m; showModels(); };
 const choice = (value, note, name) => { const o = el('option', '', name, note ? el('small', '', note) : null); o.value = value; return o; };
 function fill(s, opts, value) {
   s.querySelectorAll('option, hr').forEach(o => o.remove());
@@ -82,7 +94,7 @@ function fill(s, opts, value) {
   s.append(...opts); s.value = value;
 }
 const setPrefs = set => { Object.assign(prefs, set); send({ t: 'prefs', set }); };
-$('model').onchange = e => { setPrefs({ model: e.target.value === 'default' ? null : e.target.value }); showModels(); };
+$('model').onchange = e => { if (e.target.value === CODE) return switchCode(); setPrefs({ model: e.target.value === 'default' ? null : e.target.value }); showModels(); };
 $('effort').onchange = e => setPrefs({ effort: e.target.value || null });
 $('edits').onchange = e => setPrefs({ edits: e.target.value });
 

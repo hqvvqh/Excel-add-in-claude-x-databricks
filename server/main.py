@@ -104,6 +104,7 @@ warehouse = db.Databricks()
 PANES = set()    # one per Excel window
 OTHER_WAIT = 30  # seconds to wait for cells of another workbook
 USED_AGE = 300   # seconds before Claude is asked again how much of an account is used: it answers only so many of these questions
+CODE = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"  # only counts in the settings that Claude Code is started with, not in its environment
 NEXT_WAIT = 20   # and for the answer to a message that Claude Code kept until the one before it was complete
 CLOSING = set()  # Claude Code processes on their way out
 BEHIND = set()   # what goes on when the pane that asked for it is closed
@@ -798,7 +799,8 @@ class Pane:
             return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}}
         if self.planning and (name in CHANGES or name.startswith("mcp__xl__") and name.removeprefix("mcp__xl__") not in self.looks):
             return say("deny", "The user wants to see a plan before anything changes. Look at what you need, then call show_plan. This works after they have said yes.")
-        if name in ("Skill", "AskUserQuestion", "ToolSearch", "TaskStop", *tasks.TOOLS) or name.startswith("mcp__xl__"):
+        # REPL is the code of Code Mode: it reaches nothing by itself, and each tool that it calls comes by here too
+        if name in ("Skill", "AskUserQuestion", "ToolSearch", "TaskStop", "REPL", *tasks.TOOLS) or name.startswith("mcp__xl__"):
             return {}
         target = args.get("file_path") or args.get("path")
         path = (HOME / target).resolve() if target else HOME
@@ -825,7 +827,7 @@ class Pane:
             tools=TOOLS, allowed_tools=["Skill", "TaskStop", *tasks.TOOLS] + [f"mcp__xl__{t.name}" for t in tools],
             mcp_servers={"xl": create_sdk_mcp_server("xl", tools=tools)}, strict_mcp_config=not p["connectors"],
             setting_sources=["user"], permission_mode=self.mode, skills="all",
-            settings=json.dumps({"enabledPlugins": PLUGINS_OFF}),
+            settings=json.dumps({"enabledPlugins": PLUGINS_OFF, "env": {CODE: "1" if p["code"] else "0"}}),
             plugins=[{"type": "local", "path": str(p)} for p in PLUGINS],
             can_use_tool=self.on_permission,
             hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[self.gate])]},
@@ -835,6 +837,7 @@ class Pane:
         await self.client.connect()
         behind(self.listen(self.client))
         self.session_id = resume
+        await self.send(t="code")
         await self.send(t="caps", **caps(await self.client.get_server_info() or {}))
         if accounts.old(self.account, USED_AGE):
             behind(self.first_look(self.client))
@@ -888,7 +891,8 @@ class Pane:
                 await self.client.set_model(new["model"])
             if new["mode"] != old["mode"]:
                 await self.client.set_permission_mode(new["mode"])
-        if (new["effort"], new["connectors"]) != (old["effort"], old["connectors"]):  # fixed when Claude Code starts
+        code = new["code"] != old["code"] and not (new["code"] and self.session_id)  # a chat that began without Code Mode never gets it
+        if code or (new["effort"], new["connectors"]) != (old["effort"], old["connectors"]):  # fixed when Claude Code starts
             await self.restart()
 
     async def restart(self):
@@ -1088,6 +1092,8 @@ class Pane:
                     await self.send(t="tool_end", id=b.tool_use_id, error=bool(b.is_error))
         elif isinstance(m, SystemMessage) and m.subtype == "init":
             self.session_id = m.data.get("session_id")
+        elif isinstance(m, SystemMessage) and m.subtype == "notification" and m.data.get("key") == "code-mode-opt-in":  # this chat does not use Code Mode
+            await self.send(t="code", **without_code(m.data))
         elif isinstance(m, SystemMessage) and m.subtype == "compact_boundary":
             self.sent_brief = ""  # the summary may have dropped the instructions: send them again
             await self.send(t="notice", text="The earlier part of this chat was summarised to make room.")
@@ -1153,7 +1159,7 @@ class Pane:
                        "--mcp-config", str(config), "--strict-mcp-config", "--tools", "Skill,Read,Glob,Grep,AskUserQuestion",
                        "--allowedTools", ",".join(["Skill", *free]), "--system-prompt", prompt,
                        *(x for p in PLUGINS for x in ("--plugin-dir", str(p))),
-                       "--settings", json.dumps({"enabledPlugins": PLUGINS_OFF, "permissions": {"deny": deny}})]
+                       "--settings", json.dumps({"enabledPlugins": PLUGINS_OFF, "permissions": {"deny": deny}, "env": {CODE: "0"}})]  # Remote Control does not work with Code Mode: the chat goes on without it
             manager = StreamableHTTPSessionManager(app=create_sdk_mcp_server("xl", tools=tools)["instance"], stateless=True, json_response=True)
             async with manager.run():
                 self.remote = await asyncio.to_thread(subprocess.Popen, command, cwd=HOME, env=os.environ | accounts.env(self.account), creationflags=NEW_CONSOLE)
@@ -1182,6 +1188,15 @@ class Pane:
         self.end_queries("run")
         if self.client and self.open and (self.unread or not self.between):
             await self.client.interrupt()
+
+
+def without_code(said):
+    """Why a chat does not use Code Mode, in a few words for the menu. Claude Code says: "Code Mode (experimental) isn't available: for now ... Starting with ..." """
+    why = said.get("code_mode_refusal")
+    if not why:
+        return {"old": True}  # it began without
+    text = re.search(r"available: (?:for now )?(.+?)\.(?:\s|$)", said.get("text") or "")
+    return {"why": "Needs Git for Windows on this computer" if why == "no_bash" else f"Not available: {text[1]}" if text else "Not available in this version of Claude Code"}
 
 
 def caps(info):
