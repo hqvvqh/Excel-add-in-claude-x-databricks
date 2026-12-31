@@ -325,6 +325,16 @@ Với **Code mode**, Claude làm nhiều bước trong một lượt và chỉ �
 
 Lúc đầu Code mode được bật sẵn. Công tắc nằm ở cuối danh sách mô hình, dưới ô nhập. Chat đã bắt đầu mà không có Code mode thì sẽ giữ nguyên như vậy, nên hãy bật trước khi mở chat mới. Nếu thấy **Needs Git for Windows** (cần Git for Windows), hãy cài [Git for Windows](https://git-scm.com/downloads/win), hoặc cứ dùng tiếp: mọi thứ khác vẫn chạy bình thường. Code mode là tính năng thử nghiệm của Claude Code, nên hãy tắt nó nếu chat có gì bất thường.
 
+### Browser
+
+Claude có thể làm việc trên các trang web bằng chính trình duyệt của bạn: tra thông tin, chép số vào sheet hoặc điền biểu mẫu. Claude dùng được cả những trang bạn đã đăng nhập, và bạn thấy mọi thao tác trong một tab riêng.
+
+1. Chỉ một lần: cài tiện ích [Claude in Chrome](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) trong Chrome hoặc Edge. Đăng nhập ở đó bằng đúng tài khoản và tổ chức Claude đang dùng ở đây.
+2. Mở danh sách mô hình dưới ô nhập và bật **Browser**. Công tắc này chỉ áp dụng cho chat đang mở: chat mới sẽ bắt đầu mà không có trình duyệt.
+3. Nói việc bạn cần. Claude hỏi trước khi dùng một trang web. **Always allow** (luôn cho phép) có hiệu lực với trang đó, trong chat này.
+
+Hãy đọc kỹ Claude muốn làm gì trước khi cho phép một trang mà ở đó có thể gửi, thanh toán hoặc thay đổi dữ liệu. [Code mode](#code-mode) tắt khi trình duyệt đang bật, và chat này sẽ tiếp tục mà không có nó. Tính năng này cần một gói Claude, tài khoản Anthropic Console không dùng được.
+
 ### Tiếp tục trên điện thoại
 
 Bấm **Continue on my phone**, rồi mở ứng dụng Claude và chọn **Claude x Databricks**. Cứ để Excel và khung chat mở trên máy tính, vì công việc chạy ở đó. Xong thì bấm **Bring it back here**. Chat đó sẽ tiếp tục mà không có [Code mode](#code-mode), còn chat mới thì vẫn có.

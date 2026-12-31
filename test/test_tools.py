@@ -128,6 +128,30 @@ async def check():
         pane.session_id, used[:] = chat, []
         await pane.apply(old, new)
         assert bool(used) == again, (chat, old["code"], new["code"], used)
+    # the browser: without Code Mode, and only in this chat
+    main.prefs.load, chrome = (lambda: dict(on)), lambda: (code(), pane.client.options.extra_args)
+    await pane.connect()
+    assert chrome() == ("1", {"no-chrome": None}), chrome()
+    pane.browser = True
+    await pane.connect()
+    assert chrome() == ("0", {"chrome": None}), chrome()
+    await pane.switch("s2")
+    assert not pane.browser
+    from claude_agent_sdk.types import PermissionRuleValue, PermissionUpdate, ToolPermissionContext
+    site = [PermissionUpdate(type="addRules", rules=[PermissionRuleValue("ClaudeInChromeDomain", "example.com")], behavior="allow", destination="session")]
+    ctx = ToolPermissionContext(suggestions=site, description="Allow Claude in Chrome to click and type on example.com?")
+    batch = {"actions": [{"name": "navigate", "input": {"url": "https://example.com", "tabId": 1}}, {"name": "computer", "input": {"action": "type", "text": "42"}}]}
+    seen, real_ask = [], pane.ask
+    for answer, want in (({"allow": True}, (True, None)), ({"allow": True, "always": True}, (True, site)), ({"allow": False}, (False, None)), (None, (False, None))):
+        async def ask(t, **m):
+            seen.append(m)
+            return answer
+        pane.ask = ask
+        r = await pane.on_permission(main.WEB + "browser_batch", batch, ctx)
+        assert (r.behavior == "allow", getattr(r, "updated_permissions", None)) == want, r
+    assert seen[0] == {"title": "Use example.com in your browser?", "note": "Claude wants to click and type on example.com.", "code": "https://example.com\n42", "yes": "Allow", "same": "example.com"}, seen[0]
+    pane.ask = real_ask
+
     pane.session_id, main.prefs.load, told = None, prefs, []
 
     async def tell(**m):

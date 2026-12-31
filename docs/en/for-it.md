@@ -50,6 +50,7 @@ You want to check each version first? Put a file `home\prefs.json` with the text
 | For | Address |
 |---|---|
 | Claude Code | `api.anthropic.com`, `claude.ai`, `claude.com`, `platform.claude.com`, `downloads.claude.ai`. The [full list](https://code.claude.com/docs/en/network-config#network-access-requirements) of Anthropic is longer, for example for single sign-on |
+| The browser, when a user switches it on | `bridge.claudeusercontent.com` |
 | Databricks | Your workspace, for example `adb-1234567890123456.7.azuredatabricks.net`, port 443 |
 | New versions of the add-in | `github.com`, `release-assets.githubusercontent.com` |
 | While installing and updating | `pypi.org`, `files.pythonhosted.org`. If Python is missing also `www.python.org` and `cdn.winget.microsoft.com` |

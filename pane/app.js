@@ -204,6 +204,10 @@ const LABEL = {
   Bash: i => i.description || 'Running a command', PowerShell: i => i.description || 'Running a command', TaskStop: () => 'Stopping the work in the background', Write: i => `Saving ${file(i)}`, Edit: i => `Changing ${file(i)}`,
   WebSearch: i => `Searching the web for “${i.query}”`, WebFetch: () => 'Reading a web page', memory_save: () => 'Remembering this', memory_remove: () => 'Forgetting this',
 };
+const webStep = i => {  // a step in the browser, or several at once
+  const url = [i, ...(i.actions || []).map(a => a.input || {})].find(x => x.url)?.url;
+  return url ? `Opening ${URL.parse(url)?.host || URL.parse('https://' + url)?.host || url}` : 'Working in the browser';
+};
 const file = i => String(i.file_path || 'a file').split(/[\\/]/).pop();
 /* Every step shows how long it takes, unless it is brief */
 const BRIEF = 3000, minutes = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
@@ -219,8 +223,8 @@ function working(label, from = Date.now()) {
   steps.querySelector('summary span:last-of-type').textContent = label + '…';
 }
 function addStep(m) {
-  if (m.name === 'ToolSearch') return;
-  const label = (LABEL[m.name] || (() => `Using ${m.name.replace(/^mcp__/, '').replace(/__/g, ': ').replace(/_/g, ' ')}`))(m.input);
+  if (m.name === 'ToolSearch' || m.name === 'Skill' && m.input.skill === 'claude-in-chrome') return;
+  const label = (LABEL[m.name] || m.name.startsWith('mcp__claude-in-chrome__') && webStep || (() => `Using ${m.name.replace(/^mcp__/, '').replace(/__/g, ': ').replace(/_/g, ' ')}`))(m.input);
   reply = null;
   working(label);
   const li = el('li', '', label); li.label = label; li.runs = true; steps.from = li.from = Date.now(); showTime();
