@@ -7,7 +7,7 @@
 **Spend your time on the analysis, not on copying data.**<br>
 Update your Excel reports from Databricks in one click, then ask Claude about them in the same pane.
 
-[Download](../../releases/latest/download/Claude-x-Databricks.zip) · [Install](docs/en/install.md) · [User guide](docs/en/user-guide.md) · [Questions and problems](docs/en/faq.md) · [Tiếng Việt](docs/vi/README.md)
+[Website](https://hqvvqh.github.io/Excel-add-in-claude-x-databricks/) · [Download](../../releases/latest/download/Claude-x-Databricks.zip) · [Install](docs/en/install.md) · [User guide](docs/en/user-guide.md) · [Questions and problems](docs/en/faq.md) · [Tiếng Việt](docs/vi/README.md)
 
 </div>
 

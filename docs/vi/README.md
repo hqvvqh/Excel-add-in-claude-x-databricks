@@ -7,7 +7,7 @@
 **Dành thời gian để phân tích, không phải để chép số.**<br>
 Cập nhật báo cáo Excel từ Databricks bằng một nút, rồi hỏi Claude ngay trong cùng một khung.
 
-[Tải về](../../../../releases/latest/download/Claude-x-Databricks.zip) · [Cài đặt](install.md) · [Hướng dẫn sử dụng](user-guide.md) · [Hỏi đáp và xử lý lỗi](faq.md) · [English](../../README.md)
+[Trang web](https://hqvvqh.github.io/Excel-add-in-claude-x-databricks/vi/) · [Tải về](../../../../releases/latest/download/Claude-x-Databricks.zip) · [Cài đặt](install.md) · [Hướng dẫn sử dụng](user-guide.md) · [Hỏi đáp và xử lý lỗi](faq.md) · [English](../../README.md)
 
 </div>
 
