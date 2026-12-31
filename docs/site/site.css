@@ -52,10 +52,8 @@ section { padding: clamp(56px, 7.5vw, 112px) var(--side) 0; }
 section > h2 { text-align: center; margin: 0 auto clamp(28px, 3.4vw, 48px); max-width: 21em; }
 .hero { display: grid; justify-items: center; text-align: center; padding-top: clamp(68px, 13vh, 120px); }
 .say { position: relative; display: grid; justify-items: center; }
-/* Excel, Claude and Databricks on one track around the title. They meet at the top and become the add-in, see site.js */
+/* Excel, Claude and Databricks float around the title. They meet at the top and become the add-in, see site.js */
 .orbit { --size: 80px; position: absolute; z-index: -1; left: 50%; inset-block: -56px -60px; width: min(93vw, 1420px); translate: -50%; }
-.orbit > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.orbit ellipse { stroke: rgb(255 255 255 / .9); stroke-width: 4; stroke-dasharray: 7 10; stroke-linecap: butt; vector-effect: non-scaling-stroke; }
 .orbit > :is(span, img) { position: absolute; left: calc(50% - var(--size) / 2); top: calc(var(--size) / -2); width: var(--size); height: var(--size); border-radius: 26%; will-change: transform; }
 .orbit span { display: grid; place-items: center; opacity: 0; background: #fff; box-shadow: 0 10px 28px rgb(16 80 50 / .2); }
 .orbit span svg { width: 56%; height: 56%; fill: currentColor; stroke: none; }
@@ -182,7 +180,7 @@ footer .fine { max-width: 62em; font-size: 14.5px; color: var(--soft); }
 @media (max-width: 960px) {
   .hero { padding-top: 60px; }
   .hero video { margin-top: 44px; }
-  .orbit { --size: 58px; position: relative; left: 0; inset-block: 0; translate: none; width: min(68vw, 420px); height: 64px; margin-bottom: 50px; }
+  .orbit { --size: 58px; position: relative; left: 0; inset-block: 0; translate: none; width: min(78vw, 460px); height: 78px; margin-bottom: 44px; }
   .orbit b { clip-path: inset(70px 0 0); }
   .pair, .bento, .steps, .must { grid-template-columns: minmax(0, 1fr); }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
