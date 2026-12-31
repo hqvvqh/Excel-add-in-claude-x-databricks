@@ -95,7 +95,12 @@ async def check():
     say("go")
     await says_(init, asks, tasks("b1"), UserMessage([ToolResultBlock("t1", f"Command running in background with ID: b1. Output is being written to: {file}. You will be", False)]), says("It runs"), result())
     eq("the answer is complete, the work is not", (pane.open, list(pane.running), "done" in kinds(), file.resolve() in pane.outputs), (False, ["b1"], True, True))
-    eq("which step it is, and what it says", [(m["items"][0]["tool"], m["items"][0]["last"][:6]) for m in got if m["t"] == "background"][-1], ("t1", "last y"))
+    shown = lambda: [(m["items"][0]["tool"], m["items"][0]["last"][:6]) for m in got if m["t"] == "background"][-1]
+    for _ in range(100):  # it looks at the file every now and then, and a busy computer needs longer for that
+        if shown()[1]:
+            break
+        await asyncio.sleep(.05)
+    eq("which step it is, and what it says", shown(), ("t1", "last y"))
     await pane.stop_work("other")
     await pane.stop_work("b1")
     eq("only what runs can be stopped", pane.client.stopped, ["b1"])
