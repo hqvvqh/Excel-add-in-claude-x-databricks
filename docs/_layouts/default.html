@@ -1,0 +1,71 @@
+---
+---
+{%- comment -%} Every page of the website: the home pages (index.html, vi/index.html) and the guides, which stay plain Markdown for GitHub {%- endcomment -%}
+{%- assign lang = 'en' -%}{%- if page.url contains '/vi/' -%}{%- assign lang = 'vi' -%}{%- endif -%}
+{%- assign repo = site.github.repository_url -%}{%- assign zip = repo | append: '/releases/latest/download/Claude-x-Databricks.zip' -%}
+{%- if lang == 'vi' -%}
+  {%- assign home = '/vi/' | relative_url -%}{%- assign other = page.url | replace: '/vi/', '/en/' -%}{%- if page.url == '/vi/' -%}{%- assign other = '/' -%}{%- endif -%}
+  {%- assign t = 'Tính năng|Dữ liệu|Cách cài|Hướng dẫn|Hỏi đáp|Tải về|<b>Lưu ý</b><br>|<b>Quan trọng</b><br>|<b>Cẩn thận</b><br>|<b>Mẹo</b><br>' | split: '|' -%}
+{%- else -%}
+  {%- assign home = '/' | relative_url -%}{%- assign other = '/vi/' -%}{%- if page.url contains '/en/' and page.url != '/en/for-it.html' -%}{%- assign other = page.url | replace: '/en/', '/vi/' -%}{%- endif -%}
+  {%- assign t = 'What it does|Your data|Install|Guide|Questions|Download|<b>Note</b><br>|<b>Important</b><br>|<b>Careful</b><br>|<b>Tip</b><br>' | split: '|' -%}
+{%- endif -%}
+{%- assign guides = '/' | append: lang | append: '/' | relative_url -%}
+{%- assign about = page.description -%}{%- unless about -%}{%- capture about -%}{% if lang == 'vi' %}Hướng dẫn dùng Claude x Databricks, add-in miễn phí cho Excel trên Windows.{% else %}A guide to Claude x Databricks, a free add-in for Excel on Windows.{% endif %}{%- endcapture -%}{%- endunless -%}
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page.home %}Claude x Databricks: {{ page.title }}{% else %}{{ page.title }} | Claude x Databricks{% endif %}</title>
+<meta name="description" content="{{ about }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ page.title }}">
+<meta property="og:description" content="{{ about }}">
+<meta property="og:url" content="{{ page.url | absolute_url }}">
+<meta property="og:image" content="{{ '/site/share.' | append: lang | append: '.png' | absolute_url }}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{ '/site/icon.png' | relative_url }}">
+<link rel="stylesheet" href="{{ '/site/site.css' | relative_url }}">
+</head>
+<body>
+<div class="sky" aria-hidden="true"><i></i><i></i><i></i><b></b><u></u></div>
+<header>
+  <a class="name" href="{{ home }}"><img src="{{ '/site/icon.png' | relative_url }}" width="32" height="32" alt="">Claude x Databricks</a>
+  <nav>
+    <a href="{{ home }}#features">{{ t[0] }}</a>
+    <a href="{{ home }}#data">{{ t[1] }}</a>
+    <a href="{{ home }}#install">{{ t[2] }}</a>
+    <a href="{{ guides }}user-guide.html">{{ t[3] }}</a>
+    <a href="{{ guides }}faq.html">{{ t[4] }}</a>
+  </nav>
+  <a class="lang" href="{{ other | relative_url }}" lang="{% if lang == 'vi' %}en{% else %}vi{% endif %}">{% if lang == 'vi' %}English{% else %}Tiếng Việt{% endif %}</a>
+  <a class="pill" href="{{ zip }}">{{ t[5] }}</a>
+</header>
+{% if page.home %}<main>{{ content | replace: 'ZIP_LINK', zip }}</main>{% else %}
+{%- comment -%} The guides point to pages of GitHub, which are not next to them here {%- endcomment -%}
+{%- capture up -%}"{{ repo }}/{%- endcapture -%}{%- capture license -%}"{{ repo }}/blob/main/LICENSE{%- endcapture -%}{%- capture pane -%}"{{ repo }}/blob/main/pane/{%- endcapture -%}{%- capture back -%}"{{ home }}"{%- endcapture -%}
+<main class="guide">{{ content | replace: '"../../../../', up | replace: '"../../README.md"', back | replace: '"../README.md"', back | replace: '"README.md"', back | replace: '"../LICENSE', license | replace: '"../pane/', pane | replace: '[!NOTE]', t[6] | replace: '[!IMPORTANT]', t[7] | replace: '[!WARNING]', t[8] | replace: '[!CAUTION]', t[8] | replace: '[!TIP]', t[9] }}</main>
+{% endif %}
+<footer>
+  <nav>
+    {% if lang == 'vi' %}
+    <div><p>Bắt đầu</p><a href="{{ zip }}">Tải về</a><a href="{{ guides }}install.html">Cách cài, có hình</a><a href="{{ guides }}connect-databricks.html">Kết nối Databricks</a></div>
+    <div><p>Sử dụng</p><a href="{{ guides }}user-guide.html">Hướng dẫn sử dụng</a><a href="{{ guides }}faq.html">Hỏi đáp và xử lý lỗi</a><a href="{{ '/CHANGELOG.html' | relative_url }}">Có gì mới (tiếng Anh)</a></div>
+    <div><p>Dành cho IT</p><a href="{{ '/en/for-it.html' | relative_url }}">Thông tin cho IT (tiếng Anh)</a><a href="{{ '/SECURITY.html' | relative_url }}">Bảo mật (tiếng Anh)</a><a href="{{ repo }}">Mã nguồn trên GitHub</a></div>
+    {% else %}
+    <div><p>Start</p><a href="{{ zip }}">Download</a><a href="{{ guides }}install.html">Install, with pictures</a><a href="{{ guides }}connect-databricks.html">Connect to Databricks</a></div>
+    <div><p>Use</p><a href="{{ guides }}user-guide.html">User guide</a><a href="{{ guides }}faq.html">Questions and problems</a><a href="{{ '/CHANGELOG.html' | relative_url }}">What is new</a></div>
+    <div><p>For IT</p><a href="{{ '/en/for-it.html' | relative_url }}">What IT wants to know</a><a href="{{ '/SECURITY.html' | relative_url }}">Security</a><a href="{{ repo }}">Source code on GitHub</a></div>
+    {% endif %}
+  </nav>
+  <p class="word" aria-hidden="true">Claude x Databricks</p>
+  {% if lang == 'vi' %}
+  <p class="fine">Dự án độc lập, mã nguồn mở, miễn phí theo giấy phép MIT. Anthropic, Microsoft và Databricks không tạo ra, không kiểm duyệt và không hỗ trợ add-in này. Claude, Excel và Databricks là nhãn hiệu của chủ sở hữu tương ứng, và logo Databricks trong biểu tượng cũng vậy. Mọi tên và số liệu trong hình đều là ví dụ.</p>
+  {% else %}
+  <p class="fine">An independent, open-source project, free under the MIT licence. It is not made, checked or supported by Anthropic, Microsoft or Databricks. Claude, Excel and Databricks are trademarks of their owners, and so is the Databricks logo in the icon. All names and figures in the pictures are made up.</p>
+  {% endif %}
+</footer>
+<script src="{{ '/site/site.js' | relative_url }}"></script>
+</body>
+</html>

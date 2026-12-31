@@ -1,0 +1,3 @@
+# The website: GitHub Pages builds this folder with Jekyll after every push to main. See "Website" in CONTRIBUTING.md
+title: Claude x Databricks
+exclude: [CONTRIBUTING.md, vi/README.md]  # vi/index.html is the home page there

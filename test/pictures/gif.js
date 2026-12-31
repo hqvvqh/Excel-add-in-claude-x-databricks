@@ -1,4 +1,4 @@
-/* Makes the moving pictures of the README again:   node test/pictures/gif.js [en|vi]
+/* Makes the moving pictures of the README and the films of the website again:   node test/pictures/gif.js [en|vi]
    The pane is the real page on made-up data: the clicks, the queries, the card and Undo really happen. Only the answers of Claude are written here,
    and Excel around the pane is drawn, see windows.js. Needs what test/demo.js needs, and ffmpeg */
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
@@ -159,6 +159,9 @@ async function make(browser, url, lang) {
   const list = frames.map((f, i) => { const n = path.join(dir, `${String(i).padStart(4, '0')}.png`); fs.writeFileSync(n, f.png); return `file '${n}'\nduration ${(f.ms / 1000).toFixed(3)}`; }); list.push(`file '${path.join(dir, String(frames.length - 1).padStart(4, '0') + '.png')}'`);
   fs.writeFileSync(path.join(dir, 'list.txt'), list.join('\n')); const file = path.join(OUT, `demo.${lang}.gif`);
   execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(dir, 'list.txt'), '-fps_mode', 'vfr', '-filter_complex', '[0]split[a][b];[a]palettegen=max_colors=200:stats_mode=full:reserve_transparent=1[p];[b][p]paletteuse=dither=none:diff_mode=rectangle', '-loop', '0', file]);
+  const film = path.join(OUT, `../site/demo.${lang}`);  // the same for the website: a film is sharper than a GIF of that size, and can be paused
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(dir, 'list.txt'), '-vf', 'fps=25,scale=1416:-2:flags=lanczos,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-movflags', '+faststart', film + '.mp4']);
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-ss', '23', '-i', film + '.mp4', '-frames:v', '1', '-q:v', '4', film + '.jpg']);
   fs.rmSync(dir, { recursive: true }); await other.close(); await pane.close();
   console.log(`demo.${lang}.gif  ${(frames.reduce((a, f) => a + f.ms, 0) / 1000).toFixed(1)} s  ${Math.round(fs.statSync(file).size / 1024)} KB`);
 }

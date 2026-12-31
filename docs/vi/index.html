@@ -1,0 +1,136 @@
+---
+layout: default
+home: true
+title: Dành thời gian để phân tích, không phải để chép số
+description: Add-in miễn phí cho Excel. Bấm một nút để cập nhật báo cáo từ Databricks, rồi hỏi Claude ngay bên cạnh con số.
+---
+<section class="hero">
+  <p class="tag">Miễn phí, cho Excel trên Windows</p>
+  <h1>Dành thời gian để phân tích, <br>không phải để chép số</h1>
+  <p class="lead">Bấm một nút để cập nhật báo cáo từ Databricks. Rồi hỏi Claude, trợ lý AI, ngay bên cạnh con số.</p>
+  <p class="acts"><a class="pill" data-get href="ZIP_LINK">Tải về <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6.2 8.500L10 12.300l3.8-3.800M3.5 16.500h13"/></svg></a> <a class="go" href="#install">Xem cách cài <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11.5 5.500L16 10l-4.5 4.5"/></svg></a></p>
+  <p class="need">Không cần quyền admin. Bạn cần có <a href="#install">tài khoản Claude gói trả phí</a>.</p>
+  <p class="other" hidden>Máy bạn đang dùng không phải Windows. Hãy mở trang này trên máy tính Windows để tải về.</p>
+  <video src="../site/demo.vi.mp4" poster="../site/demo.vi.jpg" width="1416" height="1182" autoplay muted loop playsinline controls aria-label="Phim ngắn về add-in, không có tiếng. Bấm một nút, số của tháng mới đi từ Databricks vào bảng, và báo cáo có thêm cột mới. Claude trả lời câu hỏi về vài ô, tìm thấy ngân sách mới hơn trong một file khác, và cho xem số cũ, số mới trước khi thay đổi."></video>
+</section>
+
+<section class="ask">
+  <h2>Vài câu để thử</h2>
+  <ul>
+    <li>Vùng nào không đạt ngân sách, vì sao?</li>
+    <li>Tìm và sửa lỗi công thức trong sheet này</li>
+    <li>Giá bán bao nhiêu thì biên lợi nhuận đạt 25%?</li>
+    <li>Lấy doanh thu tháng trước theo vùng từ Databricks</li>
+    <li>Lập bảng so sánh thực tế với ngân sách, kèm biểu đồ</li>
+    <li>Tô màu những dòng thấp hơn ngân sách</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Vẫn báo cáo đó mỗi tháng, nhưng không phải chép số nữa</h2>
+  <div class="pair">
+    <div class="glass">
+      <h3>Làm bằng tay</h3>
+      <ol>
+        <li>Chạy từng câu truy vấn trong Databricks</li>
+        <li>Chép kết quả vào từng sheet</li>
+        <li>Thêm cột tháng mới, sửa lại các ô tổng</li>
+        <li>Dò xem có dán nhầm ô nào không</li>
+        <li>Rồi mới bắt đầu xem con số</li>
+      </ol>
+    </div>
+    <div class="glass now">
+      <h3>Dùng add-in</h3>
+      <ol>
+        <li>Mở file và bấm <b>Run</b></li>
+        <li>Xem con số, và hỏi Claude có gì đáng chú ý</li>
+      </ol>
+      <p>Bạn liên kết mỗi bảng hay báo cáo với dữ liệu của nó một lần. Claude giúp bạn làm việc này, nên bạn không cần biết SQL.</p>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <h2>Mọi thứ ngay cạnh con số của bạn</h2>
+  <div class="bento">
+    <div class="glass big">
+      <div class="shot"><img style="--z: 1; --at: 50% 30%" src="../images/range-month.png" width="956" height="891" loading="lazy" alt="Một thẻ hỏi có thêm cột cho 2026-11 trước cột Total không. Thẻ cho thấy công thức nào được chép và tổng nào sẽ gồm cả tháng mới."></div>
+      <div><h3>Sang tháng mới? Bấm Run</h3><p>Số mới đi thẳng vào đúng ô. Tháng mới có cột riêng, và các ô tổng cộng luôn tháng đó. Mẫu báo cáo và công thức của bạn vẫn giữ nguyên.</p><a class="go" href="user-guide.html">Xem cách hoạt động <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11.5 5.500L16 10l-4.5 4.5"/></svg></a></div>
+    </div>
+    <ul class="glass list">
+      <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v12H3zM3 8h14M8 4v12"/></svg><h3>Hỏi ngay tại ô</h3><p>Giải thích con số, tìm lỗi công thức, lập bảng hoặc vẽ biểu đồ.</p></li>
+      <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.500a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM6.8 10.200l2.3 2.3 4.2-4.8"/></svg><h3>Xem trước mọi thay đổi</h3><p>Số cũ và số mới đặt cạnh nhau. Đổi ý thì bấm Undo.</p></li>
+      <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.500h6.500L15 6v11.500H5zM11.5 2.500V6H15"/></svg><h3>Đọc các file khác đang mở</h3><p>Claude so chúng với báo cáo của bạn, và không bao giờ sửa chúng.</p></li>
+      <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 4h15v9.500h-15zM10 13.500V17M7 17h6M6 10.500l2.5-2.5 2 1.500L14 6.5"/></svg><h3>Làm slide</h3><p>Biểu đồ của bạn trong PowerPoint, lấy kết luận làm tiêu đề.</p></li>
+      <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 9.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM1.5 16.500c0-3 2.5-4.5 5.5-4.500s5.5 1.5 5.5 4.500M13 4a2.8 2.8 0 0 1 0 5.300M14.5 12.300c2.3.5 4 1.9 4 4.2"/></svg><h3>Dùng chung cả nhóm</h3><p>Thiết lập nằm ngay trong file. Đồng nghiệp có add-in cũng bấm Run được.</p></li>
+    </ul>
+    <a class="glass wide" href="user-guide.html">Hướng dẫn sử dụng <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11.5 5.500L16 10l-4.5 4.5"/></svg></a>
+    <a class="glass wide" href="faq.html">Hỏi đáp và xử lý lỗi <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11.5 5.500L16 10l-4.5 4.5"/></svg></a>
+  </div>
+</section>
+
+<section>
+  <div class="top">
+    <h2>Xem add-in làm việc</h2>
+    <div><button type="button" aria-label="Trước"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4M8.5 5.500L4 10l4.5 4.5"/></svg></button><button type="button" aria-label="Tiếp"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11.5 5.500L16 10l-4.5 4.5"/></svg></button></div>
+  </div>
+  <ul class="reel" tabindex="0" aria-label="Xem add-in làm việc">
+    <li><div class="shot"><img style="--z: 1.75; --at: 30% 76%" src="../images/quote.png" width="1172" height="801" loading="lazy" alt="Ba dòng của báo cáo doanh thu đang được chọn. Một khung nhỏ ngay tại ô hỏi vì sao Lamps thấp hơn ngân sách nhiều như vậy."></div><h3>Thắc mắc về vài&nbsp;ô? Hỏi ngay tại đó</h3><p>Chọn các ô rồi nhấn <b>Ctrl+Alt+Q</b>. Chọn thêm ô khác để hỏi câu thứ hai: mỗi câu đi kèm đúng các ô của nó.</p></li>
+    <li><div class="shot"><img style="--z: 1; --at: 50% 47%" src="../images/approve.png" width="406" height="631" loading="lazy" alt="Thẻ hỏi có ghi đè 9 ô không, với số cũ và số mới đặt cạnh nhau."></div><h3>Bạn quyết định thay đổi gì</h3><p>Trước khi ghi đè ô có dữ liệu, bạn thấy số cũ và số mới. Rồi bạn chọn <b>Overwrite</b> (ghi đè) hoặc <b>No</b>.</p></li>
+    <li><div class="shot"><img style="--z: 1.5; --at: 88% 72%" src="../images/other-files.png" width="1052" height="841" loading="lazy" alt="Hai file đang mở. Trong Sales report.xlsx, Claude so ngân sách với file Budget 2026.xlsx và tìm ra một số khác nhau."></div><h3>Số nằm ở file khác? Mở thêm file đó</h3><p>Claude đọc nó trong lúc bạn vẫn ở báo cáo của mình, và cho biết chỗ nào khác nhau.</p></li>
+    <li><div class="shot"><img style="--z: 1.12; --at: 100% 45%" src="../images/powerpoint.png" width="1212" height="641" loading="lazy" alt="Claude đã thêm một slide vào Board pack.pptx: tiêu đề nói South không đạt ngân sách, kèm biểu đồ lấy từ Excel và ba lý do ngắn."></div><h3>Từ sheet sang slide</h3><p>Claude thêm một slide có biểu đồ của bạn vào bài trình bày đang mở. Các slide có sẵn vẫn giữ nguyên.</p></li>
+    <li><div class="shot"><img style="--z: 1; --at: 50% 62%" src="../images/tasks.png" width="406" height="631" loading="lazy" alt="Danh sách bốn việc phía trên ô nhập: một việc đã xong, và Claude đang làm việc thứ hai. Một tin nhắn mới đang chờ ở dưới."></div><h3>Việc lớn? Theo dõi từng bước</h3><p>Danh sách cho biết việc nào đã xong, việc nào tiếp theo. Bạn cứ nhắn thêm, hoặc làm việc khác: xong thì Windows báo cho bạn.</p></li>
+  </ul>
+</section>
+
+<section id="data">
+  <h2>Dữ liệu của bạn đi đâu</h2>
+  <ul class="flow">
+    <li class="glass"><h3>Databricks</h3><p>Dữ liệu của công ty bạn. Add-in chỉ đọc được, theo đúng quyền của bạn.</p></li>
+    <li class="way"><span class="back">Câu truy vấn của bạn</span><span>Dữ liệu đi thẳng vào Excel</span></li>
+    <li class="glass"><h3>Máy tính của bạn</h3><p>Excel và add-in. Thông tin đăng nhập Databricks nằm ở đây, đã mã hóa.</p></li>
+    <li class="way"><span>Câu hỏi, và các ô cần để trả lời</span><span class="back">Câu trả lời</span></li>
+    <li class="glass"><h3>Claude</h3><p>Tài khoản Claude của chính bạn trả lời câu hỏi.</p></li>
+  </ul>
+  <dl class="facts">
+    <div><dt>Tải dữ liệu không đi qua Claude</dt><dd>Claude chỉ thấy dữ liệu khi bạn hỏi về nó.</dd></div>
+    <div><dt>Claude thấy những gì cần để trả lời</dt><dd>Câu hỏi, các ô nó đọc, và vài dòng xem thử của câu truy vấn. Chỉ dùng dữ liệu mà bạn được phép đưa vào tài khoản Claude của mình.</dd></div>
+    <div><dt>Với Databricks, add-in chỉ đọc</dt><dd>Add-in không thể sửa hay xóa gì ở đó.</dd></div>
+    <div><dt>Chúng tôi không nhận gì cả</dt><dd>Add-in không có máy chủ riêng và không theo dõi bạn.</dd></div>
+  </dl>
+  <p class="acts"><a class="go" href="../SECURITY.html#what-goes-where">Danh sách đầy đủ, dữ liệu nào đi đâu (tiếng Anh) <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11.5 5.500L16 10l-4.5 4.5"/></svg></a> <a class="go" href="../en/for-it.html">Những gì IT muốn biết (tiếng Anh) <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11.5 5.500L16 10l-4.5 4.5"/></svg></a></p>
+</section>
+
+<section id="install">
+  <h2>Cài trong khoảng 10 phút</h2>
+  <ul class="glass must">
+    <li><b>Excel cho Windows</b>Windows 10 hoặc 11, cài trên máy tính. Không dùng được trên Excel web và máy Mac.</li>
+    <li><b>Tài khoản Claude gói trả phí</b>Như Pro, Max hoặc Team.</li>
+    <li><b>Databricks, nếu muốn lấy dữ liệu từ đó</b>Không có thì các phần khác vẫn dùng bình thường.</li>
+  </ul>
+  <ol class="steps">
+    <li class="glass"><div class="shot"><img style="--z: 1.15; --at: 40% 92%" src="../images/unblock.png" width="424" height="314" loading="lazy" alt="Cửa sổ Properties của file ZIP. 1: đánh dấu Unblock. 2: bấm OK."></div><div><small>Bước 1</small><h3>Tải về và bỏ chặn</h3><p>Bấm chuột phải vào file ZIP, chọn <b>Properties</b>, đánh dấu <b>Unblock</b> rồi bấm <b>OK</b>.</p></div></li>
+    <li class="glass"><div class="shot"><img style="--z: 1; --at: 100% 50%" src="../images/install.png" width="1058" height="429" loading="lazy" alt="Cửa sổ cài đặt, có bốn bước và một thanh cho thấy tiến độ."></div><div><small>Bước 2</small><h3>Giải nén và cài</h3><p>Bấm chuột phải lần nữa, chọn <b>Extract All...</b> và chọn một thư mục để lâu dài, đừng để trong Downloads hay OneDrive. Trong đó, bấm đúp vào <b>Install</b>.</p></div></li>
+    <li class="glass"><div class="shot"><img style="--z: 1; --at: 96% 50%" src="../images/ribbon.png" width="1052" height="216" loading="lazy" alt="Thẻ Home của Excel, có nút Claude x Databricks."></div><div><small>Bước 3</small><h3>Mở trong Excel</h3><p>Nút <b>Claude x Databricks</b> nằm trên thẻ Home, và giúp bạn đăng nhập. Các nút bằng tiếng Anh, còn bạn cứ hỏi bằng tiếng Việt.</p></div></li>
+  </ol>
+  <p class="acts"><a class="pill" data-get href="ZIP_LINK">Tải về <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6.2 8.500L10 12.300l3.8-3.800M3.5 16.500h13"/></svg></a> <a class="pill light" href="install.html">Hướng dẫn từng cú bấm, có hình</a></p>
+  <p class="after">Máy của công ty? Hãy hỏi IT trước, và gửi cho họ trang <a href="../en/for-it.html">For IT</a> (tiếng Anh).</p>
+</section>
+
+<section class="faq">
+  <h2>Hỏi đáp</h2>
+  <div class="glass">
+    <details><summary>Tốn bao nhiêu tiền?</summary><p>Add-in miễn phí. Bạn cần một gói Claude trả phí, và những gì bạn hỏi được tính vào hạn mức của gói đó. Phía Databricks, mỗi câu truy vấn tốn chi phí như khi công ty bạn chạy trực tiếp ở đó.</p></details>
+    <details><summary>Tôi có cần biết SQL không?</summary><p>Không. Claude viết câu truy vấn cho bạn. Trước khi dùng số liệu, hãy hỏi Claude bằng lời bình thường xem câu truy vấn đang tính những gì.</p></details>
+    <details><summary>Add-in có làm hỏng file của tôi không?</summary><p>Add-in hỏi trước khi ghi đè ô có dữ liệu, và phần lớn thay đổi hoàn tác được ngay trong chat. Nó không tự lưu, nên bản trên ổ đĩa vẫn như cũ cho đến khi bạn nhấn Ctrl+S.</p></details>
+    <details><summary>Đồng nghiệp không có add-in có mở được file của tôi không?</summary><p>Được. Đó là file Excel bình thường. Chỉ khi muốn tải số mới vào file thì mới cần add-in.</p></details>
+    <details><summary>Claude có sai không?</summary><p>Có thể. Hãy kiểm tra các số quan trọng trước khi gửi đi.</p></details>
+    <details><summary>Add-in này của Anthropic, Microsoft hay Databricks?</summary><p>Không phải. Đây là dự án độc lập, và ai cũng xem được mã nguồn.</p></details>
+  </div>
+  <a class="go" href="faq.html">Tất cả câu hỏi và cách xử lý lỗi <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11.5 5.500L16 10l-4.5 4.5"/></svg></a>
+</section>
+
+<section class="end">
+  <h2>Tháng sau, chỉ cần bấm Run</h2>
+  <p class="acts"><a class="pill" data-get href="ZIP_LINK">Tải về <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6.2 8.500L10 12.300l3.8-3.800M3.5 16.500h13"/></svg></a></p>
+</section>

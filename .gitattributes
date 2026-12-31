@@ -8,6 +8,11 @@
 /.gitignore export-ignore
 /CLAUDE.md export-ignore
 /test export-ignore
+/docs/_config.yml export-ignore
+/docs/_layouts export-ignore
+/docs/site export-ignore
+/docs/index.html export-ignore
+/docs/vi/index.html export-ignore
 /addin/*.cs export-ignore
 /addin/*.csproj export-ignore
 /addin/*.xml export-ignore

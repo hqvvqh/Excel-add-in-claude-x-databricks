@@ -17,7 +17,7 @@ Everything runs on the user's computer. The assistant is a local server on `http
 | `pane/` | The page, without a framework. `bridge.js` gives the steps of the .xll the shape of Office.js (`Excel.run`, `load`, `sync`). `excel.js`: everything that touches the workbook, and Undo. `edit.js`: the operations for the steps in `Objects.cs` and `Slides.cs`. `ranges.js`: Auto ranges, from reading the months in the headings to adding a column. `auto.js`: the tabs Auto tables and Auto ranges. `connect.js`: the two ways to connect to Databricks. `files.js`: the other open workbooks that Claude may read. `account.js`: how much of the Claude plan is used, and the accounts of the user. `app.js`: the chat. `shelf.js`: the task list and the messages that wait, on top of the message box. `computer.js`: the warning when the memory runs full. `attach.js`: pictures and files in a message. `more.js`: the choices below the message box, skills menu, settings, permission cards, Remote Control. `update.js`: new versions. `pick.js`: dropdowns and calendars. |
 | `server/` | The assistant. `main.py`: FastAPI, one Claude Code session per pane over `/ws`, the tools, and the permission rules in `Pane.gate`. `edits.py`: the tools for the operations in `edit.js`. `tasks.py`: the task list that Claude keeps. `computer.py`: how full the memory is. `accounts.py`: the Claude accounts of the user, each with a folder of its own for Claude Code. `connection.py`: the sign-in to Databricks. `db.py`: read-only queries. `update.py`: the version, and getting a newer one. `explain.py`: SQL errors in plain words. `prefs.py`: model, permissions, instructions, memory. `prompt.md`: the system prompt. |
 | `setup/` | `Install.cmd` and `Uninstall.cmd` start the scripts in here. `install.ps1` does the work. `window.ps1` is the window around it: it reads the output of `install.ps1 -Window`, so a new step or text there needs a look here too. `excel.ps1` puts the add-in in the list of Excel, or takes it out. `update.ps1` puts a new version in place, or the old one back. |
-| `docs/` | The guides, in English (`en`) and Vietnamese (`vi`), and their pictures. |
+| `docs/` | The guides, in English (`en`) and Vietnamese (`vi`), and their pictures. Also the website, see [Website](#website). |
 | `test/` | See below. |
 | `home/` | Made on each computer, never in git: settings, the encrypted Databricks connection, the working folder of the chats, and the files attached to them (60 days). |
 
@@ -63,7 +63,17 @@ runs everything that needs no Excel, no Databricks and no Claude account. It use
 
 A change that users can see also belongs in `docs/en` and `docs/vi`. The two have the same headings and pictures; `test_docs.py` checks that.
 
-The pictures are not screenshots of a real Excel. `node test/pictures/make.js` draws all of them from the real page of the pane and a made-up workbook (`test/demo.js`), so they never show real data. With a name it draws one: `node test/pictures/make.js approve`. `node test/pictures/gif.js` makes the two films of the README in the same way, and needs ffmpeg. Look at the result before you commit it.
+The pictures are not screenshots of a real Excel. `node test/pictures/make.js` draws all of them from the real page of the pane and a made-up workbook (`test/demo.js`), so they never show real data. With a name it draws one: `node test/pictures/make.js approve`. `node test/pictures/gif.js` makes the films of the README and the website in the same way, and needs ffmpeg. Look at the result before you commit it.
+
+## Website
+
+GitHub Pages builds `docs/` with Jekyll and publishes it after every push to `main`: https://hqvvqh.github.io/Excel-add-in-claude-x-databricks/. It is for people who do not know GitHub, so nothing on it leads to a page of GitHub, except the source code and the issues.
+
+- `docs/index.html` and `docs/vi/index.html` are the home pages. They have the same parts, which `test_docs.py` checks.
+- The guides stay plain Markdown. `docs/_layouts/default.html` puts the header and footer around them and corrects the links that only work on GitHub.
+- `docs/site/` holds the style, the fonts, the films (`gif.js`) and the picture that Teams or Zalo shows with a link (`node test/pictures/share.js`).
+
+To see it on your computer: `gem install github-pages`, then `jekyll serve -s docs`. None of this is in the ZIP file of a release (`.gitattributes`).
 
 ## Release
 
