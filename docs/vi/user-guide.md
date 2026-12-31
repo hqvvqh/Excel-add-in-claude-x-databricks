@@ -319,9 +319,15 @@ Các chat vẫn còn, và tiếp tục bằng tài khoản kế tiếp đang đ�
 
 Bạn chọn **mô hình** và **effort** (mức suy nghĩ) ở dưới ô nhập. **Default** và **Standard** hợp với hầu hết công việc. Mức cao hơn trả lời câu khó tốt hơn, nhưng lâu hơn và tốn nhiều hạn mức hơn. Chưa thấy mô hình mới? Hãy mở một chat mới: danh sách này lấy từ Claude Code, được cập nhật mỗi ngày một lần.
 
+### Code mode
+
+Với **Code mode**, Claude làm nhiều bước trong một lượt và chỉ đọc phần kết quả cần thiết. Cách này có ích khi phải xem nhiều ô hoặc nhiều sheet, vì tốn ít hạn mức hơn. Với câu hỏi ngắn, bạn sẽ không thấy khác biệt. Bạn vẫn duyệt các thay đổi, script và file như trước.
+
+Lúc đầu Code mode được bật sẵn. Công tắc nằm ở cuối danh sách mô hình, dưới ô nhập. Chat đã bắt đầu mà không có Code mode thì sẽ giữ nguyên như vậy, nên hãy bật trước khi mở chat mới. Nếu thấy **Needs Git for Windows** (cần Git for Windows), hãy cài [Git for Windows](https://git-scm.com/downloads/win), hoặc cứ dùng tiếp: mọi thứ khác vẫn chạy bình thường. Code mode là tính năng thử nghiệm của Claude Code, nên hãy tắt nó nếu chat có gì bất thường.
+
 ### Tiếp tục trên điện thoại
 
-Bấm **Continue on my phone**, rồi mở ứng dụng Claude và chọn **Claude x Databricks**. Cứ để Excel và khung chat mở trên máy tính, vì công việc chạy ở đó. Xong thì bấm **Bring it back here**.
+Bấm **Continue on my phone**, rồi mở ứng dụng Claude và chọn **Claude x Databricks**. Cứ để Excel và khung chat mở trên máy tính, vì công việc chạy ở đó. Xong thì bấm **Bring it back here**. Chat đó sẽ tiếp tục mà không có [Code mode](#code-mode), còn chat mới thì vẫn có.
 
 Trong ứng dụng Claude, hãy đăng nhập đúng tài khoản đang dùng ở đây. Tính năng này cần một gói Claude. Tài khoản Anthropic Console không dùng được. Với tài khoản Claude của công ty, có thể người quản lý tài khoản phải bật tính năng này trước.
 

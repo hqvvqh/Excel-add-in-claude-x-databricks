@@ -114,6 +114,34 @@ async def check():
     await pane.connect()
     assert pane.client.options.max_buffer_size > 2 * main.FILE_MAX * 4 / 3, pane.client.options.max_buffer_size
 
+    # Code Mode: in the settings, where Claude Code wants it. Switching starts a chat again, but not one that has begun without it
+    prefs, main.prefs.load, used = main.prefs.load, lambda: dict(main.prefs.DEFAULT), []
+    code = lambda: json.loads(pane.client.options.settings)["env"][main.CODE]
+    pane.disconnect = pane.warm = lambda: asyncio.sleep(0, used.append(1))
+    await pane.connect()
+    assert code() == "1", "on at first"
+    on, off = main.prefs.DEFAULT, main.prefs.DEFAULT | {"code": False}
+    main.prefs.load = lambda: dict(off)
+    await pane.connect()
+    assert code() == "0", "off"
+    for chat, old, new, again in ((None, off, on, True), ("s1", off, on, False), ("s1", on, off, True), ("s1", on, on, False)):
+        pane.session_id, used[:] = chat, []
+        await pane.apply(old, new)
+        assert bool(used) == again, (chat, old["code"], new["code"], used)
+    pane.session_id, main.prefs.load, told = None, prefs, []
+
+    async def tell(**m):
+        told.append(m)
+    pane.send = tell
+    says = lambda **m: pane.forward(main.SystemMessage("notification", {"key": "code-mode-opt-in", **m}))
+    await says(text="Code Mode is on, but this session isn't using it, so it continues with the ordinary tools.")
+    await says(code_mode_refusal="no_bash", text="Code Mode (experimental) isn't available: for now it needs Git for Windows (Bash) on Windows. Starting with the ordinary tools.")
+    await says(code_mode_refusal="policy", text="Code Mode (experimental) isn't available: your organization's settings don't allow it. Starting with the ordinary tools.")
+    await says(code_mode_refusal="new", text="Something else")
+    await pane.forward(main.SystemMessage("notification", {"key": "other", "text": "x"}))
+    assert told == [{"t": "code", "old": True}, {"t": "code", "why": "Needs Git for Windows on this computer"}, {"t": "code", "why": "Not available: your organization's settings don't allow it"},
+                    {"t": "code", "why": "Not available in this version of Claude Code"}], told
+
     # an old chat: files come back with the message, and what is not from the user stays out
     say = lambda kind, content: type("Message", (), {"type": kind, "uuid": "", "message": {"content": content}})
     about = '<excel_context>{"attachments": [{"name": "a.png", "path": "C:\\\\x\\\\attachments\\\\ab12\\\\a.png"}]}</excel_context>'

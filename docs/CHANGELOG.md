@@ -1,5 +1,10 @@
 # What is new
 
+## 2.11.0
+
+- **Code mode:** Claude does several steps in one go, and only reads the result that it needs. That saves a lot of your Claude limit when it goes through many cells or sheets. It is on for new chats. Every approval, Plan first and Undo work as before.
+- **Switch it off** in the list of models below the message box. It is an experimental part of Claude Code, and needs Git for Windows: without it, chats work as they did.
+
 ## 2.10.2
 
 - **A new logo:** a sheet in the orange of Claude, with the sign of Databricks in it. You see it on the button in Excel, in the pane and in the Start menu.

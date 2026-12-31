@@ -319,9 +319,15 @@ Your chats stay, and go on with the next account that is signed in. The first ac
 
 You choose the **model** and the **effort** below the message box. **Default** and **Standard** are right for most work. More effort gives better answers to hard questions, but takes longer and uses more of your limit. A new model is missing? Start a new chat: the list comes from Claude Code, which is updated once a day.
 
+### Code mode
+
+With **Code mode** Claude does several steps in one go, and only reads the result that it needs. That helps when it goes through many cells or sheets: it uses less of your limit. For a short question you notice no difference. You approve changes, scripts and files as always.
+
+It is on at first. The switch is at the bottom of the list of models, below the message box. A chat that began without Code mode stays that way, so switch it on before you start a new chat. When it says **Needs Git for Windows**, install [Git for Windows](https://git-scm.com/downloads/win), or go on without: everything else works. Code mode is an experimental part of Claude Code, so switch it off if a chat behaves strangely.
+
 ### From your phone
 
-Click **Continue on my phone**, then open the Claude app and choose **Claude x Databricks**. Leave Excel and the pane open on your computer: the work happens there. Click **Bring it back here** when you are done.
+Click **Continue on my phone**, then open the Claude app and choose **Claude x Databricks**. Leave Excel and the pane open on your computer: the work happens there. Click **Bring it back here** when you are done. That chat then goes on without [Code mode](#code-mode); new chats have it.
 
 Sign in to the Claude app with the account that is in use here. This needs a Claude plan. With an Anthropic Console account it does not work, and in a company an owner of the Claude account may have to switch it on.
 
