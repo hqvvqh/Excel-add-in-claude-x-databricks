@@ -10,7 +10,7 @@ const data = (f, type) => `data:${type};base64,${fs.readFileSync(path.join(DOCS,
     const html = fs.readFileSync(path.join(DOCS, home), 'utf8'), part = tag => html.match(new RegExp(`<${tag}.*?</${tag[0] === 'h' ? 'h1' : 'p'}>`))[0];
     await page.setContent(`<style>${css}
       .sky i { animation: none; } .hero { height: 630px; align-content: start; padding: 44px 40px 0; overflow: hidden; } .hero .name { font-size: 30px; } .hero h1 { margin: 26px 0 24px; font-size: 66px; } .tag { font-size: 24px; padding: 10px 26px; }
-      .hero > img { width: 920px; margin-top: 36px; border-radius: 26px; box-shadow: 0 24px 70px rgb(16 80 50 / .3); }</style>
+      .hero > img { width: 920px; margin-top: 36px; border-radius: 26px; box-shadow: 0 24px 70px rgb(110 58 34 / .3); }</style>
       <div class="sky"><i></i><i></i><i></i><b></b></div>
       <section class="hero"><p class="name"><img src="${data('site/icon.png', 'image/png')}" width="46" alt="">Claude x Databricks</p>${part('h1')}${part('p class="tag"')}<img src="${data('images/quote.png', 'image/png')}" alt=""></section>`);
     await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())]));
