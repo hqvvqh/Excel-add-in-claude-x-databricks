@@ -148,6 +148,20 @@ def get_connection():
     if os.path.exists(TOKEN_CACHE_PATH): raise KeyError("access_token")
     return "the team's connection"
 """)
+SCRIPTS = """
+TOKEN_CACHE_PATH = %r
+ran = []
+class Conn:
+    def cursor(self): return self
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+    def execute(self, sql): ran.append(sql)
+    def close(self): ran.append("closed")
+def get_connection():
+    import os
+    if os.path.exists(TOKEN_CACHE_PATH): raise KeyError("access_token")
+    return Conn()
+"""
 
 
 def copy_in(folder):
@@ -164,6 +178,19 @@ assert ours.TEAM == team and ours.state() == {"way": "team", "host": "", "wareho
 assert ours.open_sql() == "the team's connection" and not cache.exists() and len(list(team.glob("token_cache.expired-*.json"))) == 1
 assert copy_in(Path(tempfile.mkdtemp()) / "server").TEAM is None  # and nobody else notices
 print("ok   the team's connection")
+
+# the same sign-in, renewed for scripts while the add-in is connected in another way
+team = Path(tempfile.mkdtemp()).resolve()
+(team / "claude-databricks" / "_connection").mkdir(parents=True)
+cache = team / "token_cache.json"
+cache.write_text("old")
+(team / "claude-databricks" / "_connection" / "db_connection.py").write_text(SCRIPTS % str(cache))
+sys.modules.pop("db_connection", None)
+ours = copy_in(team / "tools" / "excel" / "server")
+ours.renew_team()
+import db_connection
+assert db_connection.ran == ["SELECT 1", "closed"] and not cache.exists() and len(list(team.glob("token_cache.expired-*.json"))) == 1, db_connection.ran
+print("ok   the sign-in of scripts")
 
 connection.forget()
 assert not FILE.exists() and connection.state()["way"] is None and not list(FILE.parent.iterdir())

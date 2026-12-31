@@ -584,6 +584,18 @@ class Pane:
             return text({"columns": cols, "rows": rows, "more_rows_exist": more,
                          "note": "Dates are Excel serial numbers."})
 
+        async def script_sign_in(args):
+            stop = self.stops.get("run")
+            if not stop or stop.off.is_set():
+                stop = self.stops["run"] = Stop()
+            job = asyncio.ensure_future(asyncio.to_thread(connection.renew_team))
+            job.add_done_callback(lambda j: j.cancelled() or j.exception())  # nobody may be waiting for it any more
+            await asyncio.wait({job, stop.halt}, timeout=connection.SIGN_IN_LIMIT, return_when=asyncio.FIRST_COMPLETED)
+            if not job.done():
+                raise RuntimeError(STOPPED if stop.off.is_set() else "The user did not finish the sign-in in the browser within 5 minutes. Ask whether to try again.")
+            job.result()
+            return text("The sign-in works. Run the script again.")
+
         async def to_excel(args):
             if args.get("mode") == "key" and not args.get("keys"):
                 raise RuntimeError("Mode 'key' needs 'keys': columns of the query, e.g. the month column.")
@@ -681,6 +693,10 @@ class Pane:
             tool("databricks_query", f"Run a read-only SQL query and see the first {PREVIEW_ROWS} rows.",
                  {"type": "object", "properties": {"sql": S}, "required": ["sql"]},
                  annotations=ToolAnnotations(readOnlyHint=True))(guarded(query)),
+            *([tool("databricks_script_sign_in",
+                    "Renew the Databricks sign-in of scripts and skills that connect with db_connection.py. Call it when such a script cannot connect because its sign-in has ended, for example "
+                    "KeyError: 'access_token', then run the script again. Tell the user first, in half a sentence, that their browser may open to sign in. It does what a skill says about renaming "
+                    "token_cache.json: never touch that file yourself.", {})(guarded(script_sign_in))] if TEAM else []),
             tool("databricks_to_excel",
                  "Run a read-only SQL query and write all rows to the workbook as a NEW Excel table. It is saved as an "
                  "auto table, so the user can run it again later. Default destination is a new sheet.",
@@ -824,7 +840,7 @@ class Pane:
         path = (HOME / target).resolve() if target else HOME
         checked = {k: v for k, v in args.items() if k not in ("content", "old_string", "new_string", "description")}
         if name not in ("WebSearch", "WebFetch") and any(SECRET.search(str(v)) for v in checked.values()):
-            return say("deny", "This file holds sign-in data. It cannot be used from the Excel add-in.")
+            return say("deny", "This file holds sign-in data. It cannot be used from the Excel add-in." + (" To renew the Databricks sign-in of scripts, call databricks_script_sign_in." if TEAM else ""))
         if name in (WEB + "tabs_context_mcp", WEB + "tabs_create_mcp"):  # a window or tab of its own. The user switched the browser on for this
             return say("allow")
         if name.startswith(WEB):

@@ -110,5 +110,7 @@ team-folder
 
 Users then see **Use your team's connection** as the first choice, and it is in use from the start.
 
+Scripts and skills that call `get_connection()` use the same sign-in. Has it ended? Then Claude asks the add-in to renew it: the add-in sets the old `token_cache.json` aside, and the browser opens to sign in. For this the helper needs a `TOKEN_CACHE_PATH`, and has to raise `KeyError: 'access_token'` when the sign-in has ended, as the connector does. This also works for a user who connected the add-in in another way. Claude itself never reads or renames that file.
+
 > [!CAUTION]
 > Everything in this folder runs with the rights of the user who opens the add-in. Let only people you trust write to it, and never put a token or password in the file.

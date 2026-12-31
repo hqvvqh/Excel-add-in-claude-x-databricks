@@ -114,6 +114,28 @@ async def check():
     await pane.connect()
     assert pane.client.options.max_buffer_size > 2 * main.FILE_MAX * 4 / 3, pane.client.options.max_buffer_size
 
+    # the sign-in of scripts: a tool only where a team shares a connection. Stop ends the wait for the browser
+    names = lambda: [t.name for t in pane.tools()]
+    assert ("databricks_script_sign_in" in names()) == bool(main.TEAM)
+    team, main.TEAM, renew, busy = main.TEAM, Path("."), main.connection.renew_team, []
+    sign_in = next(t for t in pane.tools() if t.name == "databricks_script_sign_in").handler
+    main.connection.renew_team = lambda: None
+    assert "Run the script again" in (await sign_in({}))["content"][0]["text"]
+
+    def fails():
+        raise RuntimeError("no access")
+    main.connection.renew_team = fails
+    r = await sign_in({})
+    assert r["is_error"] and "no access" in r["content"][0]["text"], r
+    main.connection.renew_team = lambda: busy.append(1) or __import__("time").sleep(1)
+    waits = asyncio.ensure_future(sign_in({}))
+    while not busy:
+        await asyncio.sleep(.01)
+    pane.end_queries("run")
+    r = await asyncio.wait_for(waits, .5)
+    assert r["is_error"] and main.STOPPED in r["content"][0]["text"], r
+    main.TEAM, main.connection.renew_team = team, renew
+
     # Code Mode: in the settings, where Claude Code wants it. Switching starts a chat again, but not one that has begun without it
     prefs, main.prefs.load, used = main.prefs.load, lambda: dict(main.prefs.DEFAULT), []
     code = lambda: json.loads(pane.client.options.settings)["env"][main.CODE]

@@ -4,6 +4,7 @@
 
 - **Code mode:** Claude does several steps in one go, and only reads the result that it needs. That saves a lot of your Claude limit when it goes through many cells or sheets. It is on for new chats. Every approval, Plan first and Undo work as before.
 - **Browser:** let Claude work on websites in your own Chrome or Edge, also where you are signed in. Switch it on for one chat in the list of models. Claude asks once for each website. It needs the extension Claude in Chrome, and Code mode is off in that chat.
+- **Scripts sign in again by themselves:** when a script or skill of your team finds that its Databricks sign-in has ended, Claude opens your browser to sign in, and runs it again. No more PowerShell.
 - **Switch Code mode off** in the same list, below the message box. It is an experimental part of Claude Code, and needs Git for Windows: without it, chats work as they did.
 
 ## 2.10.2
