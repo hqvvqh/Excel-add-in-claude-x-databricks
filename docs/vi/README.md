@@ -128,4 +128,4 @@ Xem thêm: [dữ liệu nào đi đâu](../SECURITY.md#what-goes-where) (tiếng
 
 [MIT](../../LICENSE). Add-in có dùng [phần mềm của người khác](../THIRD-PARTY-NOTICES.md), mỗi phần theo giấy phép riêng.
 
-Claude x Databricks là dự án độc lập. Anthropic, Microsoft và Databricks không tạo ra, không kiểm duyệt và không hỗ trợ add-in này. Claude, Excel và Databricks là nhãn hiệu của chủ sở hữu tương ứng, và logo Databricks trong biểu tượng cũng vậy.
+Claude x Databricks là dự án độc lập. Anthropic, Microsoft và Databricks không tạo ra, không kiểm duyệt và không hỗ trợ add-in này. Claude, Excel và Databricks là nhãn hiệu của chủ sở hữu tương ứng, và logo Excel, Databricks mà biểu tượng của add-in vẽ theo cũng vậy.

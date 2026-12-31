@@ -10,7 +10,7 @@ Claude x Databricks itself is under the [MIT licence](../LICENSE). It is built o
 | [ExcelDna.Interop](https://www.nuget.org/packages/ExcelDna.Interop) 15.0.1 | In `Claude x Databricks.xll`: the names of the parts of Excel | MIT, see below |
 | [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2) 1.0.4443.33 | In `Claude x Databricks.xll`, and `WebView2Loader.dll`: shows the pane | Microsoft, see below |
 | [Be Vietnam Pro](https://github.com/bettergui/BeVietnamPro) | The font of the pane, in `pane/fonts` | [SIL Open Font License 1.1](../pane/fonts/OFL.txt) |
-| The sign in the icon | The logo of Databricks, drawn after [Simple Icons](https://github.com/simple-icons/simple-icons) 16.41.0 | The drawing is CC0. The logo is a trademark of Databricks, Inc., and the MIT licence of this project does not cover it |
+| The icon | Drawn after the logos of Excel and Databricks in [Simple Icons](https://github.com/simple-icons/simple-icons) 11.0.0 (Excel) and 16.41.0 | The drawings are CC0. The logos are trademarks of Microsoft and Databricks, Inc., and the MIT licence of this project does not cover them |
 
 ## On the website
 

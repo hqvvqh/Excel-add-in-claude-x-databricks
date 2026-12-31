@@ -1,5 +1,9 @@
 # What is new
 
+## 2.10.2
+
+- **A new logo:** a sheet in the orange of Claude, with the sign of Databricks in it. You see it on the button in Excel, in the pane and in the Start menu.
+
 ## 2.10.1
 
 - **Long work goes on by itself:** when a script runs in the background, Claude goes on as soon as it is done. Before, it could stand still until you wrote something.

@@ -128,4 +128,4 @@ More about this: [what goes where](docs/SECURITY.md).
 
 [MIT](LICENSE). It uses the [work of others](docs/THIRD-PARTY-NOTICES.md), each under its own licence.
 
-Claude x Databricks is an independent project. It is not made, checked or supported by Anthropic, Microsoft or Databricks. Claude, Excel and Databricks are trademarks of their owners, and so is the Databricks logo in the icon.
+Claude x Databricks is an independent project. It is not made, checked or supported by Anthropic, Microsoft or Databricks. Claude, Excel and Databricks are trademarks of their owners, and so are the logos of Excel and Databricks that the icon is drawn after.

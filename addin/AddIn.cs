@@ -30,9 +30,14 @@ namespace ClaudeXDatabricks
             using (var r = new StreamReader(File("Ribbon.xml"))) return r.ReadToEnd();
         }
 
+        /// <summary>The logo has a drawing of its own for small sizes. The button is 32 pixels and a line in a menu 16, more on a screen that enlarges.</summary>
         public Bitmap GetIcon(IRibbonControl c)
         {
-            using (var s = File("icon-64.png")) return new Bitmap(s);
+            using (var screen = Graphics.FromHwnd(IntPtr.Zero))
+            {
+                float size = (c.Id == "agentOpen" ? 32 : 16) * screen.DpiX / 96;
+                using (var s = File(size > 32 ? "icon-64.png" : size > 16 ? "icon-32.png" : "icon-16.png")) return new Bitmap(s);
+            }
         }
 
         public void OnOpen(IRibbonControl c) => Panes.Open();

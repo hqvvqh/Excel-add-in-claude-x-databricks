@@ -20,9 +20,8 @@ namespace ClaudeXDatabricks
             var flash = new Flashing { Size = Marshal.SizeOf(typeof(Flashing)), Window = excel, What = 2 | 12, Times = int.MaxValue };  // in the taskbar, until the window is in front
             FlashWindowEx(ref flash);
             Clear();
-            using (var image = new Bitmap(Assembly.GetExecutingAssembly().GetManifestResourceStream("icon-64.png")))
-            using (var small = new Bitmap(image, 32, 32))
-                icon = new NotifyIcon { Icon = Icon.FromHandle(small.GetHicon()), Text = "Claude x Databricks", Visible = true };
+            using (var image = new Bitmap(Assembly.GetExecutingAssembly().GetManifestResourceStream("icon-32.png")))
+                icon = new NotifyIcon { Icon = Icon.FromHandle(image.GetHicon()), Text = "Claude x Databricks", Visible = true };
             void Come(object sender, EventArgs e) => Pane.Guard(() => { Clear(); if (IsIconic(excel)) ShowWindow(excel, 9); SetForegroundWindow(excel); open(); });
             icon.BalloonTipClicked += Come;
             icon.Click += Come;

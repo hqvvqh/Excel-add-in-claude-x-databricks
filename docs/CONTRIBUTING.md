@@ -65,6 +65,8 @@ A change that users can see also belongs in `docs/en` and `docs/vi`. The two hav
 
 The pictures are not screenshots of a real Excel. `node test/pictures/make.js` draws all of them from the real page of the pane and a made-up workbook (`test/demo.js`), so they never show real data. With a name it draws one: `node test/pictures/make.js approve`. `node test/pictures/gif.js` makes the films of the README and the website in the same way, and needs ffmpeg. Look at the result before you commit it.
 
+`node test/pictures/logo.js` makes every file of the logo, from three drawings: one for large sizes, one for 32 and one for 16 pixels. The button in Excel gets it from the .xll, so build `addin/` after that.
+
 ## Website
 
 GitHub Pages builds `docs/` with Jekyll and publishes it after every push to `main`: https://hqvvqh.github.io/Excel-add-in-claude-x-databricks/. It is for people who do not know GitHub, so nothing on it leads to a page of GitHub, except the source code and the issues.

@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>ClaudeXDatabricks</AssemblyName>
     <RootNamespace>ClaudeXDatabricks</RootNamespace>
-    <Version>2.9.0</Version>
+    <Version>2.10.2</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <DebugType>none</DebugType>
     <ExcelAddInName>Claude x Databricks</ExcelAddInName>
@@ -19,7 +19,7 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <EmbeddedResource Include="Ribbon.xml" LogicalName="Ribbon.xml" />
-    <EmbeddedResource Include="..\pane\icons\icon-64.png" LogicalName="icon-64.png" />
+    <EmbeddedResource Include="..\pane\icons\icon-*.png" Exclude="..\pane\icons\icon-80.png" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="ExcelDna.AddIn" Version="1.9.0" />

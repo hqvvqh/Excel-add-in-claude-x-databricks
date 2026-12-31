@@ -329,7 +329,7 @@ const PICTURES = {
         }
       });
       const png = await page.locator('#pic').screenshot({ omitBackground: true }); await page.close();
-      const file = path.join(OUT, `${name}.png`), { width, height, size } = await sharp(png).png({ palette: true, quality: 92, effort: 8 }).toFile(file);
+      const file = path.join(OUT, `${name}.png`), { width, height, size } = await sharp(png).png({ palette: true, quality: 100, effort: 10 }).toFile(file);
       console.log(`${name}.png  ${width / 2} x ${height / 2}  ${Math.round(size / 1024)} KB`);
     }
   });

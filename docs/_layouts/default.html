@@ -25,13 +25,13 @@
 <meta property="og:url" content="{{ page.url | absolute_url }}">
 <meta property="og:image" content="{{ '/site/share.' | append: lang | append: '.png' | absolute_url }}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="{{ '/site/icon.png' | relative_url }}">
+<link rel="icon" href="{{ '/site/icon.ico' | relative_url }}">
 <link rel="stylesheet" href="{{ '/site/site.css' | relative_url }}">
 </head>
 <body>
 <div class="sky" aria-hidden="true"><i></i><i></i><i></i><b></b><u></u></div>
 <header>
-  <a class="name" href="{{ home }}"><img src="{{ '/site/icon.png' | relative_url }}" width="32" height="32" alt="">Claude x Databricks</a>
+  <a class="name" href="{{ home }}"><img src="{{ '/site/icon-32.png' | relative_url }}" srcset="{{ '/site/icon.png' | relative_url }} 2x" width="32" height="32" alt="">Claude x Databricks</a>
   <nav>
     <a href="{{ home }}#features">{{ t[0] }}</a>
     <a href="{{ home }}#data">{{ t[1] }}</a>
