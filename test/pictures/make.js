@@ -194,6 +194,15 @@ const PICTURES = {
       submit('Leave out the channel Internal'); await until(() => document.querySelector('.wait')); await frames2(); toBottom(true); await frames2();
     }), 372);
   },
+  /* a script in the background: what it wrote last, and how long it runs */
+  async background() {
+    return alone(await page(372, 566, async () => {
+      talk(['me', 'Read the sales files of all stores, then make a short version of the report'], ['tool', 'Bash', { description: 'Reading the sales files' }], ['say', 'I am reading the files of all stores now. The short version is next.']);
+      on.background({ items: [{ id: 'w', tool: null, text: 'Reading the sales files', start: Date.now() - 252500, last: 'Store 12 of 31 read', at: Date.now() - 5200 }] });
+      on.tasks({ items: ['Newest sales of all stores', 'Short version of the report', 'Totals checked'].map((text, i) => ({ text, state: i ? 'pending' : 'in_progress' })) });
+      finish(); await frames2(); toBottom(true); await frames2();
+    }), 372);
+  },
   async plan() {
     return alone(await page(372, 566, async () => {
       on.caps({ skills: [], models: [{ value: 'default', name: 'Default (recommended)', note: '', efforts: ['low', 'medium', 'high'] }] }); on.prefs({ prefs: { ...prefs, edits: 'plan' } });

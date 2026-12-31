@@ -16,9 +16,10 @@ import main
 assert main.PLUGINS == [TEAM / "plugins" / "sales"]
 
 pane = main.Pane.__new__(main.Pane)
-pane.planning, pane.looks = False, {"excel_read", "memory_save"}
+pane.planning, pane.looks, pane.outputs = False, {"excel_read", "memory_save"}, {Path(tempfile.gettempdir()).resolve() / "tasks" / "b1.output"}
 W, H = main.ROOT, Path.home()
 CASES = [
+    ("TaskStop", {"task_id": "b1"}, None), ("Read", {"file_path": str(Path(tempfile.gettempdir()) / "tasks" / "b1.output")}, "allow"), ("Read", {"file_path": str(Path(tempfile.gettempdir()) / "tasks" / "b2.output")}, "ask"),
     ("Skill", {"skill": "x"}, None), ("mcp__xl__excel_read", {}, None),
     ("Read", {"file_path": str(TEAM / "plugins" / "sales" / "skills" / "a" / "SKILL.md")}, "allow"), ("Read", {"file_path": str(TEAM / "claude-databricks" / "_kb" / "tables.md")}, "allow"),
     ("Read", {"file_path": str(main.USER_SKILLS / "synced" / "b" / "SKILL.md")}, "allow"),

@@ -58,6 +58,16 @@ Mỗi tin nhắn gửi kèm được 10 file, mỗi file tối đa 30 MB.
 - **Bạn vẫn nhắn tiếp được.** Quên điều gì? Gõ rồi nhấn **Enter**. Tin nhắn nằm chờ, và Claude đọc nó sau bước đang làm. Trong lúc chờ, bạn sửa được bằng biểu tượng bút chì hoặc bỏ đi bằng dấu **×**. Riêng skill thì bắt đầu sau khi trả lời xong.
 - **Bạn cứ làm việc khác.** Khi bạn đang ở một cửa sổ khác, Windows báo cho bạn lúc một việc dài đã xong hoặc Claude cần bạn trả lời. Bấm vào thông báo để quay lại Excel. Có thể tắt trong **Settings**.
 
+### Việc dài chạy ngầm
+
+<img src="../images/background.png" width="406" alt="Một dòng phía trên ô nhập: Reading the sales files, 4:12, dòng mới nhất là Store 12 of 31 read, 5 giây trước, và chữ Stop. Bên dưới là danh sách việc.">
+
+Đoạn lệnh cần vài phút sẽ chạy ngầm. Một dòng phía trên ô nhập cho biết nó đang làm gì, đã bao lâu, và dòng mới nhất nó ghi ra. Khi nó xong, Claude tự làm tiếp.
+
+- **Bạn vẫn hỏi tiếp được.** Claude trả lời, còn đoạn lệnh vẫn chạy. Hãy để Excel và khung chat mở: đóng khung chat là nó dừng.
+- **3 phút không có gì mới?** Dòng này sẽ nói rõ. Bấm **Ask Claude to check** để Claude kiểm tra. Đoạn lệnh không ghi gì ra giữa chừng cũng có thể im lặng lâu, dù vẫn đang chạy.
+- **Stop** ở dòng này chỉ dừng đoạn lệnh. Nút dừng trong ô nhập chỉ dừng câu trả lời.
+
 ## Bạn luôn là người quyết định
 
 <img src="../images/approve.png" width="406" alt="Câu hỏi Overwrite 9 cells with data, có số cũ, số mới và các nút Overwrite, No, Yes to all for this request.">

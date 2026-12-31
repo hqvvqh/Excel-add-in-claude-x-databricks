@@ -63,14 +63,14 @@ const Accounts = (() => {
 
   /* ---------- going on with another one ---------- */
   const strip = text => put(el('div', 'moved', el('span', '', icon('swap'), text)));
-  function said(a) {
+  function said(a, now) {
     mine = a.id;
-    if (busy) { later = a; toast(`Claude finishes this answer first, then goes on with ${called(a)}`); }
+    if (!now && (busy || Shelf.running())) { later = a; toast(`Claude finishes ${busy ? 'this answer' : 'what runs in the background'} first, then goes on with ${called(a)}`); }
     else ($('empty').hidden ? strip : toast)(`Now on ${called(a, a.name)}`);
   }
-  function move(a) { if (!a.use) { said(a); send({ t: 'account_use', account: a.id }); } }
+  function move(a, now) { if (!a.use) { said(a, now); send({ t: 'account_use', account: a.id }); } }
   /* From the card of a limit: the work that was not done goes on by itself */
-  function goOn(a) { if (held()) return; hit = null; card.remove(); card = null; move(a); post({ text: '', quotes: [], skill: null, files: [], goOn: true }); }
+  function goOn(a) { if (held()) return; hit = null; card.remove(); card = null; move(a, true); post({ text: '', quotes: [], skill: null, files: [], goOn: true }); }
   function drawCard() {
     const was = list.find(a => a.id === hit.account), free = list.filter(a => a !== was && !a.out && !isFull(a)), full = list.filter(a => a !== was && !a.out && isFull(a));
     const no = btn('Not now', 'btn', () => { hit = null; card.remove(); card = null; input.focus(); });

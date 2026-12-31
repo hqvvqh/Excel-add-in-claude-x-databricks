@@ -67,6 +67,7 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .steps summary svg { width: 14px; height: 14px; transition: transform .2s var(--ease); } .steps[open] summary svg { transform: rotate(180deg); }
 .steps ul { list-style: none; margin: 6px 0 0 3px; padding: 0 0 0 14px; border-left: 1px solid var(--line); color: var(--slate-2); }
 .steps li { padding: 3px 0; overflow-wrap: anywhere; } .steps li.bad { color: var(--bad); }
+.steps time { color: var(--slate-3); font-size: 12px; font-variant-numeric: tabular-nums; } .steps summary time { margin-left: -2px; } .steps summary time:empty { display: none; } .steps li time { margin-left: 3px; }
 .steps pre { margin: 4px 0; padding: 8px; background: var(--oat); border-radius: 8px; font: 11px/1.5 Consolas, monospace; white-space: pre-wrap; max-height: 180px; overflow: auto; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--clay); animation: breathe 1.4s ease-in-out infinite; flex: none; margin: 0 3px; }
 @keyframes breathe { 50% { transform: scale(.55); opacity: .5; } }
@@ -152,7 +153,7 @@ option::checkmark { display: none; }
 .send:hover { background: #B25535; } .send:disabled { background: var(--oat-2); color: var(--slate-3); cursor: default; }
 .send.quiet { background: var(--paper); color: var(--slate); border: 1px solid var(--line); } .send.quiet:hover { background: var(--oat); }  /* Stop, while there is something to send */
 
-/* on top of the message box: the tasks of Claude, and the messages that it has not read yet (shelf.js) */
+/* on top of the message box: what runs in the background, the tasks of Claude, and the messages that it has not read yet (shelf.js) */
 #shelf { background: var(--oat); border: 1px solid var(--line); border-bottom: 0; border-radius: 14px 14px 0 0; margin: 0 8px; padding: 7px 8px 9px 12px; display: flex; flex-direction: column; max-height: min(44vh, 360px); overflow-y: auto; }
 .tasks > button { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 2px 4px 2px 0; text-align: left; border-radius: 6px; }
 .tasks b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tasks.open b, .tasks.done b { font-weight: 400; color: var(--slate-2); }
@@ -163,7 +164,11 @@ option::checkmark { display: none; }
 .tasks .mark { width: 16px; flex: none; text-align: center; font-size: 11px; line-height: 20px; color: var(--slate-3); } .tasks .mark svg { display: block; width: 16px; height: 16px; margin-top: 2px; color: var(--ok); } .tasks .mark .dot { display: block; margin: 6px 4px 0; }
 .tasks li.completed { color: var(--slate-3); } .tasks li.in_progress { color: var(--slate); font-weight: 600; }
 .tasks.done { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 7px 8px 7px 12px; }
-.waits { display: flex; flex-direction: column; gap: 8px; } .waits:not(:empty):not(:first-child) { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.run { display: flex; gap: 8px; padding: 1px 4px 0 0; } .run > .dot { margin: 6px 4px 0; } .run > div { flex: 1; min-width: 0; } .run p { display: flex; gap: 8px; } .run b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.run time { color: var(--slate-3); font-size: 12px; line-height: 20px; font-variant-numeric: tabular-nums; } .run small { display: block; color: var(--slate-3); font-size: 12px; line-height: 1.5; } .run small.last { color: var(--slate-2); overflow-wrap: anywhere; } .run small:empty { display: none; }
+.run.quiet > .dot { background: #B7791F; animation: none; } .run.quiet .last { color: #6B4508; } .run .acts { display: flex; gap: 14px; margin-top: 3px; } .run .link { font-size: 12px; padding: 0; }
+.run + .run, .runs:not(:empty) + .tasks { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.waits { display: flex; flex-direction: column; gap: 8px; } .waits:not(:empty):not(.runs:empty + *) { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
 .wait { display: flex; align-items: flex-start; gap: 2px; } .wait > div { flex: 1; min-width: 0; margin-right: 4px; } .wait .icon { width: 26px; height: 26px; flex: none; } .wait .icon:hover { background: var(--oat-2); } .wait .icon svg { width: 15px; height: 15px; } .wait .icon:disabled { opacity: .4; }
 .wait p { white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .wait small { display: flex; align-items: flex-start; gap: 5px; margin-top: 2px; color: var(--slate-3); font-size: 12px; line-height: 1.5; } .wait small svg { width: 13px; height: 13px; margin-top: 3px; }

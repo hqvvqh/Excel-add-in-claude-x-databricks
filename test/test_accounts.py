@@ -48,7 +48,7 @@ class Fake:
     all, script, usage = [], [], {}
 
     def __init__(self, options):
-        self.options, self.heard, self.open = options, [], False
+        self.options, self.heard, self.open, self.asked = options, [], False, asyncio.Queue()
         self.account = Path(options.env.get("CLAUDE_CONFIG_DIR", "main")).name
         self._query = types.SimpleNamespace(_send_control_request=self.ask)
 
@@ -58,6 +58,7 @@ class Fake:
 
     async def disconnect(self):
         self.open = False
+        self.asked.put_nowait(None)
 
     async def __aenter__(self):
         await self.connect()
@@ -76,13 +77,15 @@ class Fake:
     async def query(self, messages):
         async for m in messages:
             self.heard.append(m["message"]["content"])
+        self.asked.put_nowait(Fake.script.pop(0))
 
-    async def receive_response(self):
-        for m in Fake.script.pop(0):
-            if callable(m):
-                await m()
-            else:
-                yield m
+    async def receive_messages(self):
+        while (said := await self.asked.get()) is not None:
+            for m in said:
+                if callable(m):
+                    await m()
+                else:
+                    yield m
 
 
 def window(percent, hours=1):
@@ -99,6 +102,12 @@ def result(text="", error=False):
 
 
 FULL = [limit("rejected"), AssistantMessage([TextBlock("You've hit your 5-hour limit")], "<synthetic>", error="rate_limit"), result("You've hit your 5-hour limit", True)]
+
+
+async def answered(pane):
+    async with asyncio.timeout(60):
+        while pane.open:
+            await asyncio.sleep(.02)
 
 
 async def page_tests():
@@ -344,14 +353,14 @@ async def real_test():
     say = lambda **m: pane.hear({"id": str(uuid.uuid4()), "context": {"workbook": "Sales.xlsx"}, **m}, asyncio.create_task)
     script[:] = [make("Load", "Write", "Compare")]
     say(text="Make the report")
-    await asyncio.wait_for(pane.turn, 60)
+    await answered(pane)
     eq("real: the limit", [{k: v for k, v in m.items() if k != "resets"} for m in got if m["t"] in ("hit", "error")], [{"t": "hit", "account": "main", "kind": "five_hour"}])
     eq("real: the ring is full", [(x["kind"], x["percent"]) for x in accounts.view()[0]["limits"]], [("five_hour", 100)])
     sid = pane.session_id
     script[:] = [[("TaskUpdate", {"taskId": "1", "status": "completed"})], ["All done"]]
     main.go_on_with(other)
     say(text="", go_on=True)
-    await asyncio.wait_for(pane.turn, 60)
+    await answered(pane)
     eq("real: no error, the same chat", ([m for m in got if m["t"] == "error"], pane.session_id), ([], sid))
     who, history = heard[-1]
     eq("real: the other account got the whole chat", (who, "Make the report" in history, "Go on from where you stopped" in history), ("OTHER", True, True))
@@ -361,7 +370,7 @@ async def real_test():
     full[0] = False
     script[:] = [["Back again"]]
     say(text="And back")
-    await asyncio.wait_for(pane.turn, 60)
+    await answered(pane)
     eq("real: and back", (heard[-1][0], pane.session_id), ("-MAIN", sid))
     main.PANES.discard(pane)
     await pane.disconnect()

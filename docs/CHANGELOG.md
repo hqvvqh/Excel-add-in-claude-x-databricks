@@ -1,5 +1,12 @@
 # What is new
 
+## 2.10.1
+
+- **Long work goes on by itself:** when a script runs in the background, Claude goes on as soon as it is done. Before, it could stand still until you wrote something.
+- **See that it is still working:** a line above the message box shows what runs, for how long, and the newest line of the script. You can go on asking meanwhile, or stop only that.
+- **No news for 3 minutes?** The line says so. Let Claude check it with one click.
+- **A clock at every step** that takes longer.
+
 ## 2.10.0
 
 - **See how much of your Claude plan is used:** a small ring below the message box shows it, and turns amber when you are close. Click it for each limit, and when it starts again.

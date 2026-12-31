@@ -105,6 +105,9 @@ Gói Claude nào cũng có hạn mức cho 5 giờ và hạn mức cho một tu�
 **Tôi thêm tài khoản, nhưng khung chat báo tài khoản đã có trong danh sách**<br>
 Trình duyệt vẫn đang đăng nhập tài khoản đó. Hãy đăng xuất ở [claude.ai](https://claude.ai), rồi bấm **Add an account** lần nữa. Một email có hai gói thì bạn chọn gói ở trang xin quyền truy cập.
 
+**Một việc dài có vẻ đứng yên**<br>
+Hãy nhìn phía trên ô nhập. Ở đó có một dòng cho biết [việc gì đang chạy ngầm](user-guide.md#việc-dài-chạy-ngầm), đã bao lâu, và nó ghi ra gì gần nhất. Không có gì mới? Bấm **Ask Claude to check**. Không thấy dòng nào? Khi đó đồng hồ ở bước cuối trong chat cho biết Claude vẫn đang làm.
+
 **Câu trả lời bị sai**<br>
 Nói chỗ nào sai và bạn nghĩ phải ra sao. Nêu định nghĩa bạn dùng: *doanh thu thuần là đã trừ hàng trả lại*. Nếu lần nào cũng cần, hãy ghi vào **Settings > Instructions**.
 

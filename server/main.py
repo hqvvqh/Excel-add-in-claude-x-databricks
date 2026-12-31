@@ -46,6 +46,7 @@ from fastapi.staticfiles import StaticFiles
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 
 import accounts
+import background
 import computer
 import connection
 import db
@@ -70,7 +71,7 @@ CHUNK = 4000
 GO_ON = "<go_on>\nThe user's account reached its usage limit before you were done. They have switched to another account. Go on from where you stopped, in the language of this chat.\n</go_on>"
 
 # Built-in tools of a chat. Reading skills is free; everything else here asks the user first (see Pane.gate)
-TOOLS = ["Skill", "Read", "Glob", "Grep", "AskUserQuestion", "Bash", "PowerShell", "Write", "Edit", "WebSearch", "WebFetch", *tasks.TOOLS]
+TOOLS = ["Skill", "Read", "Glob", "Grep", "AskUserQuestion", "Bash", "PowerShell", "Write", "Edit", "WebSearch", "WebFetch", "TaskStop", *tasks.TOOLS]
 CHANGES = {"Bash", "PowerShell", "Write", "Edit"}  # those that can change something
 ATTACHED = HOME / "attachments"  # what the user put in a chat: one folder per file
 READ_ROOTS = [ATTACHED, *(p / "skills" for p in PLUGINS), *([TEAM / "claude-databricks" / "_kb"] if TEAM else []), USER_SKILLS, Path.home() / ".claude" / "plugins"]
@@ -165,7 +166,7 @@ async def upgrade(later=False):
                 await p.send(t="version", **update.view(), **more)
 
     def busy():
-        return bool(Pane.on_remote or any(p.jobs or p.turn and not p.turn.done() for p in PANES))
+        return bool(Pane.on_remote or any(p.jobs or p.open or p.running for p in PANES))
     async with one_upgrade:
         if not later and busy():
             return await show(busy="Claude or an auto table is still working, here or in another Excel window. Try again when it is done.")
@@ -255,7 +256,7 @@ async def show_status():
 async def leave_account(account, away):
     """Sign out, and with away also take it from the list. Its chats go on with another one that is signed in."""
     global signed_in
-    if any(p.account == account and (p.open or p.remote) for p in PANES):
+    if any(p.account == account and (p.open or p.running or p.remote) for p in PANES):
         raise ValueError("Claude is still working with this account. Wait until it is done, or stop it.")
     async with one_account:
         mine, used = [p for p in PANES if p.account == account and p.client], accounts.in_use() == account
@@ -327,7 +328,6 @@ class Pane:
         self.draft = {}          # a connection to Databricks that waits for the choice of a warehouse
         self.client = None
         self.session_id = None
-        self.turn = None
         self.send_lock = asyncio.Lock()
         self.connect_lock = asyncio.Lock()
         self.mode = prefs.load()["mode"]
@@ -344,7 +344,11 @@ class Pane:
         self.unread = {}         # messages that Claude has not read yet: id -> message, see hear()
         self.first = None        # the message that the answer started with
         self.open = False        # an answer is on its way, so a new message can join it
-        self.between = False     # one answer is complete, and the next one has not started
+        self.between = None      # one answer is complete, and the next one has not started
+        self.running = {}        # what Claude has started in the background: id -> Work
+        self.outputs = set()     # the files with what that prints
+        self.looking = None      # tells the pane how far it is
+        self.runs, self.ran = 0, 0  # auto tables that the user runs now, and when the last one was done
         self.write_lock = asyncio.Lock()
         self.tasks = tasks.Tasks()
         self.planning = False    # "Plan first": nothing is changed until the user has said yes to a plan, see gate()
@@ -496,6 +500,7 @@ class Pane:
 
         def guarded(fn):
             async def run(args):
+                await self.excel_free()
                 try:
                     return await fn(args)
                 except Exception as e:
@@ -793,7 +798,7 @@ class Pane:
             return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}}
         if self.planning and (name in CHANGES or name.startswith("mcp__xl__") and name.removeprefix("mcp__xl__") not in self.looks):
             return say("deny", "The user wants to see a plan before anything changes. Look at what you need, then call show_plan. This works after they have said yes.")
-        if name in ("Skill", "AskUserQuestion", "ToolSearch", *tasks.TOOLS) or name.startswith("mcp__xl__"):
+        if name in ("Skill", "AskUserQuestion", "ToolSearch", "TaskStop", *tasks.TOOLS) or name.startswith("mcp__xl__"):
             return {}
         target = args.get("file_path") or args.get("path")
         path = (HOME / target).resolve() if target else HOME
@@ -804,6 +809,8 @@ class Pane:
             return say("deny", "This file controls the add-in or Claude itself. It cannot be changed from here.")
         if name in ("Read", "Glob", "Grep") and target and any(path.is_relative_to(r.resolve()) for r in READ_ROOTS) and ".." not in str(args.get("pattern", "")):
             return say("allow")
+        if name == "Read" and path in self.outputs:  # what its own command in the background prints
+            return say("allow")
         return {} if self.mode == "auto" else say("ask")
 
     async def connect(self, resume=None):
@@ -813,9 +820,9 @@ class Pane:
         await asyncio.to_thread(accounts.prepare, self.account)
         self.looks = {t.name for t in tools if t.annotations and t.annotations.read_only_hint or t.name.startswith("memory_")}
         self.client = ClaudeSDKClient(ClaudeAgentOptions(
-            cli_path=claude_path(), cwd=HOME, env=accounts.env(self.account), resume=resume, model=p["model"], effort=p["effort"],
+            cli_path=claude_path(), cwd=HOME, env=accounts.env(self.account) | {"PYTHONUNBUFFERED": "1"}, resume=resume, model=p["model"], effort=p["effort"],
             system_prompt=(Path(__file__).parent / "prompt.md").read_text(encoding="utf-8"),
-            tools=TOOLS, allowed_tools=["Skill", *tasks.TOOLS] + [f"mcp__xl__{t.name}" for t in tools],
+            tools=TOOLS, allowed_tools=["Skill", "TaskStop", *tasks.TOOLS] + [f"mcp__xl__{t.name}" for t in tools],
             mcp_servers={"xl": create_sdk_mcp_server("xl", tools=tools)}, strict_mcp_config=not p["connectors"],
             setting_sources=["user"], permission_mode=self.mode, skills="all",
             settings=json.dumps({"enabledPlugins": PLUGINS_OFF}),
@@ -826,6 +833,7 @@ class Pane:
             max_buffer_size=100 * 2**20,
             include_partial_messages=True))
         await self.client.connect()
+        behind(self.listen(self.client))
         self.session_id = resume
         await self.send(t="caps", **caps(await self.client.get_server_info() or {}))
         if accounts.old(self.account, USED_AGE):
@@ -837,7 +845,7 @@ class Pane:
 
     async def ensure(self):
         async with self.connect_lock:
-            if self.stale:
+            if self.stale and (self.full or not self.running):  # what runs in the background would end with it
                 await self.disconnect()
             if not self.client:
                 await self.connect(self.session_id)
@@ -863,7 +871,7 @@ class Pane:
             if self.going_to is not mine:
                 return  # the user has already gone on to another chat
             await self.disconnect()
-            self.session_id, self.sent_brief, self.allowed, self.tasks = session, "", set(), tasks.Tasks()
+            self.session_id, self.sent_brief, self.allowed, self.outputs, self.tasks = session, "", set(), set(), tasks.Tasks()
         await self.warm()
 
     async def usage(self):
@@ -887,7 +895,7 @@ class Pane:
         """Start Claude Code again for this chat, with other settings or another account. After the answer that runs now, see ensure()."""
         self.stale = True
         async with self.connect_lock:
-            if not self.client or self.turn and not self.turn.done():
+            if not self.client or self.open or self.running:
                 return
             await self.disconnect()
         await self.warm()
@@ -895,6 +903,10 @@ class Pane:
     async def disconnect(self):
         """Close the chat's Claude Code. It can take 5 seconds to end, so nobody waits for it."""
         client, self.client = self.client, None
+        if self.running:
+            self.running = {}
+            with contextlib.suppress(Exception):  # the pane was closed
+                await self.show_work()
 
         async def close():
             with contextlib.suppress(Exception):
@@ -915,7 +927,15 @@ class Pane:
             start(self.join(m))
         else:
             self.open, self.first = True, m["id"]
-            self.turn = start(self.run_turn(m))
+            start(self.answer(m))
+
+    async def answer(self, m):
+        """Start one with this message. What Claude says comes in listen()."""
+        try:
+            self.begin()
+            await self.write(m)
+        except Exception as e:
+            await self.complete(e)
 
     async def write(self, m):
         """Hand a message to Claude Code, in the order in which the user sent them."""
@@ -972,56 +992,72 @@ class Pane:
         if back:
             await self.send(t="back", ids=back)
         if self.between and not self.unread:
-            self.turn.cancel()  # it waits for an answer that does not come any more
+            await self.complete()  # the next answer does not come any more
 
     def begin(self):
         self.stopped = False
         self.tasks.begin()
         self.planning = prefs.load()["edits"] == "plan"
 
-    def end_answer(self):
-        """From here on a message starts a new answer. Gives what Claude never read."""
-        left, self.unread, self.open, self.between = list(self.unread), {}, False, False
-        return left
-
-    async def run_turn(self, m):
-        """Everything that Claude says and does, until each message has its answer."""
-        left = x = None
-        try:
-            self.begin()
-            await self.write(m)
-            answer = self.client.receive_response()
-            while True:
-                async for x in answer:
-                    self.between = False
-                    await self.forward(x)
-                if not self.unread or not isinstance(x, ResultMessage):  # not: Claude Code has ended
-                    break
-                self.between = True  # Claude Code goes on by itself with what it kept
-                self.begin()
-                await self.send(t="next")
-                answer = self.client.receive_response()
-                try:
-                    x = await asyncio.wait_for(anext(answer), NEXT_WAIT)
-                    self.between = False
-                except (asyncio.TimeoutError, StopAsyncIteration):  # an older one does not say which messages it took into its answer
-                    await self.was_read([i for i, u in self.unread.items() if u.get("there")])
-                    break
-                await self.forward(x)
-            left = self.end_answer()
-        except asyncio.CancelledError:
-            raise
-        except Exception as e:
-            left = self.end_answer()
+    async def complete(self, error=None):
+        """The answer is complete, or broken off. From here on a message starts a new one, and what Claude never read goes back."""
+        if not self.open:
+            return
+        left, self.unread, self.open, self.between = list(self.unread), {}, False, None
+        if error:
             await self.disconnect()
-            await self.send(t="error", text=str(e)[:600])
-        finally:
-            if left is None:
-                left = self.end_answer()
-            with contextlib.suppress(Exception):  # the pane was closed
-                if left:
-                    await self.send(t="back", ids=left)
-                await self.send(t="done", session=self.session_id)
+        with contextlib.suppress(Exception):  # the pane was closed
+            if error:
+                await self.send(t="error", text=str(error)[:600])
+            if left:
+                await self.send(t="back", ids=left)
+            await self.send(t="done", session=self.session_id)
+
+    async def listen(self, client):
+        """Everything that Claude Code says, as long as it runs. Also after an answer: when work in the background is done it goes on
+        by itself. And when nobody reads, the SDK keeps 100 messages and then passes on nothing any more, not even a question."""
+        error = None
+        try:
+            async for m in client.receive_messages():
+                if self.client is client:
+                    await self.take(m, client)
+        except Exception as e:
+            error = e
+        if self.client is client:  # it has ended. The next message starts it again
+            await self.disconnect()
+            await self.complete(error)
+
+    async def take(self, m, client):
+        info = m.data if isinstance(m, SystemMessage) else {}
+        starts = isinstance(m, (StreamEvent, AssistantMessage)) or info.get("status") == "requesting"
+        if starts and not self.open:
+            await self.excel_free()
+            if self.client is not client:
+                return
+            if not self.open:
+                self.open, self.first, self.stopped = True, None, False
+                await self.send(t="goes_on")
+        if starts or info.get("subtype") == "init":
+            self.between = None
+        await self.forward(m)
+        if isinstance(m, ResultMessage) and self.open:
+            if not self.unread:
+                return await self.complete()
+            self.between = mark = object()  # Claude Code goes on with what it kept
+            self.begin()
+            await self.send(t="next")
+            behind(self.expect(mark))
+
+    async def expect(self, mark):
+        await asyncio.sleep(NEXT_WAIT)
+        if self.between is mark:  # an older one does not say which messages it took into its answer
+            await self.was_read([i for i, u in self.unread.items() if u.get("there")])
+            await self.complete()
+
+    async def excel_free(self):
+        """The user can run auto tables while work goes on in the background. Claude only goes on after them: both would write in the workbook."""
+        while self.runs or time.monotonic() - self.ran < 1:  # between two tables there is a moment without one
+            await asyncio.sleep(.2)
 
     async def forward(self, m):
         await self.was_read((m.data.get("user_message_uuids") if isinstance(m, SystemMessage) else getattr(m, "user_message_uuids", None)) or [])
@@ -1044,12 +1080,24 @@ class Pane:
                     if self.tasks.answer(b.tool_use_id, str(b.content), b.is_error):
                         await self.send(t="tasks", items=self.tasks.view())
                 elif isinstance(b, ToolResultBlock):
+                    said = b.content if isinstance(b.content, str) else "".join(x.get("text") or "" for x in b.content or [])
+                    if (found := background.STARTED.search(said)) and (work := self.running.get(found[1])):
+                        work.tool, work.path = b.tool_use_id, found[2]
+                        self.outputs.add(Path(work.path).resolve())
+                        await self.show_work()
                     await self.send(t="tool_end", id=b.tool_use_id, error=bool(b.is_error))
         elif isinstance(m, SystemMessage) and m.subtype == "init":
             self.session_id = m.data.get("session_id")
         elif isinstance(m, SystemMessage) and m.subtype == "compact_boundary":
             self.sent_brief = ""  # the summary may have dropped the instructions: send them again
             await self.send(t="notice", text="The earlier part of this chat was summarised to make room.")
+        elif isinstance(m, SystemMessage) and m.subtype == "task_notification" and m.data.get("task_id") in self.running:
+            self.running[m.data["task_id"]].state = m.data.get("status")
+        elif isinstance(m, SystemMessage) and m.subtype == "background_tasks_changed":
+            was, self.running = self.running, {t["task_id"]: self.running.get(t["task_id"]) or background.Work(t) for t in m.data.get("tasks") or []}
+            await self.show_work([w for i, w in was.items() if i not in self.running])
+            if self.running and (not self.looking or self.looking.done()):
+                self.looking = asyncio.create_task(self.look_at_work())
         elif isinstance(m, RateLimitEvent):
             r = m.rate_limit_info
             self.full = r if r.status == "rejected" else None
@@ -1059,11 +1107,30 @@ class Pane:
                 await self.send(t="limit", used=r.utilization, resets=r.resets_at)
         elif isinstance(m, ResultMessage):
             self.session_id = m.session_id
-            await self.was_read([self.first])  # /compact and the like name no message
+            if (m.origin or {}).get("kind") != "task-notification":  # that was not the answer to a message
+                await self.was_read([self.first])  # /compact and the like name no message
             if m.is_error and self.stopped:
                 await self.send(t="hit", account=self.account, kind=self.full.rate_limit_type, resets=self.full.resets_at)
             elif m.is_error and m.terminal_reason not in ("aborted_streaming", "aborted_tools"):
                 await self.send(t="error", text=m.result or "; ".join(m.errors or []) or m.subtype)
+
+    async def show_work(self, ended=()):
+        await self.send(t="background", items=[w.view() for w in self.running.values()], ended=[{"id": w.id, "tool": w.tool, "state": w.state, "start": w.start} for w in ended])
+
+    async def look_at_work(self):
+        """The newest line of each, as long as something runs."""
+        with contextlib.suppress(Exception):  # the pane was closed
+            while self.running:
+                if any(await asyncio.to_thread(lambda all: [w.look() for w in all], list(self.running.values()))):
+                    await self.show_work()
+                await asyncio.sleep(background.EVERY)
+
+    async def stop_work(self, i):
+        if self.client and i in self.running:
+            try:
+                await self.client.stop_task(i)
+            except Exception as e:
+                await self.send(t="error", text=str(e)[:400])
 
     async def go_remote(self):
         """Continue this chat in a Claude Code window with Remote Control, so the user can reach it from the phone.
@@ -1253,7 +1320,7 @@ app.mount("/mcp", remote_tools)
 
 
 def idle():
-    return [p for p in PANES if p.client and not p.open and not p.connect_lock.locked()]
+    return [p for p in PANES if p.client and not p.open and not p.running and not p.connect_lock.locked()]
 
 
 async def watch():
@@ -1399,9 +1466,10 @@ async def socket(ws: WebSocket):
 
     async def call(m):
         """The auto tables tab: try a query, or run a saved one. And the connection screen."""
-        pane.jobs += 1
+        run = m["op"] == "run"
+        pane.jobs, pane.runs = pane.jobs + 1, pane.runs + run
         try:
-            if m["op"] == "run":
+            if run:
                 r = await pane.load(m["job"], m["used"])
             elif m["op"] == "databricks":
                 r = await pane.databricks(**m["with"])
@@ -1415,7 +1483,9 @@ async def socket(ws: WebSocket):
             wrapped = db.wrap(sql, "")[1] if m["op"] in ("columns", "examples") and not isinstance(e, db.SqlRejected) else 0
             await pane.send(t="reply", rid=m["rid"], error=explain(e, sql, wrapped) | {"stopped": str(e) == STOPPED})
         finally:
-            pane.jobs -= 1
+            pane.jobs, pane.runs = pane.jobs - 1, pane.runs - run
+            if run:
+                pane.ran = time.monotonic()
 
     async def news(again):
         """Which version is this, and is there a newer one? Without an answer from GitHub, only a user who asked hears about it."""
@@ -1462,6 +1532,8 @@ async def socket(ws: WebSocket):
             start(pane.take_back([m["id"]]))
         elif t == "stop":
             await pane.stop()
+        elif t == "stop_work":
+            start(pane.stop_work(m["id"]))
         elif t == "stop_check":
             pane.end_queries("form")
         elif t == "stop_sign_in":
@@ -1534,7 +1606,7 @@ async def socket(ws: WebSocket):
             for p in closed:
                 await p.disconnect()  # ensure() opens the chat again with the next message
             await pane.send(t="closed_idle", count=len(closed))
-        elif t == "usage" and pane.client and (not pane.turn or pane.turn.done()):
+        elif t == "usage" and pane.client and not pane.open:
             start(pane.usage())
         elif t == "remote":
             if m["on"] and not pane.remote and not Pane.on_remote:

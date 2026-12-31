@@ -46,7 +46,10 @@ const on = {
   block: m => { if (m.kind === 'text') newReply(); },
   text: m => addText(m.text),
   tool: m => addStep(m),
-  tool_end: m => { const li = stepItems.get(m.id); if (li && m.error) li.classList.add('bad'); working('Thinking'); },
+  tool_end: m => {
+    const li = stepItems.get(m.id); if (li) endStep(li, m.error, Shelf.holds(m.id) ? 'in the background' : Date.now() - li.from >= BRIEF ? minutes(Date.now() - li.from) : '');
+    const other = [...steps?.querySelectorAll('ul > li') || []].findLast(l => l.runs); other ? working(other.label, other.from) : working('Thinking');
+  },
   error: m => { working(null); showError(m.text); },
   read: m => {
     for (const x of Shelf.read(m.ids)) { closeSteps(); reply = null; allowTurn = false; last = x; mine(x); working('Thinking'); }
@@ -54,6 +57,13 @@ const on = {
   back: m => putBack(Shelf.back(m.ids)),
   next: () => { planned = false; closeSteps(); reply = null; Shelf.end(); working('Thinking'); },  // one answer is complete, and the message that waited gets its own
   done: m => { session = m.session || session; Shelf.waits() ? on.next() : finish(); },  // waits: sent just now, so it starts a new answer
+  background: m => {
+    for (const e of m.ended || []) { const li = stepItems.get(e.tool); if (li) endStep(li, e.state === 'failed', `${{ completed: 'done', failed: 'failed' }[e.state] || 'stopped'} after ${minutes(Date.now() - e.start)}`); }
+    Shelf.work(m.items);
+    if (!busy && !Shelf.running() && (m.ended || []).every(e => e.state === 'stopped')) { kept = null; Shelf.end(); Accounts.after(); sync(); }  // stopped by the user: Claude does not go on
+  },
+  /* What ran in the background is done, and Claude goes on by itself with the same request. busy: a message was sent at this moment, and joins */
+  goes_on: () => { if (busy) return; busy = true; stopping = false; ({ allowTurn, planned } = kept || { allowTurn: false, planned: false }); kept = reply = null; raw = ''; sync(); working('Thinking'); },
   tasks: m => Shelf.tasks(m.items),
   excel: async m => {
     let value;
@@ -191,17 +201,21 @@ const LABEL = {
   excel_pivot: i => `Pivot table ${i.name}`, excel_note: i => i.action === 'list' ? 'Reading the notes' : `Note in ${where(i)}`, excel_page_setup: () => 'Page setup', excel_shape: i => ({ add_text: 'Adding a text box', add_picture: 'Adding a picture', add_slicer: 'Adding a slicer', list: 'Looking at the shapes' }[i.action] || `Changing “${i.name}”`),
   show_plan: () => 'Making a plan', databricks_query: () => 'Querying Databricks', databricks_to_excel: i => `Loading “${i.name}”`,
   Skill: i => i.skill ? `Using the skill “${i.skill.split(':').pop()}”` : 'Using a skill', Read: i => `Reading ${file(i)}`, Glob: () => 'Looking for files', Grep: () => 'Searching in files',
-  Bash: i => i.description || 'Running a command', PowerShell: i => i.description || 'Running a command', Write: i => `Saving ${file(i)}`, Edit: i => `Changing ${file(i)}`,
+  Bash: i => i.description || 'Running a command', PowerShell: i => i.description || 'Running a command', TaskStop: () => 'Stopping the work in the background', Write: i => `Saving ${file(i)}`, Edit: i => `Changing ${file(i)}`,
   WebSearch: i => `Searching the web for “${i.query}”`, WebFetch: () => 'Reading a web page', memory_save: () => 'Remembering this', memory_remove: () => 'Forgetting this',
 };
 const file = i => String(i.file_path || 'a file').split(/[\\/]/).pop();
-function working(label) {
+/* Every step shows how long it takes, unless it is brief */
+const BRIEF = 3000, minutes = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+const showTime = () => { if (steps) { const t = Date.now() - steps.from; steps.time.textContent = t < BRIEF ? '' : minutes(t); } };
+function working(label, from = Date.now()) {
   if (!label || !busy) return;
   if (!steps) {
-    const s = el('summary', '', el('span', 'dot'), el('span', '', label));
+    const time = el('time'), s = el('summary', '', el('span', 'dot'), el('span', '', label), time); time.ariaHidden = 'true';  // or it is read aloud every second
     steps = put(el('details', 'steps', s, el('ul')));
-    steps.count = 0;
+    steps.count = 0; steps.time = time;
   }
+  if (steps.label !== label) { steps.label = label; steps.from = from; showTime(); }
   steps.querySelector('summary span:last-of-type').textContent = label + '…';
 }
 function addStep(m) {
@@ -209,12 +223,16 @@ function addStep(m) {
   const label = (LABEL[m.name] || (() => `Using ${m.name.replace(/^mcp__/, '').replace(/__/g, ': ').replace(/_/g, ' ')}`))(m.input);
   reply = null;
   working(label);
-  const li = el('li', '', label);
+  const li = el('li', '', label); li.label = label; li.runs = true; steps.from = li.from = Date.now(); showTime();
   if (m.input.sql) { const pre = el('pre', '', m.input.sql); pre.hidden = true; li.append(' ', btn('Show query', 'link', () => { pre.hidden = !pre.hidden; }), pre); }
   steps.querySelector('ul').append(li);
   steps.count++;
   stepItems.set(m.id, li);
   toBottom();
+}
+function endStep(li, bad, text) {
+  li.runs = false; li.classList.toggle('bad', !!bad); li.querySelector('time')?.remove();
+  if (text) { li.firstChild.data = `${li.label} `; li.firstChild.after(el('time', '', text)); }
 }
 function closeSteps() {
   if (!steps) return;
@@ -233,7 +251,7 @@ function showError(t) {
 const tell = (title, text) => { if (prefs?.notify !== false) Excel.notify(title, [bookName, text].filter(Boolean).join('\n')); };
 const hold = (cancel, what) => { cards.add(cancel); tell(busy ? 'Claude needs your answer' : 'Your answer is needed', what); };
 const LONG = 10_000;  // ms. Who asked something short is still here
-let since = 0, stopping = false;
+let since = 0, stopping = false, kept = null;  // kept: what the user allowed for a request that goes on in the background
 function tellDone() {
   if (Date.now() - since < LONG || stopping) return;
   const bad = log.lastElementChild?.matches('.oops'), said = Accounts.isHit() ? 'Your Claude account has reached its limit.' : bad ? log.lastElementChild.firstChild.textContent : raw.replace(/[*`#]/g, '');  // raw: a page that nobody sees is not always drawn
@@ -373,7 +391,7 @@ function sync() {
   if (!busy && document.activeElement === $('stop')) input.focus();  // the button goes away
   $('stop').hidden = !busy; $('stop').classList.toggle('quiet', some);
   $('send').hidden = busy && !some; $('send').disabled = !ready || Attach.loading() || !some;
-  input.placeholder = changePlan ? 'Press Start, or say what to change…' : skill ? 'Add details, or just send…' : quotes.length ? `Anything else${quotes.length > 1 ? ', for all of them' : ''}? (optional)` : busy ? 'Add something while Claude works…' : 'Ask a question or give a task…';
+  input.placeholder = changePlan ? 'Press Start, or say what to change…' : skill ? 'Add details, or just send…' : quotes.length ? `Anything else${quotes.length > 1 ? ', for all of them' : ''}? (optional)` : busy ? 'Add something while Claude works…' : Shelf.running() ? 'You can go on asking meanwhile…' : 'Ask a question or give a task…';
 }
 /* Is there something to send? A range alone is not: what should happen with it? */
 const filled = () => !!(input.value.trim() || skill || Attach.any() || quotes.some(q => q.ask.trim()));
@@ -396,7 +414,7 @@ function held() {
 }
 function post(m) {
   m = { ...m, id: crypto.randomUUID() };
-  if (busy) Shelf.wait(m); else { Accounts.leave(); busy = true; allowTurn = planned = stopping = false; since = Date.now(); reply = null; raw = ''; last = m; if (!m.goOn) mine(m); sync(); working('Thinking'); toBottom(true); }
+  if (busy) Shelf.wait(m); else { Accounts.leave(); busy = true; allowTurn = planned = stopping = false; kept = null; if (!Shelf.running()) since = Date.now(); reply = null; raw = ''; last = m; if (!m.goOn) mine(m); sync(); working('Thinking'); toBottom(true); }
   return inTurn(() => deliver(m));
 }
 let queue = Promise.resolve();  // one message after the other, in the order in which they were sent
@@ -420,10 +438,12 @@ function putBack(list) {
   Attach.put([...list.flatMap(m => m.files), ...Attach.take()]); Skills.chip(); showQuotes();
 }
 function finish() {
-  if (busy) tellDone();
+  const more = Shelf.running();  // in the background: Claude is not done yet
+  if (busy && !more) tellDone();
+  kept = more ? { allowTurn, planned } : null;
   busy = allowTurn = planned = false;
-  closeCards();
-  closeSteps(); reply = null; Shelf.end(); Accounts.after(); sync(); Auto.show();
+  if (!Auto.isRunning()) closeCards();
+  closeSteps(); reply = null; Shelf.end(); if (!more) Accounts.after(); sync(); Auto.show();
 }
 const stop = () => { stopping = true; closeCards(); send({ t: 'stop' }); working('Stopping'); };
 $('stop').onclick = stop;
@@ -513,12 +533,13 @@ $('btn-history').onclick = () => { $('history-list').replaceChildren(el('p', 'no
 $('close-history').onclick = () => { $('history').hidden = true; };
 function showHistory(items) {
   $('history-list').replaceChildren(...(items.length ? items.map(x => {
-    const b = btn(x.title, 'past', () => { if (busy) return toast('Wait for the current request to finish first'); clearLog(); session = x.id; send({ t: 'open', session: x.id }); $('history').hidden = true; tab('chat'); });
+    const b = btn(x.title, 'past', () => { if (busy) return toast('Wait for the current request to finish first'); if (atWork()) return; clearLog(); session = x.id; send({ t: 'open', session: x.id }); $('history').hidden = true; tab('chat'); });
     b.append(el('small', '', new Date(x.at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }))); return b;
   }) : [el('p', 'none', 'No chats yet.')]));
 }
+const atWork = () => { if (!Shelf.running()) return false; toast('Claude is still working in the background. Wait for it, or stop it first'); return true; };
 function clearLog() { for (const n of [...log.children]) if (n !== $('empty')) n.remove(); $('empty').hidden = false; reply = steps = last = null; Shelf.clear(); Accounts.leave(); stepItems.clear(); }
-$('btn-new').onclick = () => { if (busy) return toast('Stop the current request before starting a new chat'); clearLog(); session = null; send({ t: 'new' }); tab('chat'); showSelection(); input.focus(); };
+$('btn-new').onclick = () => { if (busy) return toast('Stop the current request before starting a new chat'); if (atWork()) return; clearLog(); session = null; send({ t: 'new' }); tab('chat'); showSelection(); input.focus(); };
 
 /* ---------- setup: Claude Code installed and signed in? ---------- */
 let signIn, clock;

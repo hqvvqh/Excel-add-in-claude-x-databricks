@@ -58,6 +58,16 @@ A message can hold 10 files of up to 30 MB each.
 - **You can write on.** Forgot something? Type it and press **Enter**. The message waits, and Claude reads it after the step it is busy with. Until then you can change it with the pencil or remove it with **×**. A skill starts after the answer.
 - **You can do something else.** When you work in another window, Windows tells you when a longer task is done or when Claude needs an answer. Click the message to go back to Excel. You can switch this off in **Settings**.
 
+### Long work in the background
+
+<img src="../images/background.png" width="406" alt="A line above the message box: Reading the sales files, 4:12, with the newest line Store 12 of 31 read, 5 seconds ago, and a Stop link. Below it is the list of tasks.">
+
+A script that needs minutes runs in the background. A line above the message box shows what it does, for how long, and the newest line that it wrote. When it is done, Claude goes on by itself.
+
+- **You can go on asking.** Claude answers, and the script keeps running. Keep Excel and the pane open: closing the pane stops it.
+- **No news for 3 minutes?** The line says so. Click **Ask Claude to check**. A script that writes nothing on its way can also be quiet for long, although it works.
+- **Stop** in this line ends only the script. The stop button in the message box ends only the answer.
+
 ## You stay in control
 
 <img src="../images/approve.png" width="406" alt="The question Overwrite 9 cells with data, with the old and new values and the buttons Overwrite, No, and Yes to all for this request.">

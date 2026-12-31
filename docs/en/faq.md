@@ -105,6 +105,9 @@ Every Claude plan has a limit for 5 hours and one for a week. The message says w
 **I add an account, but the pane says that it is in my list already**<br>
 Your browser was still signed in to that account. Sign out on [claude.ai](https://claude.ai), then click **Add an account** again. With two plans on one email you choose the plan on the page that asks for your permission.
 
+**A long task seems to stand still**<br>
+Look above the message box. A line there says [what runs in the background](user-guide.md#long-work-in-the-background), for how long, and what it wrote last. Is there no news? Click **Ask Claude to check**. No line at all? Then the clock at the last step in the chat shows that Claude is still busy.
+
 **The answer is wrong**<br>
 Say what is wrong, and what you expected. Give the definition that you use: *net sales is after returns*. If it matters every time, put it in **Settings > Instructions**.
 

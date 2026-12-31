@@ -65,8 +65,9 @@ async def close():
 
         async def disconnect(self):
             ended.append(self.name)
-    panes = {n: main.Pane(None) for n in ("idle", "busy", "empty")}
+    panes = {n: main.Pane(None) for n in ("idle", "busy", "background", "empty")}
     panes["idle"].client, panes["busy"].client, panes["busy"].open = Client("idle"), Client("busy"), True
+    panes["background"].client, panes["background"].running = Client("background"), {"b1": None}  # the answer is complete, a script still runs
     main.PANES.update(panes.values())
     eq("which can be closed", main.idle(), [panes["idle"]])
     main.PANES.clear()

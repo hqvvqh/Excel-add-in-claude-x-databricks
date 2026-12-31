@@ -58,6 +58,8 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 - A connection whose sign-in has ended fails for ever: `Databricks.query` drops all idle ones and tries once more.
 - The form checks a query with `DESCRIBE QUERY` (about 1 s, nothing runs), then loads 5 rows as examples.
 - Queries use `execute_async` + `cancel`, so Stop really ends them in the warehouse; limit 30 minutes, 3 at a time. `Pane.stops` keeps runs, form checks and the sign-in apart.
+- When a command in the background is done, Claude Code goes on by itself, without a message (`goes_on`). So `Pane.listen` always reads: the SDK keeps 100 messages, and after that it passes on nothing any more, not even a question for permission. That chat then stood still until the user wrote something.
+- As long as `Pane.running` holds something, a chat is not idle: whatever starts Claude Code again (settings, account, update, "Close idle chats") waits, because the command ends with it.
 - Starting Claude Code takes about 6 s. `Pane.switch` does it in the background; the message loop in `socket` must never wait for it.
 
 ## On a developer's computer

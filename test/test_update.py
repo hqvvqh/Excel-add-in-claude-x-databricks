@@ -115,7 +115,7 @@ update.check(True)
 
 
 async def upgrade(jobs=0, later=False):
-    pane = type("Pane", (), {"jobs": jobs, "turn": None, "sent": []})()
+    pane = type("Pane", (), {"jobs": jobs, "open": False, "running": {}, "sent": []})()
 
     async def send(**m):
         pane.sent.append(m)

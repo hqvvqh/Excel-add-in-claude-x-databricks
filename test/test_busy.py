@@ -1,4 +1,4 @@
-"""Messages that are sent while Claude works, and its task list, with the real Claude Code on a made-up Claude.   python test/test_busy.py
+"""Messages that are sent while Claude works, its task list, and work in the background, with the real Claude Code on a made-up Claude.   python test/test_busy.py
 Needs no account and nothing leaves this computer. Without Claude Code it is skipped."""
 import asyncio
 import json
@@ -85,6 +85,8 @@ async def check(home):
         got.append(m)
         if m["t"] == "excel":  # the page: every step in Excel takes a moment
             asyncio.get_running_loop().call_later(slow[0], lambda: (f := pane.waiting.get(m["id"])) and not f[0].done() and f[0].set_result({"ok": True, "value": {"sheets": []}}))
+        if m["t"] == "permit":
+            pane.waiting[m["id"]][0].set_result({"allow": True})
     pane.send = send
 
     def say(text, **more):
@@ -101,6 +103,9 @@ async def check(home):
             assert time.time() < end, f"{what}: {got[-6:]}, {heard[-1:]}"
             await asyncio.sleep(.05)
 
+    async def answered():
+        await until(lambda: not pane.open, "the end of the answer")
+
     def eq(what, is_, want):
         assert is_ == want, f"{what}\n  is   {is_}\n  want {want}"
 
@@ -111,7 +116,7 @@ async def check(home):
     late = say("Leave out Internal")
     await asyncio.sleep(.3)
     eq("it waits", kinds("read"), [("read", [first])])
-    await pane.turn
+    await answered()
     eq("read in the same answer", (kinds("read", "back", "next", "error"), [m["t"] for m in got].count("done"), "Leave out Internal" in heard[2], "excel_context" in heard[2]), ([("read", [first]), ("read", [late])], 1, True, True))
     items = [[(x["text"], x["state"]) for x in m["items"]] for m in got if m["t"] == "tasks"]
     eq("the list grows", [len(x) for x in items[:3]], [0, 0, 3])
@@ -130,7 +135,7 @@ async def check(home):
     eq("taken back", kinds("back"), [("back", [wrong])])
     await until(lambda: any(m["t"] == "text" for m in got), "the last words")
     late = say("One more thing")
-    await pane.turn
+    await answered()
     eq("it gets an answer of its own", kinds("read", "next", "done"), [("read", [first]), ("next", None), ("read", [late]), ("done", None)])
     eq("Claude never saw the other one", ["No\"" in h for h in heard].count(True), 0)
 
@@ -142,7 +147,7 @@ async def check(home):
     two = [say("And this"), say("And that")]
     t = time.time()
     await pane.stop()
-    await pane.turn
+    await answered()
     eq("Stop gives them back and starts nothing", (kinds("back", "next", "done", "error"), len(script), time.time() - t < 5), ([("back", two), ("done", None)], 1, True))
 
     # a skill starts when the answer is complete. An older list that is not finished stays away until Claude goes on with it
@@ -152,12 +157,12 @@ async def check(home):
     first = say("Again")
     await until(lambda: any(m["t"] == "excel" for m in got), "a step")
     skill = say("Lan", skill="hello")
-    await pane.turn
+    await answered()
     eq("the skill", (kinds("read", "next", "error"), "SPECIAL: greet Lan" in "".join(heard)), ([("read", [first]), ("next", None), ("read", [skill])], True))
     got.clear()
     script[:] = [make("D", "E", "F"), [state(4, "completed")], ["Bye"]]
     say("Something else")
-    await pane.turn
+    await answered()
     eq("only the new list, then the older one too", [["".join(x["text"] for x in m["items"])] for m in got if m["t"] == "tasks"], [[""], [""], ["DEF"], ["ABCDEF"]])
 
     # Plan first: nothing is changed before the user says yes. What they write instead comes right after the plan
@@ -175,20 +180,92 @@ async def check(home):
     await until(lambda: len(plans()) == 2, "another plan")
     eq("Claude knows what to change", ("wants something else" in heard[seen + 2], "Use B1" in heard[seen + 2], kinds("read")[-1]), (True, True, ("read", [other])))
     pane.waiting[plans()[1]["id"]][0].set_result({"go": True})
-    await pane.turn
+    await answered()
     eq("after yes", [m["op"] for m in got if m["t"] == "excel"], ["overview", "write"])
     say("And another one")
-    await pane.turn
+    await answered()
     eq("the next request needs its own plan", [m["op"] for m in got if m["t"] == "excel"], ["overview", "write"])
     main.prefs.save(edits="ask")
 
     got.clear()
     script[:] = [["short"]]
     pane.hear({"text": "/compact", "context": None}, asyncio.create_task)
-    await asyncio.wait_for(pane.turn, 15)
+    await answered()
     eq("/compact ends", got[-1]["t"], "done")
+
+    # A command in the background. When it is done Claude goes on by itself, also after more messages than the SDK keeps
+    got.clear()
+    work = lambda command, text, **k: ("Bash", {"command": command, "description": text, "run_in_background": True, **k})
+    lines = lambda n, wait=1: f"for i in $(seq {n}); do echo Store $i of {n} read; sleep {wait}; done"
+    last = lambda t: next((m for m in reversed(got) if m["t"] == t), {})
+    script[:] = [make("Read", "Shorten", "Check") + [work(lines(4), "Reading the sales files")], ["It runs."], [state(10, "completed"), READ], ["many words " * 80], ["never"]]
+    first = say("Read all stores")
+    await answered()
+    eq("the answer ends, the work goes on", ([w.text for w in pane.running.values()], got[-1]["t"], pane in {*main.PANES, pane} and not pane.open), (["Reading the sales files"], "done", True))
+    main.PANES.add(pane)
+    eq("this chat is not idle", main.idle(), [])
+    pane.stale = True
+    await pane.restart()
+    await pane.ensure()
+    eq("and is not started again now", bool(pane.running and pane.stale), True)
+    pane.stale = False
+    await until(lambda: "Store 2 of 4 read" in str(last("background")), "what it says")
+    row, step = last("background")["items"][0], next(m for m in got if m["t"] == "tool" and m["name"] == "Bash")
+    eq("the row", (row["text"], row["last"], row["tool"], 0 <= row["at"] - row["start"] < 20000), ("Reading the sales files", "Store 2 of 4 read", step["id"], True))
+    await until(lambda: any(m["t"] == "goes_on" for m in got), "Claude goes on")
+    await answered()
+    eq("by itself", (kinds("read", "back", "next", "error"), [m["t"] for m in got].count("goes_on"), [m["t"] for m in got].count("done"), [m["state"] for m in last("background")["ended"]], last("background")["items"]), ([("read", [first])], 1, 2, ["completed"], []))
+    eq("with its task list", [x["state"] for x in last("tasks")["items"]], ["completed", "pending", "pending"])
+    eq("Claude has the result", "task-notification" in heard[-2], True)
+
+    # A question meanwhile gets its own answer, and one that comes while Claude goes on joins that answer. The auto tables of the user go first
+    got.clear()
+    script[:] = [[work(lines(3), "Reading")], ["It runs."], ["Here is your answer"], [READ], ["And the rest"], ["never"]]
+    say("Again")
+    await answered()
+    other = say("Something else meanwhile")
+    await answered()
+    eq("a question meanwhile", (kinds("read")[-1], bool(pane.running), [m["t"] for m in got].count("goes_on"), len(script)), (("read", [other]), True, 0, 3))
+    pane.runs = 1
+    await until(lambda: not pane.running, "the end of the work")
+    await asyncio.sleep(1)
+    eq("Claude waits for the auto tables", (pane.open, [m["t"] for m in got].count("goes_on")), (False, 0))
+    pane.runs = 0
+    await until(lambda: pane.open and any(m["t"] == "excel" for m in got), "Claude goes on")
+    late = say("Wait, one thing")
+    await answered()
+    eq("it joins", (kinds("read")[-1], kinds("next", "back", "error"), "Wait, one thing" in heard[-1], script), (("read", [late]), [], True, [["never"]]))
+
+    # Stop at the row ends the work, and Claude does not start again because of that. Stop for the answer leaves the work alone
+    got.clear()
+    slow[0] = 20
+    script[:] = [[work(lines(60), "Reading"), READ], ["never"]]
+    say("And again")
+    await until(lambda: pane.running and any(m["t"] == "excel" for m in got), "both run")
+    await pane.stop()
+    await answered()
+    eq("only the answer has ended", len(pane.running), 1)
+    await pane.stop_work(next(iter(pane.running)))
+    await until(lambda: not pane.running, "the end of the work")
+    await asyncio.sleep(1)
+    eq("stopped", (last("background")["ended"][0]["state"], kinds("goes_on", "error"), script), ("stopped", [], [["never"]]))
+
+    # Claude Code ends unexpectedly: the row goes, and the next message starts it again
+    got.clear()
+    slow[0] = .1
+    script[:] = [[work(lines(60), "Reading")], ["It runs."], ["Here again"]]
+    say("Last one")
+    await answered()
+    pane.client._transport._process.kill()
+    await until(lambda: not pane.client, "it has ended")
+    eq("nothing runs any more", (pane.running, last("background")["items"], kinds("error")), ({}, [], []))
+    say("Are you there?")
+    await answered()
+    eq("it is", ("".join(m["text"] for m in got if m["t"] == "text").strip()[-10:], kinds("error")), ("Here again", []))
+    main.PANES.discard(pane)
     await pane.disconnect()
     await asyncio.gather(*main.CLOSING)
+    await until(lambda: not [t for t in main.BEHIND if "listen" in str(t)], "nobody listens to it any more")
     server.should_exit = True
     await serving
     print("PASS")
