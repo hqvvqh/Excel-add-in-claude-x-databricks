@@ -25,6 +25,9 @@
   fresh('ab '); paste(A); type('cd'); const from = 3, to = 24;
   await at(to); key('Backspace'); is('Backspace', box(), 'ab  cd'); document.execCommand('undo'); is('undo', box(), 'ab #Bank guarantee.xlsx cd');
   await at(from); key('Delete'); is('Delete', box(), 'ab  cd'); document.execCommand('undo');
+  const ctrl = (k, p) => { input.setSelectionRange(p, p); input.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true })); return [input.selectionStart, input.selectionEnd]; };
+  is('Ctrl+Backspace after the space, and on a word that touches it', [ctrl('Backspace', to + 1), (fresh('ab '), paste(A), document.execCommand('delete'), type('with '), ctrl('Backspace', to + 5))], [[from, to + 1], [to, to + 5]]);
+  is('Ctrl+Delete', [ctrl('Delete', from - 1), ctrl('Delete', 0)], [[from - 1, to], [0, 0]]); fresh('ab '); paste(A); type('cd');
   const press = k => input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })), click = () => input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
   press('ArrowRight'); await at(from); is('to the right', await at(from + 1), [to, to]); is('to the left', await at(to - 1), [from, from]);
   is('with Shift', await at(from, from + 1, 'forward'), [from, to]); is('and back', await at(from, to - 1, 'forward'), [from, from]); is('from the right', [await at(to), await at(to - 1, to, 'backward')], [[to, to], [from, to]]);

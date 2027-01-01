@@ -76,14 +76,18 @@ const Paths = (() => {
   }
   /* A name is one thing: Backspace and Delete take all of it, and the cursor does not stop in it */
   input.addEventListener('keydown', e => {
+    outside();  // keys can come faster than selectionchange
     const at = input.selectionStart, left = e.key === 'Backspace';
     if (!left && e.key !== 'Delete' || at !== input.selectionEnd) return;
-    const m = marks().find(m => left ? at > m.from && at <= m.to : at >= m.from && at < m.to);
-    if (m) input.setSelectionRange(m.from, m.to);
+    const all = marks(), m = left ? all.findLast(m => m.to <= at) : all.find(m => m.from >= at);
+    if (!m) return;
+    const between = left ? input.value.slice(m.to, at) : input.value.slice(at, m.from), word = e.ctrlKey && (left ? /^\S+\s*$/ : /^\s*\S+$/).test(between);
+    if (!between || e.ctrlKey && !between.trim()) input.setSelectionRange(left ? m.from : at, left ? at : m.to);
+    else if (word) input.setSelectionRange(left ? m.to : at, left ? at : m.from);  // with Ctrl: the word that touches the name, and not a part of the name too
   });
   let was = 0, mouse = false;  // where the cursor was, and what moved it last
   document.addEventListener('pointerdown', () => { mouse = true; }); document.addEventListener('keydown', () => { mouse = false; }, true);
-  document.addEventListener('selectionchange', () => {
+  function outside() {
     if (document.activeElement !== input) return;
     const { selectionStart: a, selectionEnd: b, selectionDirection: d } = input, all = marks(), in_ = p => all.find(m => p > m.from && p < m.to);
     const [moving, other] = d === 'backward' ? [a, b] : [b, a], m = in_(moving), o = in_(other);
@@ -92,7 +96,8 @@ const Paths = (() => {
     was = moves;
     const from = Math.min(moves, stays), to = Math.max(moves, stays);
     if (from !== a || to !== b) input.setSelectionRange(from, to, moves < stays ? 'backward' : 'forward');
-  });
+  }
+  document.addEventListener('selectionchange', outside);
   /* Elsewhere the path is worth more than the name */
   for (const type of ['copy', 'cut']) document.addEventListener(type, e => {
     const own = e.target === input, text = own ? input.value.slice(input.selectionStart, input.selectionEnd) : String(getSelection()), all = full(text);
