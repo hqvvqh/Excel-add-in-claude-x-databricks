@@ -304,6 +304,10 @@ globalThis.editCases = async ({ where, only, tell, budget }) => {
     is('ways to write it', await date(null, '2026-12-25', '20261225', '25 Dec 2026', '25-Dec-26', '2026-12-25T18:00:00'), [46381, 46381, 46381, 46381, 46381.75]); is('no such day', await date(null, '31/02/2026', '30/01/2026'), ['31/02/2026', 46052]);
     await dirty([['A', 'B'], [46054, 'x'], ['25/12/2026', 'y']]); is('dates that Excel may have read wrong', /wrong way round/.test((await go('clean', { range: 'A1:B3', steps: [{ columns: ['A'], do: 'to_date' }] })).notes?.[0]), true);
   });
+  await T('clean beside a formula with more results', true, async () => {
+    await dirty([['A', 'B'], ['x ', ''], ['y ', ''], ['z', '']]); await X(async c => { at(c).getRange('B2').formulas = [['=A2:A4&" "']]; }); is('spills', (await cells('B2:B4', 'values')).flat(), ['x  ', 'y  ', 'z ']);
+    is('the rest is empty', (await cells('B2:B4')).flat(), ['=A2:A4&" "', '', '']); await go('clean', { range: 'A1:B4', steps: [{ do: 'trim' }] }); is('cleaned', (await cells('A2:B4', 'values')).flat(), ['x', 'x ', 'y', 'y ', 'z', 'z ']); await undo(); is('undo', (await cells('A2:B4', 'values')).flat(), ['x ', 'x  ', 'y ', 'y  ', 'z', 'z ']);
+  });
   await T('clean, split', false, async () => {
     await dirty([['Code', 'N'], ['HCM - S1', 1], ['HN - S2 - x', 2], ['DN', 3]]); const r = await go('clean', { range: 'A1:B4', steps: [{ columns: ['Code'], do: 'split', by: ' - ', into: ['City', 'Shop'] }] });
     is('split', await cells('A1:D4'), [['Code', 'N', 'City', 'Shop'], ['HCM - S1', 1, 'HCM', 'S1'], ['HN - S2 - x', 2, 'HN', 'S2 - x'], ['DN', 3, 'DN', '']]); is('said', r.notes, ['1 row of Code had fewer parts than 2.']); await undo(); is('undo', await cells('A1:D2'), [['Code', 'N', '', ''], ['HCM - S1', 1, '', '']]);

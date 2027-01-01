@@ -375,19 +375,19 @@ namespace ClaudeXDatabricks
             }
         }
 
-        /// <summary>Formulas where there are any, the plain value in every other cell.</summary>
+        /// <summary>Formulas where there are any, the plain value in every other cell, and "" in a cell that shows a result of a formula beside it: writing that back would break it.</summary>
         static object[,] Formulas(Excel.Range r, bool r1c1)
         {
             var cells = Values(r);
-            object has = r.HasFormula;
-            if (has is bool some && !some) return cells;
+            object has = r.HasFormula, spills = Late(r, "HasSpill");
+            bool spilled = Mixed(spills) ? spills is DBNull : (bool)spills, none = has is bool some && !some;
+            if (none && !spilled) return cells;
             var f = new object[cells.GetLength(0), cells.GetLength(1)];
-            Read(r, r1c1, f, 0, 0, f.GetLength(0), f.GetLength(1));
-            object spills = Late(r, "HasSpill");
-            bool spilled = Mixed(spills) ? spills is DBNull : (bool)spills;
+            if (none) f = Grid(Formula(r, r1c1), x => x); else Read(r, r1c1, f, 0, 0, f.GetLength(0), f.GetLength(1));
             for (int i = 0; i < cells.GetLength(0); i++)
                 for (int j = 0; j < cells.GetLength(1); j++)
                     if (f[i, j] is string s && s.StartsWith("=", StringComparison.Ordinal)) cells[i, j] = spilled && Spilled(Part(r, i, j, 1, 1)) ? "" : s;
+                    else if (spilled && "".Equals(f[i, j])) cells[i, j] = "";
             return cells;
         }
 

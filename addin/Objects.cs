@@ -703,7 +703,9 @@ namespace ClaudeXDatabricks
                 foreach (bool named in new[] { true, false })
                     for (int i = 0; i < want.Count; i++)
                         if (mine[i] == null && (mine[i] = there.FirstOrDefault(d => Same(d.SourceName, found[i].SourceName) && (int)d.Function == Sums[How(want[i]), "function"] && (!named || Text(want[i], "name") != null && Same(d.Name.Trim(), Text(want[i], "name").Trim())))) != null) there.Remove(mine[i]);
-                foreach (var f in there) f.Orientation = Excel.XlPivotFieldOrientation.xlHidden;
+                foreach (var f in there)
+                    try { f.Orientation = Excel.XlPivotFieldOrientation.xlHidden; }
+                    catch (COMException e) when (!Bridge.IsBusy(e) && !p.TableRange2.Worksheet.ProtectContents) { ((Excel.PivotItem)((Excel.PivotField)(object)p.DataPivotField).PivotItems(f.Name)).Visible = false; }  // Excel only takes a calculated field away like this
                 for (int i = 0; i < want.Count; i++)
                 {
                     var w = want[i];

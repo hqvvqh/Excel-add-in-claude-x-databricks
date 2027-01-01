@@ -732,7 +732,7 @@
       /* change: the new value of a cell. why: what to say of a text that stays. blanks: also the empty cells */
       each(change, why, blanks) {
         this.values.forEach((v, i) => {
-          if (isF(this.formulas[i]) && this.formulas[i] !== v || isBlank(v) && !blanks) return;
+          if (isF(this.formulas[i]) && this.formulas[i] !== v || this.formulas[i] === '' && !isBlank(v) || isBlank(v) && !blanks) return;  // a formula, or a result of one beside it
           const x = change(v, i), at = colName(r.columnIndex + this.j) + (r.rowIndex + 2 + i);
           if (x === v) { if (why && typeof v === 'string') { const l = left[`${this.name}: ${why}`] ||= { count: 0, examples: [] }; l.count++; if (l.examples.length < 8) l.examples.push(`${at} ${v.slice(0, 40)}`); } return; }
           this.values[i] = x; this.formulas[i] = x; this.touched = true; changed.add(this.j + ':' + i); done[this.now] = (done[this.now] || 0) + 1; if (examples.filter(e => e.step === this.now).length < 3) examples.push({ step: this.now, cell: at, before: isBlank(v) ? '(blank)' : v, after: x });

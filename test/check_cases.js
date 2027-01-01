@@ -13,10 +13,10 @@ globalThis.checkCases = async ({ where, only }) => {
   const ALL = ['mock', 'addin', 'excel'], MOST = ['mock', 'excel'], REAL = ['excel'];
 
   await T('calculate', MOST, async () => {
-    await make([['Model', [['Store', 'Sales'], ['S1', 30], ['S2', 10], ['S1', 20], ['Total', '=SUM(B2:B4)']]]]);
-    const r = await go('calculate', { sheet: 'Model', formulas: ['=SUM(B2:B4)*2', 'B2+B3', '=A2:B3', '=Report!B1'] });
-    is('values', r.results, [{ formula: '=SUM(B2:B4)*2', value: 120 }, { formula: 'B2+B3', value: 40 }, { formula: '=A2:B3', rows: 2, columns: 2, values: [['S1', 30], ['S2', 10]] }, { formula: '=Report!B1', value: '#DIV/0!' }]);
-    is('nothing written', [changes.length, await X(async c => { const u = c.workbook.worksheets.getItem('Model').getUsedRange(); u.load('address'); await c.sync(); return u.address; })], [0, 'Model!A1:B5']);
+    await make([['Model', [['Store', 'Sales'], ['S1', 30], ['S2', 10], ['S1', 20], ['Total', '=SUM(B2:B4)', '=1/0']]]]);
+    const r = await go('calculate', { sheet: 'Model', formulas: ['=SUM(B2:B4)*2', 'B2+B3', '=A2:B3', '=Model!C5'] });
+    is('values', r.results, [{ formula: '=SUM(B2:B4)*2', value: 120 }, { formula: 'B2+B3', value: 40 }, { formula: '=A2:B3', rows: 2, columns: 2, values: [['S1', 30], ['S2', 10]] }, { formula: '=Model!C5', value: '#DIV/0!' }]);
+    is('nothing written', [changes.length, await X(async c => { const u = c.workbook.worksheets.getItem('Model').getUsedRange(); u.load('address'); await c.sync(); return u.address; })], [0, 'Model!A1:C5']);
     is('one that is refused does not stop the rest', (await go('calculate', { sheet: 'Model', formulas: ['=WEBSERVICE("https://example.com")', '=B2'] })).results.map(x => x.value ?? /^WEBSERVICE is not/.test(x.error)), [true, 30]);
     is('none', await wrong('calculate', { formulas: [] }), 'Give formulas: 1 to 50 of them.');
   });

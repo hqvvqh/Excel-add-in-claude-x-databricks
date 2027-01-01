@@ -67,8 +67,12 @@ namespace ClaudeXDatabricks
             if (f.Length > 255) throw new StepError("InvalidArgument", "Excel calculates a formula of at most 255 characters without writing it, and this one has " + f.Length + ". Give sheet, so that its cells need no sheet name, or cut it in two: " + formula.Substring(0, 60) + "…");
             object v = s.Evaluate(f);
             Own(out _, out string list);
-            if (v is int code && (code & 0xFFFF) == 2015 && f.Length < 243 && s.Evaluate("=IFERROR(" + f.Substring(1) + list + "1)") is int)  // #VALUE! is also what it says to a formula that it cannot read
-                throw new StepError("InvalidFormula", "Excel does not accept this formula: " + formula);
+            if (v is int code && (code & 0xFFFF) == 2015 && f.Length < 230)  // #VALUE! is also what it says to a formula that it cannot read, and instead of a newer error
+            {
+                object kind = s.Evaluate("=IFERROR(ERROR.TYPE(" + f.Substring(1) + ")" + list + "0)");
+                if (kind is int) throw new StepError("InvalidFormula", "Excel does not accept this formula: " + formula);
+                if (kind is double d && d >= 9 && d <= 14) v = new[] { 2045, 2046, 2047, 2048, 2049, 2050 }[(int)d - 9];
+            }
             int rows = 1, columns = 1;
             if (v is Excel.Range r)
             {
