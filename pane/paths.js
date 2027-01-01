@@ -49,7 +49,7 @@ const Paths = (() => {
   const echo = $('echo');
   function box() {
     const on = marks().length > 0;
-    $('typed').classList.toggle('on', on);
+    $('typed').classList.toggle('on', on); input.spellcheck = !on;  // no red lines under the name of a file
     echo.replaceChildren(...on ? [...draw(input.value), '\u200b'] : []);  // the last one: an empty line at the end counts too
     echo.style.width = input.clientWidth + 'px'; echo.scrollTop = input.scrollTop;  // without the scroll bar
   }

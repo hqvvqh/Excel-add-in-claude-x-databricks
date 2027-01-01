@@ -12,13 +12,13 @@
   // what the user sees, and what Claude reads
   fresh('compare '); is('a path is taken', paste(`"${A}"`)); type('with '); paste(B); type('please');
   is('names', box(), 'compare #Bank guarantee.xlsx with #Budget.xlsx please'); is('paths', Paths.full(input.value), `compare "${A}" with "${B}" please`);
-  is('the same text with icons behind it', [$('typed').className, plain($('echo').textContent), $('echo').querySelectorAll('.fname .sign').length, $('echo').querySelector('.fname').title], ['on', box() + '\u200b', 2, A]);
+  is('the same text with icons behind it', [$('typed').className, input.spellcheck, plain($('echo').textContent), $('echo').querySelectorAll('.fname .sign').length, $('echo').querySelector('.fname').title], ['on', false, box() + '\u200b', 2, A]);
   const r0 = $('echo').querySelectorAll('.fname')[1].getBoundingClientRect(), over = (x, y) => { input.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y, bubbles: true })); return input.title; };
   is('the mouse on a name, and next to it', [over(r0.x + 20, r0.y + 8), over(r0.right + 8, r0.y + 8)], [B, '']);
   fresh(); paste(`"${B}"\r\n"${C}"`); is('two files with one name', [box(), Paths.full(input.value)], ['#Budget.xlsx, #Oct\\Budget.xlsx ', `"${B}", "${C}" `]);
   fresh(); paste('\\\\server\\share\\Plan 2027.pptx'); paste('C:\\Reports\\2026\\'); is('a server, and a folder', [box(), Paths.full(input.value)], ['#Plan 2027.pptx #2026 ', '"\\\\server\\share\\Plan 2027.pptx" "C:\\Reports\\2026\\" ']);
   fresh('in'); paste(A); document.execCommand('delete'); type('now'); is('words that touch it', Paths.full(input.value), `in "${A}" now`);
-  for (const text of ['Open C:\\x\\a.xlsx or read_excel("C:\\x\\b.xlsx") or "C:\\x\\c.xlsx"', 'a\tb\r\n1\t2', 'C:\\', '"Net sales"', 'https://example.com/a.xlsx']) { fresh(); is(`stays text: ${text}`, [paste(text), $('typed').className, $('echo').textContent], [false, '', '']); }
+  for (const text of ['Open C:\\x\\a.xlsx or read_excel("C:\\x\\b.xlsx") or "C:\\x\\c.xlsx"', 'a\tb\r\n1\t2', 'C:\\', '"Net sales"', 'https://example.com/a.xlsx']) { fresh(); is(`stays text: ${text}`, [paste(text), $('typed').className, input.spellcheck, $('echo').textContent], [false, '', true, '']); }
   fresh('see '); paste('"C:\\x\\gone.xlsx"'); type('now'); await nap(30); is('no such file: the path again', [box(), input.selectionStart], ['see "C:\\x\\gone.xlsx" now', 24]);
 
   // a name is one thing
