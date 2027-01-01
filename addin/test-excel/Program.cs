@@ -18,7 +18,7 @@ namespace ClaudeXDatabricks
         {
             public readonly Queue<Action> Next = new Queue<Action>();
             public Excel.Application App { get; } = new Excel.Application();
-            public int Window => App.ActiveWindow.Hwnd;
+            public int Window { get; set; }
             public bool Editing() => false;
             public void Post(string json) => Console.WriteLine(json);
             public void Later(Action work) { Thread.Sleep(200); Next.Enqueue(work); }
@@ -67,11 +67,12 @@ namespace ClaudeXDatabricks
                 ((Excel.Worksheet)(object)book.Worksheets.Add(Type.Missing, first, Type.Missing, Type.Missing)).Name = "Report";
                 first.Activate();
                 book.SaveAs(file, Excel.XlFileFormat.xlOpenXMLWorkbook, Type.Missing, Type.Missing, Type.Missing, Type.Missing, Excel.XlSaveAsAccessMode.xlNoChange, Type.Missing, Type.Missing, Type.Missing, Type.Missing, Type.Missing);
+                host.Window = book.Windows[1].Hwnd;
                 var bridge = new Bridge(host);
                 for (string line; (line = Console.ReadLine()) != null;)
                 {
                     if (line.Length > 0 && line[0] == '{') bridge.Receive(line);
-                    else if (line.StartsWith("!budget ")) { string[] words = line.Split(new[] { ' ' }, 3); Budget(host.App, words[1], words[2]); book.Activate(); }
+                    else if (line.StartsWith("!budget ")) { string[] words = line.Split(new[] { ' ' }, 3); Budget(host.App, words[1], words[2]); book.Windows[1].Activate(); }
                     while (host.Next.Count > 0) host.Next.Dequeue()();
                     if (host.App.ActiveWindow.SelectedSheets.Count > 1) { Console.Error.WriteLine("Several sheets are selected together after " + line.Substring(0, Math.Min(300, line.Length))); Environment.ExitCode = 3; }
                 }
