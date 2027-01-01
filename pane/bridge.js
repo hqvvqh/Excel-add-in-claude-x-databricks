@@ -201,7 +201,7 @@ const Excel = (() => {
     setFields(place, fields) { this.do('pivot.fields', place, fields); }  // 'rows', 'columns', 'filters': [{field, items}], 'values': [{field, function, name, format}]
     group(field, units) { return this.ask('pivot.group', field, units); }  // dates by days, months, quarters, years: [[years, name of its field], …], the largest first. null takes the groups away
     setCalculated(name, formula) { this.do('pivot.calculated', name, formula); }  // null takes it away
-    sort(field, order, by = null) { this.do('pivot.sort', field, order, by); }  // ascending, descending, manual. by: one of the values
+    sortBy(field, order, by = null) { this.do('pivot.sort', field, order, by); }  // ascending, descending, manual. by: one of the values
     set(o) { for (const [k, v] of Object.entries(o)) this.do('pivot.set', k, v); }  // name, source, layout, style, grandRows, grandColumns, subtotals, repeatLabels
     refresh() { this.do('pivot.refresh'); }
     delete() { this.do('pivot.delete'); }

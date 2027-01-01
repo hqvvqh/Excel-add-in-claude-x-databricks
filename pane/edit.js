@@ -467,7 +467,7 @@
       const spread = k => k === 'values' ? fields(a[k]).map(v => ({ ...v, ...(v.base_field ? { base_field: real(v.base_field).at(-1) } : {}), ...(PERCENT.test(v.show_as) && !v.format ? { format: '0.0%' } : {}) }))
         : fields(a[k]).flatMap(f => part(f.field) || !parts.some(x => same(x.of, f.field)) ? [{ ...f, field: part(f.field) || f.field }] : real(f.field).filter(x => !named.has(x)).map(field => ({ ...f, field })));
       for (const k of PLACES) if (a[k]) { p.setFields(k, spread(k)); await ctx.sync(); }
-      p.set(set(a)); for (const x of a.sort || []) p.sort(real(x.field).at(-1), x.descending ? 'descending' : 'ascending', x.by || null);
+      p.set(set(a)); for (const x of a.sort || []) p.sortBy(real(x.field).at(-1), x.descending ? 'descending' : 'ascending', x.by || null);
       await ctx.sync();
     };
     const result = async p => { p.load(PIVOT); await ctx.sync(); const r = p.getRange().getUsedRangeOrNullObject(); r.load('address,values'); await ctx.sync(); return { done: true, ...seen(p), first_rows: r.isNullObject ? [] : r.values.slice(0, 12) }; };
@@ -507,7 +507,7 @@
       for (const g of a.group || []) { x.group(g.field, before.groups?.find(b => XL.norm(b.field) === XL.norm(g.field))?.by || null); await c.sync(); }
       for (const k of PLACES) if (a[k] || a.group && k !== 'values') { x.setFields(k, fields(before[k])); await c.sync(); }
       for (const f of a.calculated || []) { x.setCalculated(f.name, before.calculated?.find(b => XL.norm(b.name) === XL.norm(f.name))?.formula || null); await c.sync(); }
-      for (const f of a.sort || []) { const o = order.find(b => XL.norm(b.field) === XL.norm(f.field)); if (o) x.sort(o.field, o.order, o.by); } await c.sync();
+      for (const f of a.sort || []) { const o = order.find(b => XL.norm(b.field) === XL.norm(f.field)); if (o) x.sortBy(o.field, o.order, o.by); } await c.sync();
     }) });
     return out;
   });

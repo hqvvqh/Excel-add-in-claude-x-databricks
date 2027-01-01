@@ -354,7 +354,7 @@
       const unique = heads.map(h => { const k = XL.norm(h), i = (used.get(k) || 0) + 1; used.set(k, i); return i > 1 ? `${h} ${i}` : h; });
       ws.getRangeByIndexes(0, 0, 1, width).values = [unique.map(asText)];
       for (let i = 0; i < lines.length; i += step) { const part = lines.slice(i, i + step); ws.getRangeByIndexes(1 + i, 0, part.length, width).values = part.map(r => r.map(asText)); await ctx.sync(); }
-      const all = ws.getRangeByIndexes(0, 0, lines.length + 1, width); ctx.workbook.tables.add(all, true);
+      const all = ws.getRangeByIndexes(0, 0, lines.length + 1, width); ws.tables.add(all, true);
       ws.getRangeByIndexes(1, keys.length + 2, lines.length, 3).numberFormat = '#,##0.######'; all.autofitColumns(); ws.freezeRows(1); await ctx.sync();
     });
     const address = area(0, 0, lines.length + 1, heads.length); UI.changed({ text: 'Put the differences in', ref: quote(a.to_sheet) + '!' + address, undo: () => dropSheet(a.to_sheet, address) });
