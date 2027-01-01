@@ -253,7 +253,8 @@
       const notes = s.getNotes(), looks = u.getRow(0).getLooks(['columnHidden']); await ctx.sync();
       const more = (k, x) => { (sending[k] ||= []).push(x); };
       if (s.visibility !== 'Visible') more('hidden_sheets', s.name);
-      const gone = looks.value.columnHidden.filter(x => x[4] === true).map(([, j, , cols]) => `${colName(left + j)}:${colName(left + j + cols - 1)}`); if (gone.length) more('hidden_columns', `${s.name} ${gone.join(', ')}`);
+      const gone = []; for (const [, j, , cols, hides] of looks.value.columnHidden) if (hides) { const last = gone.at(-1); if (last && last[1] === j) last[1] = j + cols; else gone.push([j, j + cols]); }
+      if (gone.length) more('hidden_columns', `${s.name} ${gone.map(([a, b]) => `${colName(left + a)}:${colName(left + b - 1)}`).join(', ')}`);
       if (notes.value.length) more('notes_and_comments', `${s.name}: ${notes.value.length}`);
       if (s.isFiltered) more('sheets_with_a_filter_on', s.name);
       if (s.circular) add('formula_that_refers_to_itself', quote(s.name) + '!' + s.circular);

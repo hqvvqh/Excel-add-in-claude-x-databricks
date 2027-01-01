@@ -656,6 +656,9 @@ namespace ClaudeXDatabricks
         static readonly int[] Edges = { 7, 8, 9, 10 };  // left, top, bottom, right
         const int None = -4142;
 
+        /// <summary>For more than one column, Hidden only tells about the first. Their width tells when they differ, and is 0 for a hidden one.</summary>
+        static object Hidden(object size, Func<object> one) => Mixed(size) ? null : Num(size) == 0 ? true : one();
+
         static object Look(Excel.Range r, string what)
         {
             switch (what)
@@ -674,8 +677,8 @@ namespace ClaudeXDatabricks
                 case "wrap": return r.WrapText;
                 case "columnWidth": return r.ColumnWidth;
                 case "rowHeight": return r.RowHeight;
-                case "rowHidden": return r.EntireRow.Hidden;
-                case "columnHidden": return r.EntireColumn.Hidden;
+                case "rowHidden": return Hidden(r.RowHeight, () => r.EntireRow.Hidden);
+                case "columnHidden": return Hidden(r.ColumnWidth, () => r.EntireColumn.Hidden);
                 case "underline": object under = r.Font.Underline; return Mixed(under) ? null : (object)(Num(under) != None);
                 case "strike": return r.Font.Strikethrough;
                 case "valign": return r.VerticalAlignment;

@@ -82,6 +82,7 @@ globalThis.editCases = async ({ where, only, tell, budget }) => {
     await go('lines', { action: 'insert', range: 'B:B' }); is('insert column', (await cells())[1].slice(0, 4), ['2026-10', '', 'S1', 30]); await undo(); is('insert column, undo', await cells(), was);
     await go('lines', { action: 'delete', range: '2:3' }); is('delete rows', (await cells()).map(r => r[2]), ['Sales', 20, 40, 40, 50, '', '', '']); is('asked', [asked.length, asked[0].safe], [1, undefined]);
     await go('lines', { action: 'hide', range: 'C' }); is('hidden', await looks('C1', 'columnHidden'), [[true]]); await undo(); is('hide, undo', await looks('C1', 'columnHidden'), [[false]]);
+    await go('lines', { action: 'hide', range: 'B' }); await go('lines', { action: 'hide', range: 'A:C' }); await undo(); is('what was hidden before stays so', [await looks('A1', 'columnHidden'), await looks('B1', 'columnHidden'), await looks('C1', 'columnHidden')].flat(2), [false, true, false]); await undo();
     await go('lines', { action: 'resize', range: '1:1', size: 30 }); is('height', await looks('A1', 'rowHeight'), [[30]]); await undo();
     await go('lines', { action: 'autofit', range: 'A:D' }); await go('lines', { action: 'group', range: '2:3' }); await undo(); await go('lines', { action: 'freeze', range: 'B2' }); await go('lines', { action: 'unfreeze' });
     is('wrong range', await wrong('lines', { action: 'delete', range: 'A1:B2' }), 'range must be whole rows such as 5:8, or whole columns such as C:D.');

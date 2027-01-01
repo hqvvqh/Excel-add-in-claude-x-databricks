@@ -96,8 +96,8 @@ globalThis.checkCases = async ({ where, only }) => {
   });
   await T('check before sending', REAL, async () => {
     await make([['Old', [['a', 1]]], ['Model', [['a', 'b', 'c'], [1, 2, '=A2+C3'], [3, 4, '=A3+C2']]]]);
-    await X(async c => { const s = c.workbook.worksheets.getItem('Model'); s.getRange('B:B').look({ columnHidden: true }); s.getRange('A2').setNote('Ask Lan'); c.workbook.worksheets.getItem('Old').visibility = 'Hidden'; await c.sync(); });
-    const r = await go('check', { sheets: ['Model', 'Old'] }); is('before sending', r.before_sending, { hidden_sheets: ['Old'], hidden_columns: ['Model B:B'], notes_and_comments: ['Model: 1'] }); is('circular', r.findings.formula_that_refers_to_itself?.count, 1);
+    await X(async c => { const s = c.workbook.worksheets.getItem('Model'); s.getRange('B:C').look({ columnHidden: true }); s.getRange('A2').setNote('Ask Lan'); c.workbook.worksheets.getItem('Old').visibility = 'Hidden'; await c.sync(); });
+    const r = await go('check', { sheets: ['Model', 'Old'] }); is('before sending', r.before_sending, { hidden_sheets: ['Old'], hidden_columns: ['Model B:C'], notes_and_comments: ['Model: 1'] }); is('circular', r.findings.formula_that_refers_to_itself?.count, 1);
   });
 
   const LEFT = [['Code', 'Store', 'Sales', 'Cost'], ["'0101", 'North', 100, 10], ["'0102", 'South', 200, 20], ["'0103", 'East', 300, 30], ["'0105", 'West', 500, '']], RIGHT = [['store code', 'Store', 'Net', 'Cost'], ["'0103", 'East', 300, 30], ["'0101", 'NORTH', 120.5, 10], ["'0104", 'New', 400, 40], ["'0105", 'West', 500, 0]];
