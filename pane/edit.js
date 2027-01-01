@@ -91,6 +91,27 @@
     return watch(async () => { s.delete(); await ctx.sync(); UI.changed({ text: `Deleted sheet “${name}”` }); return { done: true }; });
   });
 
+  /* Whole sheets of another workbook: an open one, by its name, or a file, by its path. Excel copies them, with everything on them */
+  ops.copy_sheets = a => run(async ctx => {
+    const get = async sheets => { const got = ctx.workbook.getSheetsFrom(a.workbook, sheets); await ctx.sync(); return got.value; };
+    if (!a.sheets?.length) return get(null);
+    ctx.workbook.load('protected'); await ctx.sync();
+    if (ctx.workbook.protected) throw new Error('The structure of this workbook is locked. Only the user can unlock it, on the Review tab.');
+    const got = await quiet(ctx, () => get(a.sheets)), all = got.sheets.map(x => { const s = sheet(ctx, x.name); s.load('visibility'); s.charts.load('items/name'); return { ...x, s, used: filled(s) }; });
+    await ctx.sync();
+    UI.changed({ text: all.length > 1 ? `Copied ${all.length} sheets from ${got.file} to` : `Copied “${all[0].from}” from ${got.file} to`, ref: quote(all[0].name) + '!A1', undo: async () => {
+      for (const x of all) if (await dropSheet(x.name, x.used.isNullObject ? undefined : bare(x.used.address), x.s.charts.items.length) === false) return false;
+      if (got.names.length) await run(async c => { const names = c.workbook.names; names.load('items/name'); await c.sync(); for (const x of names.items) if (got.names.includes(x.name)) c.workbook.deleteName(x.name); await c.sync(); });
+    } });
+    const broken = []; for (const x of all) broken.push(await ops.search({ text: '#REF!', sheet: x.name }));
+    return { done: true, file: got.file, sheets: all.map(x => ({ from: x.from, name: x.name, ...(x.s.visibility === 'Visible' ? {} : { hidden: true }) })),
+      ...(got.renamed.length ? { renamed_because_that_name_was_here_already: got.renamed.map(([was, now]) => `${was} is ${now}`) } : {}),
+      ...(got.still ? { still_reads_the_other_file: got.still } : {}),
+      ...(got.rules > 0 || got.checks > 0 ? { excel_left_out: { colour_rules: Math.max(0, got.rules), cells_with_a_dropdown_or_check: Math.max(0, got.checks), why: 'They read a sheet that did not come along' } } : {}),
+      ...(got.macros ? { macros: 'The sheets brought macros along. To keep those, the workbook has to be saved as .xlsm.' } : {}),
+      ...(broken.some(b => b.total) ? { cells_with_REF_error: broken.reduce((t, b) => t + b.total, 0), examples: broken.flatMap(b => b.hits).slice(0, 5) } : {}) };
+  });
+
   /* ---------- rows and columns ---------- */
   ops.lines = a => run(async ctx => {
     one(a, ['insert', 'delete', 'hide', 'show', 'group', 'ungroup', 'resize', 'autofit', 'freeze', 'unfreeze']);

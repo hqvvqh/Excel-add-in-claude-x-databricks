@@ -64,6 +64,7 @@ const Excel = (() => {
     getActiveCell() { return this.make(Range, 'cell.active'); }
     setName(name, formula) { this.do('name.set', name, formula); }
     deleteName(name) { this.do('name.delete', name); }
+    getSheetsFrom(workbook, sheets) { return this.ask('sheets.from', workbook, sheets); }  // copies them to the end of this one. workbook: the name of an open one, or the path of a file. null: only which sheets it has
     getPresentations() { return this.ask('slides.get'); }  // the ones that are open in PowerPoint: [{name, titles}], the first is in front
     addSlide(want, item = null) { return this.ask('slides.add', want, item); }  // want: title, text, as, file, fresh, slide. item: a chart or cells
     getSlideImage(file, slide) { return this.ask('slides.picture', file, slide); }

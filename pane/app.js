@@ -43,12 +43,13 @@ const on = {
   status: m => showSetup(m),
   databricks: m => Dbx.set(m),
   files: m => Files.set(m.files),
-  block: m => { if (m.kind === 'text') newReply(); },
+  block: m => { if (m.kind === 'text') newReply(); else if (!running()) working(m.kind === 'tool_use' ? 'Preparing the next step' : 'Thinking'); },  // a long query or many cells take a while to write
+  waits: m => working({ start: 'Starting Claude', busy: 'Claude is busy. Trying again', offline: 'Claude cannot be reached. Trying again' }[m.why] || 'Thinking'),
   text: m => addText(m.text),
   tool: m => addStep(m),
   tool_end: m => {
     const li = stepItems.get(m.id); if (li) endStep(li, m.error, Shelf.holds(m.id) ? 'in the background' : Date.now() - li.from >= BRIEF ? minutes(Date.now() - li.from) : '');
-    const other = [...steps?.querySelectorAll('ul > li') || []].findLast(l => l.runs); other ? working(other.label, other.from) : working('Thinking');
+    const other = running(); other ? working(other.label, other.from) : working('Thinking');
   },
   error: m => { working(null); showError(m.text); },
   read: m => {
@@ -73,7 +74,7 @@ const on = {
     viaRemote -= !!m.remote;
     send({ t: 'answer', id: m.id, value });
   },
-  question: async m => send({ t: 'answer', id: m.id, value: await askQuestions(m.questions) }),
+  question: async m => { if (!running()) working('Waiting for your answer'); send({ t: 'answer', id: m.id, value: await askQuestions(m.questions) }); },
   history: m => showHistory(m.items),
   transcript: m => { for (const x of m.messages) x.role === 'user' ? addMine(x.text, [], x.files) : (newReply(), addText(x.text), reply = null); toBottom(true); },
   reply: m => { const c = calls.get(m.rid); calls.delete(m.rid); m.error ? c?.[1](Object.assign(new Error([m.error.title, m.error.text].filter(Boolean).join('. ')), { info: m.error })) : c?.[0](m.value); },
@@ -188,7 +189,7 @@ const refLink = ref => { const b = el('button', 'ref', ref); b.type = 'button'; 
 /* ---------- progress in plain words ---------- */
 const where = i => (i.workbook ? `${i.workbook}, ` : '') + (i.sheet ? `${i.sheet}, ` : '') + (i.range || i.cell || '');
 const LABEL = {
-  excel_overview: i => `Looking through ${i.workbook || 'the workbook'}`, excel_read: i => `Reading ${where(i)}`, excel_search: i => `Searching for “${i.text}”${i.workbook ? ` in ${i.workbook}` : ''}`, excel_copy_from: i => `Copying ${where(i)}`,
+  excel_overview: i => `Looking through ${i.workbook || 'the workbook'}`, excel_read: i => `Reading ${where(i)}`, excel_search: i => `Searching for “${i.text}”${i.workbook ? ` in ${i.workbook}` : ''}`, excel_copy_from: i => `Copying ${where(i)}`, excel_copy_sheets: i => `${i.sheets?.length ? `Copying ${i.sheets.length > 1 ? `${i.sheets.length} sheets` : `sheet ${i.sheets[0]}`} from` : 'Looking through'} ${String(i.workbook).split(/[\\/]/).pop()}`,
   excel_write: i => `Writing to ${where(i)}`, excel_format: i => `Formatting ${where(i)}`,
   excel_chart: i => i.delete ? `Deleting chart ${i.name}` : `Drawing chart ${i.title || i.name}`, excel_look: () => 'Checking how it looks',
   auto_tables_list: () => 'Reading the auto tables and ranges', auto_table_save: i => `Setting up auto table “${i.name}”`, auto_range_save: i => `Setting up ${(i.ranges || []).map(r => `“${r.name}”`).join(', ') || 'auto ranges'}`,
@@ -234,6 +235,7 @@ function addStep(m) {
   stepItems.set(m.id, li);
   toBottom();
 }
+const running = () => [...steps?.querySelectorAll('ul > li') || []].findLast(l => l.runs);
 function endStep(li, bad, text) {
   li.runs = false; li.classList.toggle('bad', !!bad); li.querySelector('time')?.remove();
   if (text) { li.firstChild.data = `${li.label} `; li.firstChild.after(el('time', '', text)); }

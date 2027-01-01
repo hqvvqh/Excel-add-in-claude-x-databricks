@@ -1,6 +1,6 @@
 /* What Claude can change besides cells, charts and auto tables (pane/edit.js). node test/fill_test.js runs these on the stand-in for Excel,
    node test/fill_test.js excel on the real one: only that shows what Excel does. The stand-ins skip the groups that they do not know. */
-globalThis.editCases = async ({ where, only, tell }) => {
+globalThis.editCases = async ({ where, only, tell, budget }) => {
   const isReal = where === 'excel', changes = [], asked = [], own = { approve: UI.approve, changed: UI.changed };
   let answer = true, fails = 0, count = 0, group = '';
   const log = [], is = (what, a, b) => { count++; const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) { fails++; log.push(`FAIL ${group}: ${what}\n  got  ${x}\n  want ${y}`); } };
@@ -19,6 +19,39 @@ globalThis.editCases = async ({ where, only, tell }) => {
     await c.sync(); changes.length = asked.length = 0; answer = true;
   });
   const T = async (name, real, f) => { if (only ? !new RegExp(only).test(name) : real && !isReal) return; group = name; const t = Date.now(), n = log.length; try { await fresh(); await f(); } catch (e) { fails++; log.push(`CRASH ${name}: ${e.stack || e}`); } if (isReal) console.log(`${name}: ${log.length === n ? 'ok' : log.slice(n).join('\n')} (${Math.round((Date.now() - t) / 1000)} s)`); };
+
+  await T('whole sheets', false, async () => {
+    /* Budget 2027.xlsx: Plan with the table Sales, Calc with formulas, Rates, and Notes, which is hidden. Here are a table Sales and a name Tax too */
+    const FILE = 'C:\\Files\\Budget 2027.xlsx', make = budget || (() => { Mock.others = { 'Budget 2027.xlsx': { sheets: [{ name: 'Plan', rows: [['Store', 'Amount'], ['A', 10]] }, { name: 'Calc', rows: [['=Plan!B2*6']] }, { name: 'Rates', rows: [[5]] }, { name: 'Notes', rows: [], visibility: 'Hidden' }],
+      names: ['Tax_2', 'Amounts'], renamed: [['Tax', 'Tax_2'], ['Sales', 'Sales_2']], still: { formulas: 2, sheets: ['Rates'], pivots: [] }, rules: 1, checks: 1 } }; return FILE; });
+    await X(async c => { at(c).getRange('J1:K2').values = [['K', 'V'], ['a', 1]]; at(c).tables.add('J1:K2', true).name = 'Sales'; c.workbook.setName('Tax', '=Edits!$C$2'); await c.sync(); });
+    const names = () => X(async c => { const l = c.workbook.names; l.load('items/name'); await c.sync(); return l.items.map(x => x.name).filter(x => !x.startsWith('_xl')).sort(); });
+    const all = await sheets(), had = await names(), of = (s, addr, what = 'values') => X(async c => { const r = c.workbook.worksheets.getItem(s).getRange(addr); r.load(what); await c.sync(); return r[what]; });
+    let file = make('closed');
+    const copy = (...list) => XL.run('copy_sheets', { workbook: file, sheets: list });
+    is('which there are', (await copy()).sheets.map(s => [s.name, s.visibility]), [['Plan', 'Visible'], ['Calc', 'Visible'], ['Rates', 'Visible'], ['Notes', 'Hidden']]); is('looking changes nothing', [await sheets(), changes.length], [all, 0]);
+    is('no such sheet', await copy('Plan', 'Nope').catch(e => e.message), 'Budget 2027.xlsx has no sheet named “Nope”. It has: Plan, Calc, Rates, Notes'); is('then nothing came', await sheets(), all);
+    const t = Date.now(), got = await copy('Calc', 'Plan'); if (isReal) console.log(`  two sheets of a closed file: ${Date.now() - t} ms`);
+    is('copied', [got.sheets, got.file], [[{ from: 'Plan', name: 'Plan' }, { from: 'Calc', name: 'Calc' }], 'Budget 2027.xlsx']); is('at the end', await sheets(), [...all, 'Plan', 'Calc']);
+    is('told', [got.renamed_because_that_name_was_here_already, got.still_reads_the_other_file.sheets, got.excel_left_out.colour_rules, got.excel_left_out.cells_with_a_dropdown_or_check], [['Tax is Tax_2', 'Sales is Sales_2'], ['Rates'], 1, 1]);
+    is('card', last().text + ' ' + last().ref, 'Copied 2 sheets from Budget 2027.xlsx to Plan!A1'); is('the sum', (await of('Calc', 'A1'))[0][0], 60);
+    if (isReal) {  // a wrong number would come from the table or the name of here: 1 and 300
+      is('numbers', (await of('Calc', 'A2:A6')).flat(), [60, 10, 1, 8, 60]); is('formulas', (await of('Calc', 'A1:A5', 'formulas')).flat().map(f => f.replace(/'.*\[/, "'[")), ['=SUM(Plan!B2:B4)', '=SUM(Sales_2[Amount])', "='[Budget 2027.xlsx]Rates'!B2*2", '=Tax_2*10', '=Vat*100']);
+      is('formulas that read the file', got.still_reads_the_other_file, { formulas: 1, sheets: ['Rates'], pivots: [] });
+      is('looks', await X(async c => { const l = c.workbook.worksheets.getItem('Calc').getRange('A1').getLooks(['bold', 'fill', 'columnWidth']), charts = c.workbook.worksheets.getItem('Calc').charts; charts.load('items/name'); await c.sync(); return [l.value.bold[0][4], l.value.fill[0][4], l.value.columnWidth[0][4], charts.items.length]; }), [true, 65535, 31, 1]);
+    }
+    asked.length = 0; await undo(); is('undo', [await sheets(), await names(), asked.length], [all, had, 0]);
+    is('a hidden one', (await copy('Notes')).sheets, [{ from: 'Notes', name: 'Notes', hidden: true }]); await undo();
+    await go('sheet', { action: 'add', new_name: 'Plan' }); is('a name that is taken', (await copy('Plan')).sheets, [{ from: 'Plan', name: 'Plan (2)' }]); await undo(); await undo();
+    if (isReal) {
+      make('open'); file = 'Budget 2027.xlsx'; const g = await copy('Calc'); is('of an open workbook', [(await of('Calc', 'A1:A6')).flat(), g.still_reads_the_other_file.sheets.sort(), g.still_reads_the_other_file.formulas], [[60, 60, 10, 1, 8, 60], ['Plan', 'Rates'], 3]); await undo();
+      is('the user is still here', await X(async c => { const s = c.workbook.worksheets.getActiveWorksheet(), r = c.workbook.getActiveCell(); s.load('name'); r.load('address'); await c.sync(); return s.name + ' ' + r.address; }), 'Data Data!F12');
+      file = make('password'); is('a password', await copy('Plan').catch(e => e.message), '“Budget 2027.xlsx” has a password. The user has to open it in Excel first');
+      file = make('1904'); is('dates from 1904', /every date would move by 4 years/.test(await copy('Plan').catch(e => e.message)), true);
+      file = make('deep'); is('hidden for good', /hidden in a way that Excel does not copy/.test(await copy('Notes').catch(e => e.message)), true); is('nothing came', await sheets(), all);
+    }
+    await X(async c => { c.workbook.deleteName('Tax'); await c.sync(); });
+  });
 
   await T('sheets', false, async () => {
     const all = await sheets();

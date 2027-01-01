@@ -123,6 +123,17 @@ const Mock = (() => {
       if (p === 'name') { const was = new RegExp(`(?<![\\w'])(?:'${s.name}'|${s.name})!`, 'g'), now = quote(v) + '!'; for (const h of wb.sheets) for (const [key, c] of h.cells) if (isF(c.x)) h.cells.set(key, { ...c, x: c.x.replace(was, now) }); for (const n of wb.names) n.formula = n.formula.replace(was, now); }
       if (p === 'position') { wb.sheets = wb.sheets.filter(x => x !== s); wb.sheets.splice(v - 1, 0, s); } else s[p] = p === 'tabColor' && v !== 'none' ? parseInt(v.slice(5) + v.slice(3, 5) + v.slice(1, 3), 16) : v; },
     'sheet.copy': (s, name) => { const n = addSheet(name); n.cells = new Map(s.cells); STEPS['sheet.set'](n, 'position', wb.sheets.indexOf(s) + 2); for (const t of wb.tables.filter(t => t.s === s)) STEPS['table.add'](n, addr(t).split('!')[1]); return n; },
+    'sheets.from': (_, from, names) => {  // Mock.others: what the tests say that Excel found there, by file name
+      const file = from.split(/[\\/]/).pop(), b = Mock.others?.[file]; if (!b) throw err('NoFile', `No open workbook has the name “${from}”`);
+      if (!names) return { sheets: b.sheets.map(s => ({ name: s.name, visibility: s.visibility || 'Visible', used: 'A1' })) };
+      const gone = names.find(n => !find(b.sheets, n, true)); if (gone) throw err('NoSheet', `${file} has no sheet named “${gone}”. It has: ${b.sheets.map(s => s.name).join(', ')}`);
+      const sheets = b.sheets.filter(s => names.includes(s.name)).map(s => {
+        let name = s.name, i = 2; while (find(wb.sheets, name, true)) name = `${s.name} (${i++})`;
+        const n = addSheet(name); n.visibility = s.visibility || 'Visible'; s.rows.forEach((row, r) => row.forEach((v, c) => store(n, r, c, v))); return { from: s.name, name };
+      });
+      for (const n of b.names || []) wb.names.push({ name: n, formula: '=1' });
+      return { sheets, file, names: b.names || [], renamed: b.renamed || [], still: b.still || null, macros: !!b.macros, rules: b.rules || 0, checks: b.checks || 0 };
+    },
     range: (s, a) => ({ s, ...(a ? parse(a) : { r: 0, c: 0, nr: 10000, nc: 200 }) }), 'range.at': (s, r, c, nr, nc) => part({ s, r: 0, c: 0 }, r, c, nr, nc),
     used: s => used(s) || { s, r: 0, c: 0, nr: 1, nc: 1 }, filled: o => o.cells ? used(o) : used(o.s, o),
     find: (s, text) => { const n = text.toLowerCase(); return found(s, (v, x) => String(v).toLowerCase().includes(n) || String(x).toLowerCase().includes(n)); },

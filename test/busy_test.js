@@ -19,6 +19,13 @@
   is('read: now it is in the chat', [mine(), says('.wait p'), says('.steps summary')], [['first', 'second'], ['third'], ['1 step done', 'Thinking…']]);
   const asks = UI.approve({ title: 'Overwrite?' }); await nap(20); is('yes to all was for the request before', !!document.querySelector('#log .card')); [...cards].forEach(c => c()); await asks;
 
+  // what it is waiting for
+  const now = () => says('.steps summary').at(-1), wait = (why, want) => { on.waits({ why }); is(`waits: ${why}`, now(), want); };
+  wait('start', 'Starting Claude…'); wait('busy', 'Claude is busy. Trying again…'); wait('offline', 'Claude cannot be reached. Trying again…'); wait(undefined, 'Thinking…');
+  on.block({ kind: 'tool_use' }); is('a long step is being written', now(), 'Preparing the next step…'); on.block({ kind: 'thinking' }); is('thinks again', now(), 'Thinking…');
+  on.tool({ id: 'q', name: 'excel_read', input: { range: 'B2' } }); on.block({ kind: 'tool_use' }); is('a step that runs stays', now(), 'Reading B2…');
+  on.tool({ id: 's', name: 'excel_copy_sheets', input: { workbook: 'C:\\Files\\Budget 2027.xlsx', sheets: ['Plan'] } }); is('sheets of a file', now(), 'Copying sheet Plan from Budget 2027.xlsx…'); on.tool_end({ id: 's' }); on.tool_end({ id: 'q' }); is('after both', now(), 'Thinking…');
+
   // change or remove one that waits
   type('half'); press(0, 'Edit'); is('asks for it', [await until(() => sent.at(-1).t === 'take_back'), sent.at(-1).id === three.id, all('.wait .icon').every(b => b.disabled)], [true, true, true]);
   on.back({ ids: [three.id] }); is('back in the box, before what was typed', [input.value, says('.wait').length, document.activeElement === input], ['third\nhalf', 0, true]);

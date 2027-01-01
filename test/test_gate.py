@@ -1,5 +1,6 @@
 """Offline: what the permission gate allows, asks for and denies, and what the approval card shows. Nothing is read or run."""
 import asyncio
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -16,9 +17,14 @@ import main
 assert main.PLUGINS == [TEAM / "plugins" / "sales"]
 
 pane = main.Pane.__new__(main.Pane)
-pane.planning, pane.looks, pane.outputs = False, {"excel_read", "memory_save"}, {Path(tempfile.gettempdir()).resolve() / "tasks" / "b1.output"}
+pane.workbook, pane.planning, pane.looks, pane.outputs = "Sales.xlsx", False, {"excel_read", "memory_save"}, {Path(tempfile.gettempdir()).resolve() / "tasks" / "b1.output"}
 W, H = main.ROOT, Path.home()
+BOOK, SENT = Path(tempfile.mkdtemp()) / "Budget.xlsx", main.ATTACHED / "test-gate" / "Budget.xlsx"  # a file on the computer, and one that the user attached
+SENT.parent.mkdir(parents=True, exist_ok=True)
+BOOK.write_bytes(b""), SENT.write_bytes(b"")
 CASES = [
+    (main.SHEETS, {"workbook": str(BOOK), "sheets": ["Plan"]}, "ask"), (main.SHEETS, {"workbook": str(BOOK)}, "ask"), (main.SHEETS, {"workbook": str(SENT), "sheets": ["Plan"]}, None),
+    (main.SHEETS, {"workbook": "Open.xlsx", "sheets": ["Plan"]}, "ask"), (main.SHEETS, {"workbook": str(BOOK.parent / "gone.xlsx")}, None),  # the tool says that it is not there
     ("TaskStop", {"task_id": "b1"}, None), ("Read", {"file_path": str(Path(tempfile.gettempdir()) / "tasks" / "b1.output")}, "allow"), ("Read", {"file_path": str(Path(tempfile.gettempdir()) / "tasks" / "b2.output")}, "ask"),
     ("Skill", {"skill": "x"}, None), ("mcp__xl__excel_read", {}, None),
     ("Read", {"file_path": str(TEAM / "plugins" / "sales" / "skills" / "a" / "SKILL.md")}, "allow"), ("Read", {"file_path": str(TEAM / "claude-databricks" / "_kb" / "tables.md")}, "allow"),
@@ -57,17 +63,30 @@ async def go():
         if (pane.rule("Bash", {"command": a}) == pane.rule("Bash", {"command": b})) != same:
             bad += 1
             print("BAD rule", a, "|", b)
+    a, b = ({"workbook": str(BOOK), "sheets": [s]} for s in ("Plan", "Calc"))
+    if pane.rule(main.SHEETS, a) != pane.rule(main.SHEETS, b) or pane.rule(main.SHEETS, a) == pane.rule(main.SHEETS, {"workbook": "Open.xlsx"}) or pane.describe(main.SHEETS, a)["note"] != str(BOOK):
+        bad += 1
+        print("BAD: a yes holds for one workbook")
+    for wrong in ("Sales.xlsx", str(BOOK.with_suffix(".env")), str(BOOK.parent / "gone.xlsx")):  # this workbook, no workbook, no file
+        try:
+            pane.source(wrong)
+            bad += 1
+            print("BAD source", wrong)
+        except RuntimeError:
+            pass
     long = "echo start\n" + "x" * 5000 + "\ndel /q *.*"  # the end of a long command must not be hidden from who approves it
     shown = pane.describe("Bash", {"command": long})["code"], pane.describe("Write", {"file_path": "a.txt", "content": "y" * 30_000 + "END"})["code"]
     if shown[0] != long or not shown[1].startswith("(Long text: only the first 20,000 of 30,003 characters are shown)"):
         bad += 1
         print("BAD approval card", [len(s) for s in shown])
     pane.planning = True  # Plan first: only look until the user has said yes
-    for name, args, want in [("mcp__xl__excel_read", {}, None), ("mcp__xl__memory_save", {}, None), ("mcp__xl__excel_write", {}, "deny"), ("Bash", {"command": "dir"}, "deny"), ("Write", {"file_path": "note.md"}, "deny"), ("WebSearch", {"query": "x"}, "ask"), ("Skill", {"skill": "x"}, None), (main.WEB + "read_page", {}, None), (main.WEB + "form_input", {}, "deny"), (main.WEB + "computer", {"action": "screenshot"}, "deny")]:
+    for name, args, want in [("mcp__xl__excel_read", {}, None), ("mcp__xl__memory_save", {}, None), ("mcp__xl__excel_write", {}, "deny"), (main.SHEETS, {"workbook": str(BOOK)}, "deny"), ("Bash", {"command": "dir"}, "deny"), ("Write", {"file_path": "note.md"}, "deny"), ("WebSearch", {"query": "x"}, "ask"), ("Skill", {"skill": "x"}, None), (main.WEB + "read_page", {}, None), (main.WEB + "form_input", {}, "deny"), (main.WEB + "computer", {"action": "screenshot"}, "deny")]:
         got = (await pane.gate({"tool_name": name, "tool_input": args}, None, None)).get("hookSpecificOutput", {}).get("permissionDecision")
         if got != want and (pane.mode, want) != ("auto", "ask"):
             bad += 1
             print("BAD while planning", name, "want", want, "got", got)
+    shutil.rmtree(SENT.parent)
+    shutil.rmtree(BOOK.parent)
     print("PASS" if not bad else f"{bad} failed")
     sys.exit(bool(bad))
 

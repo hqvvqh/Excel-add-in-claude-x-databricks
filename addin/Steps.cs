@@ -20,7 +20,8 @@ namespace ClaudeXDatabricks
 
     /// <summary>
     /// Everything the page can ask Excel to do, one short step at a time (pane/bridge.js sends them). Rows and columns count
-    /// from 0 here and from 1 in Excel. The page has no other way into Excel: it cannot run macros or open files.
+    /// from 0 here and from 1 in Excel. The page has no other way into Excel: it cannot run macros, and a file is only opened to copy
+    /// sheets from it (SheetsFrom).
     /// </summary>
     sealed partial class Steps
     {
@@ -62,7 +63,7 @@ namespace ClaudeXDatabricks
                 case "sheet.add": return AddSheet((string)a[0]);
                 case "tables": return List(Tables(on), a, TableGet);
                 case "table": return Table((string)a[0], Yes(a, 1));
-                case "names": return List(Names(), a, NameGet);
+                case "names": return List(Names(book), a, NameGet);
                 case "chart.active": return ActiveChart();
                 case "selection": return Selection();
                 case "cell.active": Selection(); return window.ActiveCell;
@@ -224,7 +225,7 @@ namespace ClaudeXDatabricks
         }
 
         /// <summary>Names of the whole workbook, without those of one sheet and damaged ones.</summary>
-        IEnumerable<Excel.Name> Names() => book.Names.Cast<Excel.Name>().Where(n =>
+        static IEnumerable<Excel.Name> Names(Excel.Workbook book) => book.Names.Cast<Excel.Name>().Where(n =>
         {
             try { return n.Name.IndexOf('!') < 0 && (object)n.RefersTo is string; } catch (COMException e) when (!Bridge.IsBusy(e)) { return false; }
         });

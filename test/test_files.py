@@ -92,7 +92,7 @@ async def cases():
 
     # only tools that read can go to another workbook
     tools = sales.pane.tools()
-    eq("tools with a workbook", sorted(t.name for t in tools if "workbook" in t.input_schema.get("properties", {})), ["excel_copy_from", "excel_overview", "excel_read", "excel_search"])
+    eq("tools with a workbook", sorted(t.name for t in tools if "workbook" in t.input_schema.get("properties", {})), ["excel_copy_from", "excel_copy_sheets", "excel_overview", "excel_read", "excel_search"])
     budget.asked.clear()
     await sales.tool("excel_write", workbook="Budget 2027.xlsx", cell="A1", values=[[1]])
     eq("a write never goes there", budget.asked, [])
@@ -102,6 +102,11 @@ async def cases():
     eq("copy", await sales.tool("excel_copy_from", workbook="Budget 2027.xlsx", sheet="Plan", range="A1:B2", to_sheet="Sheet1", to_cell="B2"),
        ("ok", {"written": True, "address": "Sheet1!B2:C3", "copied_from": "[Budget 2027.xlsx]Plan!A1:B2"}))
     eq("copy asks", (budget.asked, sales.asked), ([("to_copy", {"sheet": "Plan", "range": "A1:B2"}, True)], [("write", {"sheet": "Sheet1", "cell": "B2", "values": [["Store", "Net sales"], ["'007", 46327]], "looks": {"numberFormat": [[1, 1, 1, 1, "yyyy-mm-dd"]]}}, False)]))
+
+    # whole sheets: the pane of this workbook does it, and nothing goes to the other one
+    budget.asked.clear(), sales.asked.clear()
+    await sales.tool("excel_copy_sheets", workbook="budget 2027", sheets=["Plan"])
+    eq("whole sheets", (budget.asked, sales.asked, sales.pane.source("Budget 2027.xlsx")), ([], [("copy_sheets", {"workbook": "Budget 2027.xlsx", "sheets": ["Plan"]}, False)], ("Budget 2027.xlsx", False)))
 
     # what Claude hears with each message
     async def heard(context):
@@ -129,6 +134,8 @@ async def cases():
     kind, text = await twin.tool("excel_read", workbook="Budget 2027.xlsx", range="A1")
     eq("not read when it is off", (kind, "does not let Claude read" in text, budget.asked), ("Error", True, []))
     eq("nor copied", ((await sales.tool("excel_copy_from", workbook="Budget 2027.xlsx", range="A1", to_cell="A1"))[0], budget.asked), ("Error", []))
+    sales.asked.clear()
+    eq("nor its sheets, by its name or its path", [(await sales.tool("excel_copy_sheets", workbook=w, sheets=["Plan"]))[0] for w in ("Budget 2027.xlsx", "C:/x/Budget 2027.xlsx")] + sales.asked, ["Error", "Error"])
     eq("nor mentioned", (await heard({"workbook": "Sales.xlsx"}), "other_workbooks" in (await sales.tool("excel_overview"))[1]), (None, False))
     eq("it can still read others", (await budget.tool("excel_read", workbook="Sales.xlsx", range="A1"))[0], "ok")
     await budget.say(t="file", name="Budget 2027 v2.xlsx")

@@ -20,15 +20,18 @@ if not main.claude_path():
     print("PASS (skipped: Claude Code is not on this computer)")
     sys.exit()
 
-api, script, heard = FastAPI(), [], []
+api, script, heard, efforts = FastAPI(), [], [], []
 
 
 @api.post("/v1/messages")
 async def messages(r: Request):
     body = await r.json()
     if body.get("tools"):  # not the question for a title of the chat
-        heard.append(json.dumps(body["messages"][-1], ensure_ascii=False))
         blocks = script.pop(0) if script else ["done"]
+        if blocks == "busy":
+            return JSONResponse({"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}, status_code=529)
+        heard.append(json.dumps([m for m in body["messages"] if m["role"] != "system"][-1], ensure_ascii=False))
+        efforts.append((body.get("output_config") or {}).get("effort"))
     else:
         blocks = ["title"]
 
@@ -192,6 +195,35 @@ async def check(home):
     pane.hear({"text": "/compact", "context": None}, asyncio.create_task)
     await answered()
     eq("/compact ends", got[-1]["t"], "done")
+
+    # Another effort: with the next message, without a new start. What does need one happens right after the answer
+    async def change(**new):
+        old = main.prefs.load()
+        await pane.apply(old, main.prefs.save(**new))
+    got.clear()
+    main.prefs.save(effort=None)
+    process, script[:] = pane.client._transport._process, [[READ], "busy", ["One"], ["Two"], ["Three"]]
+    say("One")
+    await until(lambda: any(m["t"] == "excel" for m in got), "a step")
+    await change(effort="high")
+    await answered()
+    eq("Claude is busy for a moment", [m.get("why") for m in got if m["t"] == "waits"], [None, "busy"])
+    await change(effort="low")
+    say("Two")
+    await answered()
+    eq("another effort", (efforts[-1], pane.client._transport._process is process, pane.stale), ("low", True, False))
+    got.clear()
+    slow[0], script[:] = .5, [[READ], ["Three"], ["Four"]]
+    say("Three")
+    await until(lambda: any(m["t"] == "excel" for m in got), "a step")
+    await change(effort=None)
+    eq("back to the standard: after this answer", (pane.client._transport._process is process, pane.stale), (True, True))
+    await answered()
+    await until(lambda: pane.client and pane.client._transport._process not in (None, process) and not pane.connect_lock.locked(), "the new start")
+    got.clear()
+    say("Four")
+    await answered()
+    eq("it is ready before the next message", ([m.get("why") for m in got if m["t"] == "waits"], "".join(m["text"] for m in got if m["t"] == "text").strip(), efforts[-1] != "low", "Three" in str(main.transcript(pane.session_id))), ([None], "Four", True, True))
 
     # A command in the background. When it is done Claude goes on by itself, also after more messages than the SDK keeps
     got.clear()

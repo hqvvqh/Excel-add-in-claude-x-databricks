@@ -34,6 +34,7 @@ namespace ClaudeXDatabricks
                 // ---------- sheet ----------
                 case "sheet.set": SheetSet(ws, (string)a[0], a[1]); return true;
                 case "sheet.copy": return CopySheet(ws, (string)a[0]);
+                case "sheets.from": return SheetsFrom((string)a[0], (object[])a[1]);
                 case "outline": ws.Outline.ShowLevels(a[0] == null ? Skip : Int(a, 0), a[1] == null ? Skip : Int(a, 1)); return true;
                 case "autofilter.off": ws.AutoFilterMode = false; return true;
                 case "showall": if (ws.FilterMode) ws.ShowAllData(); return true;
@@ -176,6 +177,136 @@ namespace ClaudeXDatabricks
             return copy;
         }
 
+        // ---------- whole sheets of another workbook ----------
+        /// <summary>
+        /// Brings sheets of another workbook to the end of this one with Excel's own copy, so formulas, formats, tables and charts come along. from: the name
+        /// of an open workbook, or the path of a file, which is opened to read only, without its macros, and closed again. Without sheets: what sheets there are.
+        /// They go by a new workbook. Copied straight into this one, a formula with a table or a name that exists here too takes the one of here: a wrong
+        /// number, and Excel does not say so. In the new workbook those get another name first.
+        /// </summary>
+        object SheetsFrom(string from, object[] sheets)
+        {
+            object result = null, open = book.ActiveSheet;
+            Excel.Workbook source = null, between = null;
+            bool opened = false;
+            var macros = app.AutomationSecurity;
+            Quietly(() =>
+            {
+                try
+                {
+                    app.AutomationSecurity = Office.MsoAutomationSecurity.msoAutomationSecurityForceDisable;
+                    source = app.Workbooks.Cast<Excel.Workbook>().FirstOrDefault(b => Same(b.Name, from) || Same(b.FullName, from));
+                    if (source == null) { source = OpenToRead(from); opened = true; }
+                    if (source.Name == book.Name) throw new StepError("InvalidArgument", "That is this workbook itself");
+                    var there = source.Worksheets.Cast<Excel.Worksheet>().ToList();
+                    if (sheets == null)
+                    {
+                        result = new Dictionary<string, object> { ["sheets"] = there.Select(s => new Dictionary<string, object> { ["name"] = s.Name, ["visibility"] = SheetGet(s, "visibility"), ["used"] = Local(s.UsedRange) }).ToArray() };
+                        return;
+                    }
+                    var chosen = sheets.Select(n => there.FirstOrDefault(s => Same(s.Name, (string)n)) ?? throw new StepError("NoSheet", source.Name + " has no sheet named “" + n + "”. It has: " + string.Join(", ", there.Select(s => s.Name)))).ToList();
+                    var deep = chosen.FirstOrDefault(s => s.Visible == Excel.XlSheetVisibility.xlSheetVeryHidden);
+                    if (deep != null) throw new StepError("InvalidArgument", "“" + deep.Name + "” is hidden in a way that Excel does not copy. Only who made " + source.Name + " can show it");
+                    if (source.Date1904 != book.Date1904) throw new StepError("InvalidArgument", source.Name + " counts its dates from another year (1904) than this workbook or the other way round, so every date would move by 4 years. Copy the cells as values instead");
+                    string[] names = there.Where(chosen.Contains).Select(s => s.Name).ToArray();  // Excel keeps them in the order of the workbook
+
+                    var had = chosen.Select(Special).ToList();
+                    ((Excel.Sheets)(object)source.Sheets[names]).Copy(Skip, Skip);
+                    between = app.ActiveWorkbook;
+                    if (between.Name == source.Name || between.Name == book.Name) { between = null; throw new StepError("GeneralException", "Excel did not copy the sheets"); }
+                    var copies = between.Worksheets.Cast<Excel.Worksheet>().ToList();
+                    var has = copies.Select(Special).ToList();
+                    var renamed = OtherNames(between, copies);
+                    var came = Names(between).Select(n => n.Name).Where(n => !n.StartsWith("_xl")).ToArray();
+                    var still = StillTo(source, between, copies);
+                    bool code = between.HasVBProject;
+
+                    between.Sheets.Add(Skip, Skip, Skip, Skip);  // a workbook cannot lose its last sheet
+                    int last = book.Sheets.Count;
+                    ((Excel.Sheets)(object)between.Sheets[names]).Move(Skip, book.Sheets[last]);
+                    result = new Dictionary<string, object>
+                    {
+                        ["sheets"] = names.Select((n, i) => new Dictionary<string, object> { ["from"] = n, ["name"] = ((Excel.Worksheet)(object)book.Sheets[last + 1 + i]).Name }).ToArray(),
+                        ["file"] = source.Name, ["names"] = came, ["renamed"] = renamed, ["still"] = still, ["macros"] = code,
+                        ["rules"] = had.Sum(x => x[0]) - has.Sum(x => x[0]), ["checks"] = had.Sum(x => x[1]) - has.Sum(x => x[1]),
+                    };
+                }
+                finally
+                {
+                    between?.Close(false, Skip, Skip);
+                    if (opened) source.Close(false, Skip, Skip);
+                    app.AutomationSecurity = macros;
+                    Show(open);  // also because Excel leaves the new sheets selected together: what the user types then goes into all of them
+                }
+            });
+            return result;
+        }
+
+        Excel.Workbook OpenToRead(string path)
+        {
+            if (!Path.IsPathRooted(path)) throw new StepError("NoFile", "No open workbook has the name “" + path + "”");
+            if (app.Workbooks.Cast<Excel.Workbook>().Any(b => Same(b.Name, Path.GetFileName(path)))) throw new StepError("InvalidArgument", "A workbook named “" + Path.GetFileName(path) + "” is open already, and Excel cannot open a second one with that name. Is it the same file? Then give its name only, without the folder");
+            // the password is a guess that is always wrong: without one, Excel would ask the user for it in a window
+            try { return app.Workbooks.Open(path, 0, true, Skip, "-", Skip, true, Skip, Skip, false, false, Skip, false, Skip, Skip); }
+            catch (COMException e) when (!Bridge.IsBusy(e)) { throw new StepError("NoFile", e.Message.Contains("password") ? "“" + Path.GetFileName(path) + "” has a password. The user has to open it in Excel first" : e.Message); }
+        }
+
+        /// <summary>How many colour rules a sheet has, and how many cells with a dropdown or another check. Excel leaves out those that read a sheet that does not come along.</summary>
+        static double[] Special(Excel.Worksheet s)
+        {
+            double cells = 0;
+            try { cells = Num((object)((Excel.Range)(object)s.Cells.SpecialCells(Excel.XlCellType.xlCellTypeAllValidation, Skip)).CountLarge); }
+            catch (COMException e) when (!Bridge.IsBusy(e)) { }  // there are none
+            return new[] { s.Cells.FormatConditions.Count, cells };
+        }
+
+        /// <summary>Gives names and tables that exist in this workbook too another name, and their formulas follow. [[the old one, the new one]]</summary>
+        object[] OtherNames(Excel.Workbook between, List<Excel.Worksheet> copies)
+        {
+            var names = Names(between).Where(n => !n.Name.StartsWith("_xl")).ToList();
+            var tables = copies.SelectMany(s => s.ListObjects.Cast<Excel.ListObject>()).ToList();
+            var here = new HashSet<string>(Names(book).Select(n => n.Name).Concat(book.Worksheets.Cast<Excel.Worksheet>().SelectMany(s => s.ListObjects.Cast<Excel.ListObject>()).Select(t => t.Name)), StringComparer.OrdinalIgnoreCase);
+            var taken = new HashSet<string>(here.Concat(names.Select(n => n.Name)).Concat(tables.Select(t => t.Name)), StringComparer.OrdinalIgnoreCase);
+            var all = new List<object>();
+            void Other(string was, Action<string> set)
+            {
+                if (!here.Contains(was)) return;
+                int i = 2;
+                while (!taken.Add(was + "_" + i)) i++;
+                set(was + "_" + i);
+                all.Add(new object[] { was, was + "_" + i });
+            }
+            foreach (var n in names) Other(n.Name, x => n.Name = x);
+            foreach (var t in tables) Other(t.Name, x => t.Name = x);
+            return all.ToArray();
+        }
+
+        /// <summary>What still reads the workbook that the sheets come from: how many formulas, which of its sheets, and the pivot tables. null: nothing.</summary>
+        static object StillTo(Excel.Workbook source, Excel.Workbook between, List<Excel.Worksheet> copies)
+        {
+            var pivots = copies.SelectMany(s => ((Excel.PivotTables)s.PivotTables(Skip)).Cast<Excel.PivotTable>()).Where(p => { try { return p.SourceData is string d && d.Contains(source.Name); } catch (COMException e) when (!Bridge.IsBusy(e)) { return false; } }).Select(p => p.Name).ToArray();
+            bool linked = (object)between.LinkSources(Excel.XlLink.xlExcelLinks) is Array all && all.Cast<object>().Any(x => Same(x as string, source.FullName));
+            if (!linked && pivots.Length == 0) return null;
+            string name = Regex.Escape(source.Name.Replace("'", "''"));
+            Regex sheet = new Regex(@"\[" + name + @"\]((?:[^'!]|'')+)'?!", RegexOptions.IgnoreCase), other = new Regex(name + @"'?!([\w.\\]+)", RegexOptions.IgnoreCase);
+            var tables = source.Worksheets.Cast<Excel.Worksheet>().SelectMany(s => s.ListObjects.Cast<Excel.ListObject>().Select(t => new { t.Name, Sheet = s.Name })).ToList();
+            var sheets = new HashSet<string>();
+            bool Look(string f)
+            {
+                if (f == null || f.IndexOf(source.Name.Replace("'", "''"), StringComparison.OrdinalIgnoreCase) < 0) return false;
+                foreach (Match m in sheet.Matches(f)) sheets.Add(m.Groups[1].Value.Replace("''", "'"));
+                foreach (Match m in other.Matches(f)) { var t = tables.FirstOrDefault(x => Same(x.Name, m.Groups[1].Value)); if (t != null) sheets.Add(t.Sheet); }
+                return true;
+            }
+            double formulas = 0;
+            if (linked)
+            {
+                foreach (var s in copies) if (Scan(s, (v, f) => Look(f), 0) is Dictionary<string, object> found) formulas += (double)found["count"];
+                foreach (var n in Names(between)) Look((string)(object)n.RefersTo);
+            }
+            return new Dictionary<string, object> { ["formulas"] = formulas, ["sheets"] = sheets.ToArray(), ["pivots"] = pivots };
+        }
+
         // ---------- printing ----------
         static readonly Words Paper = new Words { ["Letter"] = 1, ["Legal"] = 5, ["A3"] = 8, ["A4"] = 9, ["A5"] = 11 };
         static readonly string[] Corners = { "LeftHeader", "CenterHeader", "RightHeader", "LeftFooter", "CenterFooter", "RightFooter" };
@@ -244,7 +375,7 @@ namespace ClaudeXDatabricks
         }
 
         // ---------- names ----------
-        Excel.Name Named(string name) => Names().FirstOrDefault(n => Same(n.Name, name)) ?? throw new StepError("ItemNotFound", "There is no name " + name);
+        Excel.Name Named(string name) => Names(book).FirstOrDefault(n => Same(n.Name, name)) ?? throw new StepError("ItemNotFound", "There is no name " + name);
 
         // ---------- notes and comments ----------
         /// <summary>Notes, and the newer comments with answers. Excel also lists each of those as a note with a standard text.</summary>

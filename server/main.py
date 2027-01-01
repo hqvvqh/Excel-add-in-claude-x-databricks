@@ -73,6 +73,8 @@ GO_ON = "<go_on>\nThe user's account reached its usage limit before you were don
 # Built-in tools of a chat. Reading skills is free; everything else here asks the user first (see Pane.gate)
 TOOLS = ["Skill", "Read", "Glob", "Grep", "AskUserQuestion", "Bash", "PowerShell", "Write", "Edit", "WebSearch", "WebFetch", "TaskStop", *tasks.TOOLS]
 LATER = "The user wants to see a plan before anything changes. Look at what you need, then call show_plan. This works after they have said yes."
+SHEETS = "mcp__xl__excel_copy_sheets"  # the one tool for the workbook that can also open a file, see Pane.source
+WORKBOOKS = {".xlsx", ".xlsm", ".xlsb", ".xls", ".xltx", ".xltm", ".csv"}
 CHANGES = {"Bash", "PowerShell", "Write", "Edit"}  # those that can change something
 ATTACHED = HOME / "attachments"  # what the user put in a chat: one folder per file
 READ_ROOTS = [ATTACHED, *(p / "skills" for p in PLUGINS), *([TEAM / "claude-databricks" / "_kb"] if TEAM else []), USER_SKILLS, Path.home() / ".claude" / "plugins"]
@@ -84,18 +86,38 @@ PLUGINS_OFF = {"tokeneconomizer@tokeneconomizer": False}  # of the user's own pl
 HIDDEN_SKILLS = {"android-widget-builder", "iphone-widget-builder", "built-in-browser", "chrome-browser", "computer-use", "setup-claude", "tokens"}
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 NEW_CONSOLE = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
-AFTER_EXCEL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
 # The Agent SDK starts Claude Code without NO_WINDOW. This server has no console, so Windows would open a terminal for it.
-# On a busy computer Excel goes first: Claude Code, and every command that it runs, gets the processor time that is left
+# Never with a lower priority than normal: on a busy computer its commands then hardly run, and a short script takes minutes
 popen_init = subprocess.Popen.__init__
 
 
 def quiet_init(self, *args, creationflags=0, **kw):
-    popen_init(self, *args, creationflags=creationflags or NO_WINDOW | AFTER_EXCEL, **kw)
+    popen_init(self, *args, creationflags=creationflags or NO_WINDOW, **kw)
 
 
 subprocess.Popen.__init__ = quiet_init
+
+
+def start_aside(loop, windows_utils):
+    """Windows can need 5 seconds and more to start Claude Code, because security software reads the whole program first. asyncio waits
+    for that on the thread that serves every pane, so it is started on another one, and asyncio goes on with what is there then."""
+    popen, usual = windows_utils.Popen, loop._make_subprocess_transport
+
+    async def make(self, protocol, args, shell, stdin, stdout, stderr, bufsize, extra=None, **kw):
+        job = asyncio.ensure_future(asyncio.to_thread(popen, args, shell=shell, stdin=stdin, stdout=stdout, stderr=stderr, bufsize=bufsize, **kw))
+        try:
+            there = await asyncio.shield(job)
+        except asyncio.CancelledError:  # the pane was closed
+            job.add_done_callback(lambda j: j.exception() or j.result().kill())
+            raise
+        return await usual(self, protocol, args, shell, stdin, stdout, stderr, bufsize, extra, there=there, **kw)
+    windows_utils.Popen = lambda *args, there=None, **kw: there or popen(*args, **kw)
+    loop._make_subprocess_transport = make
+
+
+if sys.platform == "win32":
+    start_aside(asyncio.ProactorEventLoop, asyncio.windows_utils)
 
 # Every tool is checked in gate(); the callback is only for questions, so this warning does not apply
 warnings.filterwarnings("ignore", message="can_use_tool will not be invoked")
@@ -391,18 +413,41 @@ class Pane:
         off = prefs.load()["files_off"]
         return {name: p for name, p in sorted(self.others().items()) if name not in off}
 
+    @staticmethod
+    def named(workbook, names):
+        want = workbook.strip().strip("[]").lower()
+        hits = [n for n in names if n.lower() == want] or [n for n in names if n.rpartition(".")[0].lower() == want]
+        return hits[0] if len(hits) == 1 else None
+
+    def source(self, workbook):
+        """Where whole sheets are copied from: the name of an open workbook or the path of a file, and whether the user has to say yes first."""
+        workbook = workbook.strip()
+        path = Path(workbook) if re.search(r"[\\/]", workbook) else None
+        name = path.name if path else workbook
+        readable = self.named(name, self.readable())
+        if not readable and self.named(name, self.others()):
+            raise RuntimeError(f"The user does not let Claude read {name}. They can change that with the link button in the message box.")
+        if not path:
+            if not prefs.load()["files"]:
+                raise RuntimeError("The user does not let Claude read other open workbooks. They can change that in Settings.")
+            if self.workbook and self.named(name, [self.workbook]):
+                raise RuntimeError("That is this workbook. Use excel_sheet to copy a sheet of it.")
+            return readable or name, not readable
+        path = (HOME / path).resolve()
+        if path.suffix.lower() not in WORKBOOKS:
+            raise RuntimeError(f"{path.name} is not an Excel workbook.")
+        if not path.is_file():
+            raise RuntimeError(f"There is no file {path}. Ask the user where it is, or to attach it.")
+        return str(path), not any(path.is_relative_to(r.resolve()) for r in READ_ROOTS)
+
     async def excel_in(self, workbook, op, **args):
         """Read in another workbook. Its own page does that, so this workbook stays in front."""
-        def find(names):
-            want = workbook.strip().strip("[]").lower()
-            hits = [n for n in names if n.lower() == want] or [n for n in names if n.rpartition(".")[0].lower() == want]
-            return hits[0] if len(hits) == 1 else None
-        if self.workbook and find([self.workbook]):
+        if self.workbook and self.named(workbook, [self.workbook]):
             return {"workbook": self.workbook} | await self.excel(op, **args)
         files = self.readable()
-        name = find(files)
+        name = self.named(workbook, files)
         if not name:
-            if find(self.others()):
+            if self.named(workbook, self.others()):
                 raise RuntimeError(f"The user does not let Claude read {workbook}. They can change that with the link button in the message box.")
             raise RuntimeError(f"{workbook} cannot be read. " + (f"These can: {', '.join(files)}. " if files else "") + "For another one, the user has to open it in Excel, open this pane there "
                                "too, and let Claude read other open workbooks in Settings.")
@@ -579,6 +624,9 @@ class Pane:
             got = await self.excel_in(args["workbook"], "to_copy", sheet=args.get("sheet"), range=args["range"])
             return text(await self.excel("write", sheet=args.get("to_sheet"), cell=args["to_cell"], values=got["values"], looks=got["looks"]) | {"copied_from": f"[{got['workbook']}]{got['address']}"})
 
+        async def copy_sheets(args):
+            return text(await self.excel("copy_sheets", workbook=self.source(args["workbook"])[0], sheets=args.get("sheets") or []))
+
         async def query(args):
             cols, _, rows, more = await self.query(args["sql"], PREVIEW_ROWS)
             return text({"columns": cols, "rows": rows, "more_rows_exist": more,
@@ -656,6 +704,12 @@ class Pane:
                  {"type": "object", "properties": {"workbook": {"type": "string", "description": "One of `other_workbooks`"}, "sheet": {"type": "string", "description": "Sheet in that workbook. Default: its active sheet"},
                   "range": rng, "to_sheet": {"type": "string", "description": "Sheet in this workbook, made if it does not exist. Default: active sheet"}, "to_cell": {"type": "string", "description": "Top-left cell, e.g. B2"}},
                   "required": ["workbook", "range", "to_cell"]})(guarded(copy_from)),
+            tool("excel_copy_sheets",
+                 "Copy whole sheets of another workbook to the end of this one. Excel does it, so values, formulas, formats, tables, charts, widths and the page setup all come along, in seconds. "
+                 "The other workbook may be open or a closed file, and is not changed. Sheets that belong together go in one call: then their formulas point at each other here too. Without sheets: only which sheets it has. "
+                 "The answer says under which name each sheet came, and what still reads the other file.",
+                 {"type": "object", "properties": {"workbook": {"type": "string", "description": "Name of an open workbook, e.g. Budget.xlsx, or the full path of a file"},
+                  "sheets": {"type": "array", "items": S, "description": "Names of the sheets"}}, "required": ["workbook"]})(guarded(copy_sheets)),
             excel_tool("excel_write", "write",
                        "Write a 2D block of values or formulas (strings starting with '='). Use null to leave a cell "
                        "unchanged and '' to clear it. The sheet is created if it does not exist.",
@@ -798,7 +852,7 @@ class Pane:
             return "read" if name in ("Read", "Glob", "Grep") else "write", str((target.parent if args.get("file_path") else target).resolve())
         if name == "WebFetch":
             return name, re.sub(r"^https?://([^/]+).*", r"\1", args.get("url", ""), flags=re.S)
-        return name, ""
+        return name, args.get("workbook", "").strip().lower() if name == SHEETS else ""
 
     @staticmethod
     def describe(name, args):
@@ -816,6 +870,9 @@ class Pane:
             return {"title": "Change this file?", "note": file, "code": cut(f"- {args.get('old_string', '')}\n+ {args.get('new_string', '')}"), "yes": "Change", "same": "files in this folder"}
         if name in ("Read", "Glob", "Grep"):
             return {"title": "Read this file?" if name == "Read" else "Search this folder?", "note": file or str(HOME), "code": args.get("pattern", ""), "yes": "Allow", "same": "this folder"}
+        if name == SHEETS:
+            return {"title": "Copy sheets from this workbook?" if args.get("sheets") else "Look at the sheets of this workbook?", "note": args.get("workbook", ""), "code": cut("\n".join(args.get("sheets") or [])),
+                    "yes": "Copy" if args.get("sheets") else "Allow", "same": "this workbook"}
         if name == "WebFetch":
             return {"title": "Open this web page?", "note": args.get("url", ""), "code": "", "yes": "Open", "same": "this website"}
         if name == "WebSearch":
@@ -834,6 +891,10 @@ class Pane:
         if self.planning and name.startswith(WEB) and name.removeprefix(WEB) not in WEB_LOOKS:
             return say("deny", LATER)
         # REPL is the code of Code Mode: it reaches nothing by itself, and each tool that it calls comes by here too
+        if name == SHEETS and self.mode != "auto":
+            with contextlib.suppress(RuntimeError):  # the tool itself says what is wrong
+                if self.source(args.get("workbook", ""))[1]:
+                    return say("ask")
         if name in ("Skill", "AskUserQuestion", "ToolSearch", "TaskStop", "REPL", *tasks.TOOLS) or name.startswith("mcp__xl__"):
             return {}
         target = args.get("file_path") or args.get("path")
@@ -930,12 +991,21 @@ class Pane:
                 await self.client.set_model(new["model"])
             if new["mode"] != old["mode"]:
                 await self.client.set_permission_mode(new["mode"])
+            effort = new["effort"] != old["effort"] and not await self.set_effort(new["effort"])
         code = new["code"] != old["code"] and not (new["code"] and self.session_id)  # a chat that began without Code Mode never gets it
-        if code or (new["effort"], new["connectors"]) != (old["effort"], old["connectors"]):  # fixed when Claude Code starts
+        if code or effort or new["connectors"] != old["connectors"]:  # fixed when Claude Code starts
             await self.restart()
 
+    async def set_effort(self, effort):
+        """In the chat that is open. False: this needs a new start, as for going back to the standard"""
+        if effort:
+            with contextlib.suppress(Exception):  # an older Claude Code does not know it, and the SDK has no function of its own for this request
+                await self.client._query._send_control_request({"subtype": "apply_flag_settings", "settings": {"effortLevel": effort}})
+                return True
+        return False
+
     async def restart(self):
-        """Start Claude Code again for this chat, with other settings or another account. After the answer that runs now, see ensure()."""
+        """Start Claude Code again for this chat, with other settings or another account. After the answer that runs now, see complete() and ensure()."""
         self.stale = True
         async with self.connect_lock:
             if not self.client or self.open or self.running:
@@ -988,7 +1058,10 @@ class Pane:
             m["going"] = True
             files, context, skill = attached(m.get("files")), m.get("context") or {}, m.get("skill")
             if m["id"] == self.first:
+                if not self.client or self.stale or self.connect_lock.locked():
+                    await self.send(t="waits", why="start")
                 await self.ensure()
+                await self.send(t="waits")
             self.workbook = context.get("workbook") or self.workbook
             if context and (names := list(self.readable())):
                 context["other_workbooks"] = names
@@ -1055,6 +1128,8 @@ class Pane:
             if left:
                 await self.send(t="back", ids=left)
             await self.send(t="done", session=self.session_id)
+        if self.stale and self.client:
+            behind(self.restart())  # now, so that the next message does not have to wait for it
 
     async def listen(self, client):
         """Everything that Claude Code says, as long as it runs. Also after an answer: when work in the background is done it goes on
@@ -1133,6 +1208,8 @@ class Pane:
             self.session_id = m.data.get("session_id")
         elif isinstance(m, SystemMessage) and m.subtype == "notification" and m.data.get("key") == "code-mode-opt-in":  # this chat does not use Code Mode
             await self.send(t="code", **without_code(m.data))
+        elif isinstance(m, SystemMessage) and m.subtype == "api_retry":  # no status: the service was not reached at all
+            await self.send(t="waits", why="busy" if m.data.get("error_status") else "offline")
         elif isinstance(m, SystemMessage) and m.subtype == "compact_boundary":
             self.sent_brief = ""  # the summary may have dropped the instructions: send them again
             await self.send(t="notice", text="The earlier part of this chat was summarised to make room.")
