@@ -211,19 +211,19 @@ namespace ClaudeXDatabricks
                     string[] names = there.Where(chosen.Contains).Select(s => s.Name).ToArray();  // Excel keeps them in the order of the workbook
 
                     var had = chosen.Select(Special).ToList();
-                    ((Excel.Sheets)(object)source.Sheets[names]).Copy(Skip, Skip);
-                    between = app.ActiveWorkbook;
-                    if (between.Name == source.Name || between.Name == book.Name) { between = null; throw new StepError("GeneralException", "Excel did not copy the sheets"); }
-                    var copies = between.Worksheets.Cast<Excel.Worksheet>().ToList();
+                    between = app.Workbooks.Add(Excel.XlWBATemplate.xlWBATWorksheet);
+                    var empty = (Excel.Worksheet)(object)between.Worksheets[1];  // stays behind: a workbook always has a sheet that can be seen
+                    empty.Name = "Claude x Databricks";
+                    ((Excel.Sheets)(object)source.Sheets[names]).Copy(Skip, empty);
+                    var copies = between.Worksheets.Cast<Excel.Worksheet>().Skip(1).ToList();
                     var has = copies.Select(Special).ToList();
                     var renamed = OtherNames(between, copies);
                     var came = Names(between).Select(n => n.Name).Where(n => !n.StartsWith("_xl")).ToArray();
                     var still = StillTo(source, between, copies);
                     bool code = between.HasVBProject;
 
-                    between.Sheets.Add(Skip, Skip, Skip, Skip);  // a workbook cannot lose its last sheet
                     int last = book.Sheets.Count;
-                    ((Excel.Sheets)(object)between.Sheets[names]).Move(Skip, book.Sheets[last]);
+                    ((Excel.Sheets)(object)between.Sheets[copies.Select(s => s.Name).ToArray()]).Move(Skip, book.Sheets[last]);
                     result = new Dictionary<string, object>
                     {
                         ["sheets"] = names.Select((n, i) => new Dictionary<string, object> { ["from"] = n, ["name"] = ((Excel.Worksheet)(object)book.Sheets[last + 1 + i]).Name }).ToArray(),
