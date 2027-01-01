@@ -467,7 +467,9 @@ namespace ClaudeXDatabricks
 
         const string Quoted = "\"[^\"]*\"|'[^']*'|\\{[^}]*\\}";
 
-        void Own(out string point, out string list)
+        void Own(out string point, out string list) => Own(app, out point, out list);
+
+        static void Own(Excel.Application app, out string point, out string list)
         {
             point = (object)app.International[Excel.XlApplicationInternational.xlDecimalSeparator] as string ?? ".";
             list = (object)app.International[Excel.XlApplicationInternational.xlListSeparator] as string ?? ",";

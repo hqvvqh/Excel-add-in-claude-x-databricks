@@ -278,6 +278,11 @@ namespace ClaudeXDatabricks
         static Excel.Range Range(Excel.Worksheet s, object address)
         {
             if (address == null) return s.Cells;
+            if (address is string more && more.Contains(","))  // "A1,C3": Excel wants the separator of the user between the two
+            {
+                Own(s.Application, out _, out string list);
+                if (list != ",") address = Regex.Replace(more, "'[^']*'|,", m => m.Value == "," ? list : m.Value);
+            }
             try { return s.Range[address, Skip]; }
             catch (COMException e) when (!Bridge.IsBusy(e)) { throw new StepError("InvalidArgument", "“" + address + "” is not a range of cells"); }
         }
