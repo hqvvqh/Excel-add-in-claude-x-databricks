@@ -1,5 +1,17 @@
 # What is new
 
+## 2.13.0
+
+- **Exact answers on large sheets:** Excel now does the counting for Claude, without writing anything in your workbook. Faster, and no more adding up by reading.
+- **Compare two lists, sheets or files:** *Compare this with the sheet of last week*. Claude finds the same rows in any order and says what differs, what is missing, and the totals of both.
+- **Where does this number come from?** Claude follows it through the formulas, across sheets, down to the cells that somebody typed. Or the other way round: what changes when you change a cell.
+- **Check a file before you send it:** numbers typed over a formula, totals that leave out a row, numbers stored as text, links to other files, hidden sheets, and more.
+- **Try other assumptions:** ask what happens when the price goes up 5%, or let Claude make the what-if table or the scenarios of Excel.
+- **Clean an export in one go:** text to real numbers and dates, spaces, blanks, one column into two. With examples first, and one Undo.
+- **Pivot tables can do more:** by month and year, growth against the month before, shares, running totals, margins, and sorted by amount.
+- **Repaired:** hidden columns are now all seen, also by auto ranges. Requests for cells that do not touch each other also work where Windows writes a comma in numbers.
+- **Close Excel to get it:** this update also changes the part inside Excel, so it installs once Excel is closed.
+
 ## 2.12.0
 
 - **Copy whole sheets from another file in seconds:** *Copy the sheet Costs from Budget 2026.xlsx to this file*. Excel does it itself, with the formulas, formats, tables and charts, also from a file that is closed. Undo takes them away again.

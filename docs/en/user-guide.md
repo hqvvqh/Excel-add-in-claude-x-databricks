@@ -6,6 +6,7 @@
 - [You stay in control](#you-stay-in-control)
 - [Quote cells](#quote-cells)
 - [Use another open file](#use-another-open-file)
+- [Check, compare and clean](#check-compare-and-clean)
 - [Make slides in PowerPoint](#make-slides-in-powerpoint)
 - [Auto tables: reports that fill themselves](#auto-tables-reports-that-fill-themselves)
 - [Auto ranges: a report in your own layout](#auto-ranges-a-report-in-your-own-layout)
@@ -29,6 +30,8 @@ Claude knows which workbook is open and which cells you have selected. So *this 
 | Mark what matters | *Colour every amount below budget red, also when the figures change* |
 | Sum up | *Make a pivot table of net sales by store and month* |
 | Find the right number | *Which price gives us a margin of 25%?* |
+| Try other assumptions | *What is the margin when the price goes up 5% and the cost 3%?* |
+| Check before you send | *Check this file before I send it* |
 | Keep input clean | *Put a dropdown with the stores in column B* |
 | Bring a sheet over | *Copy the sheet Costs from Budget 2026.xlsx to this file* |
 | Tidy up | *Delete the sheets that nothing refers to, and freeze the header row* |
@@ -145,6 +148,27 @@ The budget is in one file and your report in another? Claude can read both, whil
 
 - **Not this file:** click the button with the link and remove its tick. Claude does not read it from any other file until you tick it again. Closing the pane in that file is not enough.
 - **No other files at all:** switch off **Let Claude read my other open workbooks** in **Settings**.
+
+## Check, compare and clean
+
+Excel does the counting, so this is exact and fast, also with 100,000 rows.
+
+| You want to | Say for example |
+|---|---|
+| Know where a number comes from | *Where does `Summary!D20` come from, and why is it so low?* |
+| Know what depends on a cell | *What changes when I change this rate?* |
+| Check a file before you send it | *Check this file before I send it* |
+| See what changed | *Compare this sheet with the one of last week. The store code tells which row it is* |
+| Match two lists | *Which invoices are in our list, but not in theirs?* |
+| See many assumptions at once | *Make a table of the margin for prices from 100 to 130 and a cost of 60, 70 and 80* |
+| Keep assumptions for later | *Save these inputs as the scenario Budget, and make one for a price that is 5% lower* |
+| Make a pivot table that says more | *Sales by month, with the growth against last month and the share of each region* |
+| Clean an export | *Column C and D are numbers stored as text, and the dates are text too. Repair them* |
+
+- **Check a file** looks for errors, numbers typed over a formula, formulas that differ from their neighbours, totals that leave out a row, numbers stored as text and links to other files. It also says what others would see: hidden sheets and columns, notes and filters. Nothing changes until you ask for it.
+- **Compare** finds the same rows in any order, also [in another open file](#use-another-open-file). You hear what differs, what is missing on one side, and the totals of both. Ask for the full list, and it comes on a new sheet.
+- **A what-if table and scenarios** are those of Excel itself, under **Data > What-If Analysis**. So colleagues without this add-in can use them too.
+- **Clean** shows a few examples first, and one **Undo** brings everything back. When `01/02/2026` can mean January or February, Claude asks you.
 
 ## Make slides in PowerPoint
 

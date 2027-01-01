@@ -69,6 +69,8 @@ Some things to ask:
 - *Compare the budgets with Budget 2026.xlsx* (when that file is open too)
 - *Make a pivot table of sales by store and month, and colour what is below budget*
 - *Which price gives us a margin of 25%?*
+- *Check this file before I send it*
+- *What changed since the version of last week?* (when both are in one file, or both are open)
 - *Put this chart on a slide, with the reason beside it*
 - *Build this table in a new sheet* (with a screenshot of it)
 - *Get last month's sales by region from Databricks and put them in a new sheet*

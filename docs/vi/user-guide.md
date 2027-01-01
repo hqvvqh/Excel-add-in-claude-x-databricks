@@ -6,6 +6,7 @@
 - [Bạn luôn là người quyết định](#bạn-luôn-là-người-quyết-định)
 - [Hỏi về một vùng ô](#hỏi-về-một-vùng-ô)
 - [Dùng số từ một file khác đang mở](#dùng-số-từ-một-file-khác-đang-mở)
+- [Kiểm tra, so sánh và làm sạch](#kiểm-tra-so-sánh-và-làm-sạch)
 - [Làm slide trong PowerPoint](#làm-slide-trong-powerpoint)
 - [Auto tables: báo cáo tự cập nhật](#auto-tables-báo-cáo-tự-cập-nhật)
 - [Auto ranges: báo cáo theo mẫu riêng của bạn](#auto-ranges-báo-cáo-theo-mẫu-riêng-của-bạn)
@@ -29,6 +30,8 @@ Claude biết file nào đang mở và bạn đang chọn ô nào. Vì vậy ch�
 | Làm nổi bật | *Tô đỏ mọi số thấp hơn ngân sách, kể cả khi số thay đổi* |
 | Tổng hợp | *Tạo pivot table doanh thu thuần theo cửa hàng và tháng* |
 | Tìm con số cần có | *Giá bán bao nhiêu thì biên lợi nhuận đạt 25%?* |
+| Thử giả định khác | *Nếu giá bán tăng 5% và giá vốn tăng 3% thì biên lợi nhuận là bao nhiêu?* |
+| Soát trước khi gửi | *Soát giúp file này trước khi tôi gửi đi* |
 | Nhập liệu cho đúng | *Tạo danh sách thả xuống các cửa hàng ở cột B* |
 | Mang một sheet sang | *Chép sheet Costs từ file Budget 2026.xlsx sang file này* |
 | Dọn dẹp | *Xóa các sheet không công thức nào dùng tới, và cố định dòng tiêu đề* |
@@ -145,6 +148,27 @@ Ngân sách nằm ở một file, báo cáo ở file khác? Claude đọc đư�
 
 - **Không cho đọc một file:** bấm nút hình mắt xích và bỏ dấu ở file đó. Từ các file khác, Claude sẽ không đọc file này cho đến khi bạn đánh dấu lại. Chỉ đóng khung chat trong file đó là chưa đủ.
 - **Không cho đọc file nào khác:** tắt **Let Claude read my other open workbooks** (cho Claude đọc các file khác đang mở) trong **Settings**.
+
+## Kiểm tra, so sánh và làm sạch
+
+Chính Excel làm việc tính toán, nên kết quả chính xác và nhanh, kể cả với 100.000 dòng.
+
+| Bạn muốn | Ví dụ câu hỏi |
+|---|---|
+| Biết một con số từ đâu ra | *Số ở `Summary!D20` lấy từ đâu, và vì sao thấp vậy?* |
+| Biết ô nào phụ thuộc vào một ô | *Nếu tôi đổi tỷ lệ này thì những số nào đổi theo?* |
+| Soát file trước khi gửi | *Soát giúp file này trước khi tôi gửi đi* |
+| Xem có gì thay đổi | *So sheet này với sheet tuần trước, ghép dòng theo mã cửa hàng* |
+| Đối chiếu hai danh sách | *Hóa đơn nào có trong danh sách của mình mà không có bên họ?* |
+| Xem nhiều giả định cùng lúc | *Lập bảng biên lợi nhuận với giá bán từ 100 đến 130 và giá vốn 60, 70, 80* |
+| Giữ lại giả định để dùng sau | *Lưu các số này thành kịch bản Budget, và tạo thêm một kịch bản giá bán thấp hơn 5%* |
+| Pivot table nói được nhiều hơn | *Doanh thu theo tháng, kèm tăng trưởng so với tháng trước và tỷ trọng từng vùng* |
+| Làm sạch dữ liệu xuất ra | *Cột C và D là số đang ở dạng chữ, ngày cũng ở dạng chữ. Sửa giúp tôi* |
+
+- **Soát file** tìm ô báo lỗi, số gõ đè lên công thức, công thức khác với các ô bên cạnh, tổng bỏ sót dòng, số ở dạng chữ và liên kết tới file khác. Claude cũng cho biết người nhận sẽ thấy gì: sheet và cột đang ẩn, ghi chú, bộ lọc. Chưa có gì thay đổi cho đến khi bạn yêu cầu.
+- **So sánh** tự ghép đúng dòng dù thứ tự khác nhau, kể cả [với một file khác đang mở](#dùng-số-từ-một-file-khác-đang-mở). Bạn biết được chỗ nào khác, dòng nào chỉ có ở một bên, và tổng của cả hai. Cần danh sách đầy đủ, Claude đưa vào một sheet mới.
+- **Bảng giả định và kịch bản** là tính năng có sẵn của Excel, ở **Data > What-If Analysis**. Vì vậy đồng nghiệp không cài add-in vẫn dùng được.
+- **Làm sạch** cho bạn xem vài ví dụ trước, và một lần **Undo** là trả lại tất cả. Khi `01/02/2026` có thể là tháng 1 hoặc tháng 2, Claude sẽ hỏi bạn.
 
 ## Làm slide trong PowerPoint
 

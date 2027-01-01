@@ -7,6 +7,7 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 ## Rules
 - Only the pane touches Excel. Query rows go server → pane, never through Claude.
 - Another workbook is only read, never changed. Its own pane reads it (`Pane.excel_in` in `main.py`), and only the requests that `across` allows go there. That page is mostly hidden, so nothing on this path may wait for a timer in the page. Only whole sheets do not go that way: this pane copies them (`SheetsFrom`), also from a closed file, which it opens to read. `Pane.source` says when the user is asked first. The other pane needs no .xll of its own: `Bridge` only brings a window to the front when a request writes.
+- What only looks is in `check.js`, and its tools in `LOOKS`. With `excel_compare`, the rows of another workbook go from that page through the server to this page (`rows_in`), not through Claude.
 - An auto range (`ranges.js`) never guesses: a name without a row, a heading that is gone or a name that comes twice stops that range before anything is written. A new month column always asks. The sheet is read again after the answer, because others go on meanwhile.
 - The page gets no general access to Excel: something new needs its own step in `Steps.cs` or `Objects.cs`, a method in `bridge.js` and the same step in `test/mock-excel.js`.
 - What Undo cannot bring back (a sheet with data, columns that other formulas use, ...) always asks, also with "Accept all edits": `safe` in `app.js`.
@@ -37,6 +38,10 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 - A table cannot grow over merged cells, not even empty ones: `setRows` moves them down first, `addColumns` to the right.
 - The place of an auto range is a name in the workbook, `AutoRange_...`: Excel moves it along with inserted rows and renamed sheets. The add-in cannot read which cells a chart uses, so after a new column it only says that the chart may still end at the old month.
 - `CustomXMLParts.SelectByNamespace` keeps following the workbook: a part that is added later is in the list too. `WriteSetup` copies the list first, or it deletes what it has just saved.
+- `Evaluate` reads a formula in the language of the thread that asks (`Bridge.InEnglish`), takes 255 characters, and says #VALUE! to what it cannot read and to newer errors such as #CALC!. It also runs macros, so only the functions in `Known` (`Formulas.cs`) pass.
+- `EntireColumn.Hidden` of more columns only tells about the first: `Hidden` in `Steps.cs` looks at the width. An address of more areas, `A1,C3`, needs the separator of the user (`Range`).
+- Grouping a pivot table by date does nothing with the periods unless By is 1. A calculated field only leaves the values by `Visible = false` of its item.
+- The decimal comma of Excel is a setting of the user, also when a test sets it: a test that is stopped halfway leaves it there.
 - A wrong formula gives 0x800A03EC in one cell, but OutOfMemoryException in a block of cells.
 - Text that nobody coloured has a colour of the theme. `Font.Color` gives 0 for it, the same as black, but writing 0 back makes a blue table header black (`Look`).
 - When all cells of a table are written at once, Excel turns the table into normal cells: `Fill` writes the first row apart. A block with a text above about 8,200 characters does not give its formulas: `Read` asks for it in halves.

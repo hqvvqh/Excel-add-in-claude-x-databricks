@@ -18,7 +18,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "2.12.0"
+VERSION = "2.13.0"
 REPO = "https://github.com/hqvvqh/Excel-add-in-claude-x-databricks"
 ZIP = "Claude-x-Databricks.zip"
 ROOT = Path(__file__).resolve().parents[1]

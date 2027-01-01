@@ -69,6 +69,8 @@ Vài câu để thử:
 - *Tìm và sửa lỗi công thức trong sheet này*
 - *Lập bảng so sánh thực tế với ngân sách từ hai sheet này, kèm biểu đồ*
 - *So ngân sách ở đây với file Budget 2026.xlsx* (khi file đó cũng đang mở)
+- *Soát giúp file này trước khi tôi gửi đi*
+- *So với bản tuần trước thì có gì thay đổi?* (khi cả hai bản nằm trong một file, hoặc cùng đang mở)
 - *Giá bán bao nhiêu thì biên lợi nhuận đạt 25%?*
 - *Đưa biểu đồ này vào một slide, ghi lý do bên cạnh*
 - *Lấy doanh thu tháng trước theo vùng từ Databricks và đưa vào sheet mới*

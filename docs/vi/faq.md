@@ -14,7 +14,7 @@ Không. Với mỗi câu hỏi, Claude nhận tên file, địa chỉ các ô đ
 Add-in hỏi trước khi ghi đè ô có dữ liệu, trừ khi bạn đã chọn [Accept all edits](user-guide.md#bớt-câu-hỏi). Phần lớn thay đổi hoàn tác được ngay trong chat, còn những gì không hoàn tác được thì luôn hỏi. Nó không bao giờ tự lưu file. Vì vậy bản trên ổ đĩa vẫn như cũ cho đến khi bạn nhấn **Ctrl+S**.
 
 **Claude làm được gì trong Excel, và không làm được gì?**<br>
-Claude làm việc được với ô và công thức, sheet, dòng và cột, định dạng, tô màu theo điều kiện (conditional formatting), danh sách thả xuống (data validation), sắp xếp và lọc, bảng, pivot table và slicer, biểu đồ, ảnh và hộp chữ, ghi chú, tên vùng và cài đặt trang in. Claude còn [làm được slide trong PowerPoint](user-guide.md#làm-slide-trong-powerpoint). Claude không chạy hay viết macro, và không mở, lưu hay đóng file.
+Claude làm việc được với ô và công thức, sheet, dòng và cột, định dạng, tô màu theo điều kiện (conditional formatting), danh sách thả xuống (data validation), sắp xếp và lọc, bảng, pivot table và slicer, biểu đồ, ảnh và hộp chữ, ghi chú, tên vùng và cài đặt trang in. Claude còn [kiểm tra, so sánh và làm sạch](user-guide.md#kiểm-tra-so-sánh-và-làm-sạch) dữ liệu, thử các giả định khác, và [làm được slide trong PowerPoint](user-guide.md#làm-slide-trong-powerpoint). Claude không chạy hay viết macro, và không mở, lưu hay đóng file.
 
 **Add-in có thay đổi gì trong Databricks không?**<br>
 Không. Nó chỉ đọc, và chỉ đọc những gì tài khoản của bạn được xem.
