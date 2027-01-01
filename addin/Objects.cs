@@ -650,7 +650,7 @@ namespace ClaudeXDatabricks
                 case "filters": return In(p, what).Select(f => new Dictionary<string, object> { ["field"] = f.Name, ["items"] = Shown(f) }).ToArray();
                 case "values": return In(p, what).Select(f => new Dictionary<string, object> { ["field"] = f.SourceName, ["function"] = Sums.Of((int)f.Function), ["name"] = f.Name, ["format"] = f.NumberFormat, ["show_as"] = ShownAs(f, out object of, out object item), ["base_field"] = of, ["base_item"] = item }).ToArray();
                 case "calculated": return ((System.Collections.IEnumerable)(object)p.CalculatedFields()).Cast<Excel.PivotField>().Select(f => new Dictionary<string, object> { ["name"] = f.Name, ["formula"] = f.StandardFormula }).ToArray();
-                case "groups": return In(p, "all").Select(f => Unit.Match(f.Name)).Where(m => m.Success).GroupBy(m => m.Groups[2].Value).Select(g => new Dictionary<string, object> { ["field"] = g.Key, ["by"] = g.Select(m => m.Groups[1].Value.ToLowerInvariant()).ToArray() }).ToArray();
+                case "groups": return In(p, "all").Select(f => Unit.Match(f.Name)).Where(m => m.Success).GroupBy(m => m.Groups[2].Value).Select(g => new Dictionary<string, object> { ["field"] = g.Key, ["by"] = g.Select(m => m.Groups[1].Value.ToLowerInvariant()).OrderByDescending(u => Array.IndexOf(Units, u)).ToArray() }).ToArray();
                 case "sort": return In(p, "rows").Concat(In(p, "columns")).Select(f => new Dictionary<string, object> { ["field"] = f.Name, ["order"] = Orders.Of(f.AutoSortOrder), ["by"] = f.AutoSortField }).ToArray();
             }
             throw new StepError("InvalidArgument", "Unknown: pivot table " + what);
@@ -786,16 +786,14 @@ namespace ClaudeXDatabricks
             var f = In(p, "rows").Concat(In(p, "columns")).FirstOrDefault(Mine);
             bool added = f == null;
             if (added) { source.Orientation = Excel.XlPivotFieldOrientation.xlRowField; f = source; }
-            string place = f.Orientation == Excel.XlPivotFieldOrientation.xlRowField ? "rows" : "columns";
             var cell = Part(f.DataRange, 0, 0, 1, 1);
             if (by == null) { cell.Ungroup(); return new object[0]; }
             var units = by.Cast<string>().ToList();
             try { cell.Group(true, true, 1, Units.Select(u => (object)units.Contains(u)).ToArray()); }  // without the 1 Excel looks at no units and makes months
             catch (COMException e) when (!Bridge.IsBusy(e) && !p.TableRange2.Worksheet.ProtectContents) { if (added) source.Orientation = Excel.XlPivotFieldOrientation.xlHidden; throw new StepError("InvalidArgument", "Excel cannot group " + name + " by date. Every row of that column needs a real date: no blank cells and no text"); }
-            var fields = In(p, place).Where(x => Mine(x) || Units.Contains(x.Name.ToLowerInvariant())).ToList();  // older versions call them Years and Quarters, and the smallest keeps its name
-            var large = Units.Reverse().Where(units.Contains).ToList();
-            if (fields.Count != large.Count) throw new StepError("InvalidArgument", "Excel did not group " + name + " by " + string.Join(", ", units));
-            return large.Select((u, i) => new object[] { u, fields[i].Name }).ToArray();
+            var names = In(p, "all").Select(x => x.Name).ToList();
+            var large = Units.Reverse().Where(units.Contains).ToList();  // older versions call them Years and Quarters, and the smallest keeps the name of the column
+            return large.Select(u => new object[] { u, names.Find(n => Same(n, u + " (" + source.Name + ")")) ?? names.Find(n => Same(n, u)) ?? (u == large.Last() ? source.Name : throw new StepError("InvalidArgument", "Excel did not group " + name + " by " + string.Join(", ", units))) }).ToArray();
         }
 
         static void Calculated(Excel.PivotTable p, string name, string formula)
