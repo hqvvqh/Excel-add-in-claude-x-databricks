@@ -48,7 +48,7 @@ namespace ClaudeXDatabricks
             "after", "entire.column", "filled", "merged", "looks.get", "sheet.of", "select", "picture", "table.get", "table.range", "table.header", "table.body",
             "table.total", "chart.get", "chart.picture", "series",
         };
-        static Steps() { Reads.UnionWith(MoreReads); Reads.UnionWith(SlideReads); }
+        static Steps() { Reads.UnionWith(MoreReads); Reads.UnionWith(FormulaReads); Reads.UnionWith(SlideReads); }
 
         public object Do(string step, object on, object[] a)
         {
@@ -270,6 +270,7 @@ namespace ClaudeXDatabricks
                 case "gridlines": return View(s).DisplayGridlines;
                 case "filter": return s.AutoFilterMode ? Local(s.AutoFilter.Range) : null;
                 case "isFiltered": return s.FilterMode;
+                case "circular": return s.CircularReference is Excel.Range loop ? Local(loop) : null;
             }
             throw new StepError("InvalidArgument", "Unknown: sheet " + p);
         }

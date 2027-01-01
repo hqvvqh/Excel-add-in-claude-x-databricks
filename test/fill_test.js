@@ -11,7 +11,7 @@ w.window = w; vm.createContext(w);
 if (addin) w.chrome = { webview: addin.webview };
 vm.runInContext(read('pane/app.js').match(/^function friendly[\s\S]*?^}/m)[0], w);
 const load = f => vm.runInContext(read(f).replace(/^const (\w+) = \(\(\) =>/m, 'var $1 = (() =>'), w, { filename: f });
-for (const f of [...(addin ? [] : ['test/mock-excel.js']), 'pane/bridge.js', 'pane/excel.js', 'pane/edit.js', 'pane/ranges.js', 'pane/auto.js', 'test/fill_cases.js', 'test/edit_cases.js', 'test/range_cases.js']) load(f);
+for (const f of [...(addin ? [] : ['test/mock-excel.js']), 'pane/bridge.js', 'pane/excel.js', 'pane/edit.js', 'pane/check.js', 'pane/ranges.js', 'pane/auto.js', 'test/fill_cases.js', 'test/edit_cases.js', 'test/check_cases.js', 'test/range_cases.js']) load(f);
 (async () => {
   await w.XL.start({ onSelection() {}, onQuote() {}, onGo() {}, onWorkbook() {}, onBusy() {} });
   const said = [], only = more.find(x => x !== 'comma'), data = !only || only === 'data';  // e.g. "pivot": only the checks of edit_cases.js with that name, or "data": all except those
@@ -21,6 +21,7 @@ for (const f of [...(addin ? [] : ['test/mock-excel.js']), 'pane/bridge.js', 'pa
   const budget = folder && (how => { const file = path.join(folder, 'Budget 2027.xlsx'); addin.tell(`!budget ${how} ${file}`); return file; });  // another workbook, see addin/test-excel
   if (only !== 'data' && where !== 'addin') said.push('Edits: ' + await w.editCases({ where, only, budget }));
   if (data && where === 'addin') said.push('Edits: ' + await w.editCases({ where, only: 'goal seek|PowerPoint', tell: addin.tell }));
+  if (only !== 'data') said.push('Checks: ' + await w.checkCases({ where, only }));
   if (only !== 'data' && where !== 'addin') said.push('Ranges: ' + await w.rangeCases({ where, only }));
   if (addin && await addin.close()) said.push('Excel: several sheets were left selected together, or it did not close well');
   if (folder) fs.rmSync(folder, { recursive: true, force: true });

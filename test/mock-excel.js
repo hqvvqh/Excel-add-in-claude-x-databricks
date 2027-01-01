@@ -19,10 +19,10 @@ const Mock = (() => {
     if (depth > 20) return '#REF!';
     try {
       const there = {}, own = x.slice(1).replace(/"[^"]*"/g, m => m).replace(/(?:'([^']+)'|([A-Za-z_]\w*))!/g, (_, a, b) => { const i = Object.keys(there).length; there[i] = find(wb.sheets, a || b); return `\u0002${i}\u0003`; }).replace(/\$/g, '');
-      if (Object.keys(there).length) return Function(`return (${own.replace(/SUM\(\u0002(\d)\u0003([A-Z]+\d+):([A-Z]+\d+)\)/g, (_, i, a, b) => { const p = parse(a + ':' + b); let t = 0; for (let y = 0; y < p.nr; y++) for (let z = 0; z < p.nc; z++) t += Number(value(there[i], p.r + y, p.c + z, depth + 1)) || 0; return t; }).replace(/\u0002(\d)\u0003([A-Z]+\d+)/g, (_, i, a) => { const p = parse(a); return Number(value(there[i], p.r, p.c, depth + 1)) || 0; })})`)();
+      const REF = '(?:\\u0002(\\d)\\u0003)?([A-Z]+\\d+)', on = i => i === undefined ? s : there[i], get = (i, a) => { const p = parse(a); return value(on(i), p.r, p.c, depth + 1); }, alone = own.match(new RegExp(`^${REF}$`)); if (alone) return get(alone[1], alone[2]);
       const later = own.match(/^EDATE\(([A-Z]+\d+),(-?\d+)\)$/); if (later) { const p = parse(later[1]), d = new Date((value(s, p.r, p.c, depth + 1) - 25569) * 864e5); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + +later[2], d.getUTCDate()) / 864e5 + 25569; }
-      let e = own.replace(/SUM\(([A-Z]+\d+):([A-Z]+\d+)\)/g, (_, a, b) => { const p = parse(a + ':' + b); let t = 0; for (let i = 0; i < p.nr; i++) for (let j = 0; j < p.nc; j++) t += Number(value(s, p.r + i, p.c + j, depth + 1)) || 0; return t; });
-      e = e.replace(/[A-Z]+\d+/g, a => { const p = parse(a); return Number(value(s, p.r, p.c, depth + 1)) || 0; });
+      let e = own.replace(new RegExp(`SUM\\(((?:${REF}(?::[A-Z]+\\d+)?,?)+)\\)`, 'g'), (_, all) => { let t = 0; for (const [, i, a, b] of all.matchAll(new RegExp(`${REF}(?::([A-Z]+\\d+))?`, 'g'))) { const p = parse(b ? a + ':' + b : a); for (let y = 0; y < p.nr; y++) for (let z = 0; z < p.nc; z++) t += Number(value(on(i), p.r + y, p.c + z, depth + 1)) || 0; } return t; });
+      e = e.replace(new RegExp(REF, 'g'), (_, i, a) => Number(get(i, a)) || 0);
       const v = Function(`return (${e})`)(); return Number.isFinite(v) ? v : '#DIV/0!';
     } catch { return '#NAME?'; }
   }
@@ -79,7 +79,7 @@ const Mock = (() => {
 
   /* what can be read */
   const book = { name: () => wb.name, protected: () => wb.locked, calculationMode: () => wb.calc };
-  const sheet = { name: s => s.name, visibility: s => s.visibility, protected: s => s.locked, position: s => wb.sheets.indexOf(s) + 1, tabColor: s => s.tabColor ?? 'none', gridlines: s => s.gridlines ?? true, filter: () => null, isFiltered: s => !!s.filtered };
+  const sheet = { name: s => s.name, visibility: s => s.visibility, protected: s => s.locked, position: s => wb.sheets.indexOf(s) + 1, tabColor: s => s.tabColor ?? 'none', gridlines: s => s.gridlines ?? true, filter: () => null, isFiltered: s => !!s.filtered, circular: () => null };
   const range = { address: addr, rowIndex: o => o.r, columnIndex: o => o.c, rowCount: o => o.nr, columnCount: o => o.nc, cellCount: o => o.nr * o.nc, columnWidth: () => 12,
     values: o => grid(o, value), text: o => grid(o, (...a) => { const v = value(...a); return typeof v === 'number' ? v.toLocaleString('en-US') : String(v); }),
     formulas: o => grid(o, (...a) => isF(cell(...a).x) ? cell(...a).x : value(...a)), formulasR1C1: o => grid(o, (s, r, c) => isF(cell(s, r, c).x) ? toR1C1(cell(s, r, c).x, r, c) : value(s, r, c)), numberFormat: o => grid(o, (...a) => cell(...a).nf) };
@@ -99,6 +99,44 @@ const Mock = (() => {
       for (let n = 0; n < 100 && fb !== target && fb !== fa; n++) [a, b, fa] = [b, b - (fb - target) * (b - a) / (fb - fa), fb], fb = f(b);
       put(i.s, i.r, i.c, { x: was }); return [b, typeof fb === 'number' ? fb : null];
     },
+    evaluate: (s, list, most) => list.map(f => {  // only what value() knows, and COUNT
+      const bad = f.replace(/"[^"]*"/g, '').match(/([A-Z.]+)\(/gi)?.find(x => !/^(SUM|COUNT|EDATE)\($/i.test(x)); if (bad) return `${bad.slice(0, -1)} is not a function that can be calculated here`;
+      const only = f.replace(/^=/, '').match(/^(COUNT\()?([A-Z]+\d+(?::[A-Z]+\d+)?)\)?$/), o = only && { s, ...parse(only[2]) }, all = o && grid(o, value);
+      if (only?.[1]) return [1, 1, [[all.flat().filter(v => typeof v === 'number').length]]];
+      if (all) return [o.nr, o.nc, all.slice(0, Math.max(1, Math.floor(most / o.nc)))];
+      const key = k(9999, 199); s.cells.set(key, { x: '=' + f.replace(/^=/, ''), nf: 'General' }); try { return [1, 1, [[value(s, 9999, 199)]]]; } finally { s.cells.delete(key); }
+    }),
+    formulas: (o, most) => {
+      const done = [], numbers = new Map(); let above = new Map();
+      const box = used(o.s, o); if (!box) return done;
+      for (let i = box.r; i < box.r + box.nr; i++) {
+        const here = new Map(), f = j => { const x = cell(o.s, i, j).x; return isF(x) ? toR1C1(x, i, j) : null; };
+        for (let j = box.c; j < box.c + box.nc; j++) {
+          const t = f(j), from = j; if (!t) continue;
+          while (j + 1 < box.c + box.nc && f(j + 1) === t) j++;
+          const key = `${from}:${j}:${t}`; let b = above.get(key);
+          if (b) b[2]++; else { if (done.length === most) return [...done, null]; if (!numbers.has(t)) numbers.set(t, numbers.size + 1); done.push(b = [i, from, 1, j - from + 1, cell(o.s, i, from).x, numbers.get(t)]); }
+          here.set(key, b);
+        }
+        above = here;
+      }
+      return done;
+    },
+    try: (_, inputs, cases, results) => {
+      const I = inputs.map(made), was = I.map(i => cell(i.s, i.r, i.c).x);
+      try { return cases.map(c => { I.forEach((i, n) => put(i.s, i.r, i.c, { x: c[n] ?? was[n] })); return results.map(made).map(o => value(o.s, o.r, o.c)); }); } finally { I.forEach((i, n) => put(i.s, i.r, i.c, { x: was[n] })); }
+    },
+    'data.table': (o, row, column) => {  // here the results stay as they are; in Excel they follow the model
+      const R = row && made(row), C = column && made(column), v = grid(o, value), two = R && C;
+      each(part(o, 1, 1, o.nr - 1, o.nc - 1), (r, c, i, j) => {
+        const set = [...(R ? [[R, v[0][j + 1]]] : []), ...(C ? [[C, v[i + 1][0]]] : [])], was = set.map(([x]) => cell(x.s, x.r, x.c).x); set.forEach(([x, y]) => put(x.s, x.r, x.c, { x: y }));
+        const out = two ? value(o.s, o.r, o.c) : R ? value(o.s, r, o.c) : value(o.s, o.r, c); set.forEach(([x], n) => put(x.s, x.r, x.c, { x: was[n] })); v[i + 1][j + 1] = out;
+      });
+      each(part(o, 1, 1, o.nr - 1, o.nc - 1), (r, c, i, j) => put(o.s, r, c, { x: v[i + 1][j + 1] }));
+    },
+    scenarios: s => s.scenarios || [], 'scenario.add': (s, name, cells, values, comment) => { s.scenarios ||= []; if (s.scenarios.some(x => x.name === name)) throw err('InvalidArgument', `Excel does not accept the scenario “${name}”`); s.scenarios.push({ name, cells, values, comment }); },
+    'scenario.show': (s, name) => { const x = find(s.scenarios || [], name), at = x.cells.split(',').flatMap(a => { const p = { s, ...parse(a) }, all = []; each(p, (r, c) => all.push([r, c])); return all; }); at.forEach(([r, c], i) => store(s, r, c, x.values[i])); },
+    'scenario.delete': (s, name) => { const x = find(s.scenarios || [], name); s.scenarios = s.scenarios.filter(y => y !== x); },
     'slides.get': () => ppt.open.map(d => ({ name: d.name, titles: d.slides.map(s => s.title) })),
     'slides.add': (_, want, id) => {
       const item = id ? made(id) : null, d = want.fresh || !ppt.open.length && !want.file ? (ppt.open.unshift({ name: `Presentation${ppt.open.length + 1}`, slides: [] }), ppt.open[0]) : deck(want.file);

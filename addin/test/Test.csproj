@@ -6,7 +6,7 @@
     <NoWarn>CA1416;CS0649</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\Json.cs;..\Log.cs;..\Bridge.cs;..\Steps.cs;..\Objects.cs;..\Slides.cs" />
+    <Compile Include="..\Json.cs;..\Log.cs;..\Bridge.cs;..\Steps.cs;..\Objects.cs;..\Formulas.cs;..\Slides.cs" />
     <PackageReference Include="ExcelDna.Interop" Version="15.0.1" ExcludeAssets="all" GeneratePathProperty="true" />
     <Reference Include="$(PkgExcelDna_Interop)\lib\net452\Microsoft.Office.Interop.Excel.dll" />
     <Reference Include="$(PkgExcelDna_Interop)\lib\net452\Office.dll" />

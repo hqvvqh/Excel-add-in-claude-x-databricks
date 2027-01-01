@@ -477,7 +477,7 @@ const XL = (() => {
     const w = h.values[0].length, top = b.getCell(0, 0).getResizedRange(Math.min(b.rowCount, 200) - 1, w - 1); top.load('values,formulas'); await ctx.sync();
     return Object.fromEntries(h.values[0].map((n, j) => [String(n), { formula: String(top.formulas[0][j])[0] === '=', values: top.values.map(r => r[j]).filter(v => !isBlank(v)) }]));
   });
-  const addColumns = (table, names) => run(ctx => quiet(ctx, async () => {
+  const addColumns = (table, names, tell = c => UI.changed(c)) => run(ctx => quiet(ctx, async () => {
     const t = ctx.workbook.tables.getItem(table), all = t.getRange(), side = all.getColumnsAfter(names.length).getUsedRangeOrNullObject(true);
     all.load('rowIndex,rowCount,columnIndex,columnCount'); side.load('address');
     await ctx.sync();
@@ -491,7 +491,7 @@ const XL = (() => {
     part(t.getHeaderRowRange()).values = [names.map(asText)];
     names.forEach((_, k) => { t.getDataBodyRange().getColumn(w + k).numberFormat = 'General'; });
     await ctx.sync();
-    UI.changed({ text: `Added to table ${table}: ${names.join(', ')}`, undo: () => run(c2 => quiet(c2, async () => {
+    tell({ text: `Added to table ${table}: ${names.join(', ')}`, undo: () => run(c2 => quiet(c2, async () => {
       const x = c2.workbook.tables.getItem(table), now = x.getRange(); now.load('columnCount'); await c2.sync();
       if (free && now.columnCount === w + names.length) { x.resize(now.getResizedRange(0, -names.length)); now.getColumn(w).getResizedRange(0, names.length - 1).clear(); }  // in this order: inside a table Excel gives an empty header a name again
       else for (const n of names) x.deleteColumn(n);
@@ -841,6 +841,7 @@ const XL = (() => {
   const flat = s => s.trim().replace(/\s+/g, ' ').toLowerCase();
   async function realNames(a, mayBeNew) {
     const names = ['sheet', 'source_sheet'], refs = ['range', 'cell', 'source', 'to', 'place', 'refers_to'].filter(k => typeof a[k] === 'string' && a[k][0] !== '='), asked = [...names.map(k => a[k]), ...refs.map(k => split(a[k])[0])].filter(Boolean);
+    for (const k of ['left', 'right']) if (a[k] && !a[k].values) a = { ...a, [k]: await realNames(a[k]) };  // the two sides of a comparison
     if (!asked.length) return a;
     const all = await run(async ctx => { const w = ctx.workbook.worksheets; w.load('items/name'); await ctx.sync(); return w.items.map(s => s.name); }), real = {};
     for (const n of asked) {
@@ -856,6 +857,6 @@ const XL = (() => {
   const exec = async (op, a = {}) => ops[op](a.job ? { ...a, job: await realNames(a.job, true) } : await realNames(a, op === 'write'));
 
   const kit = { ops, run, quiet, split, quote, bare, colName, sheet, range, snapshot, putBack, restore, dropSheet, sheetOrNew, refOf, asText, plain, isBlank, hex, UNDO_MAX,
-    isF, keep, cmp, rowKey, wantsNumbers, withMerged, autoMap, newKey, inTurn, queue, loads, show, PERIOD, store, readSetup, saveJob, forget, setupOf, runOf, fillTable };  // for edit.js and ranges.js
+    isF, keep, cmp, rowKey, wantsNumbers, withMerged, autoMap, newKey, inTurn, queue, loads, show, PERIOD, store, readSetup, saveJob, forget, setupOf, runOf, fillTable, readCols };  // for edit.js, check.js and ranges.js
   return { kit, run: exec, start, file, unlink, context, selection, quoteSelection, quoteCells, go, goTable, store, readSetup, setupOf, saveJob, forget, saveParam, resolveFor, resolveDate, paramNames, listTables, tableOf, tableSample, plain, wantsNumbers, addColumns, autoMap, norm, newKey, DATES, colName };
 })();

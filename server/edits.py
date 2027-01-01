@@ -1,4 +1,4 @@
-"""Claude's tools for everything around the cells: sheets, rows, sorting, rules, pivot tables, shapes. The page carries them out (pane/edit.js).
+"""Claude's tools for everything around the cells: sheets, rows, sorting, rules, pivot tables, shapes. The page carries them out (pane/edit.js, and pane/check.js for LOOKS).
 Each one: name, step in the page, what it does, its properties, which of them are needed."""
 S, N, B = {"type": "string"}, {"type": "number"}, {"type": "boolean"}
 SHEET = {"type": "string", "description": "Sheet name. Default: active sheet"}
@@ -19,6 +19,32 @@ def record(needed=(), **props):
     return {"type": "object", "properties": props, "required": list(needed)}
 
 
+SHOW_AS = ("percent_of_total", "percent_of_column", "percent_of_row", "percent_of_parent_row", "percent_of_parent_column", "percent_of", "difference_from", "percent_difference_from",
+           "running_total", "percent_running_total", "rank_up", "rank_down")
+SIDE = record([], workbook={**S, "description": "One of `other_workbooks`. Default: the workbook of this chat"}, sheet=SHEET, range={**RANGE, "description": "With the header row"}, table={**S, "description": "Name of an Excel table, instead of range"})
+LOOKS = [
+    ("excel_calculate", "calculate",
+     "Calculate with the cells without writing anything: Excel works out each formula and gives the result. Use this for every sum, count, average or check on more than a few cells, "
+     "instead of reading the cells and adding up yourself. It is exact, and fast on hundreds of thousands of rows. Totals for each group in one formula: =GROUPBY(Data!B2:B90000,Data!F2:F90000,SUM). "
+     "SUMIFS, FILTER, UNIQUE, SORTBY, TAKE, LET and XLOOKUP work too. Dates come back as Excel numbers: use TEXT for a readable one.",
+     {"sheet": {**SHEET, "description": "Sheet for addresses without a sheet name. Default: active sheet"}, "formulas": some(S, "1 to 50, each at most 255 characters, in English with commas, e.g. =SUMIFS(Data!F:F,Data!B:B,\"S1\")")}, ["formulas"]),
+    ("excel_trace", "trace",
+     "Follow a number through the formulas, also across sheets. uses: where it comes from, down to the cells that somebody typed. used_by: which cells change when this one changes, e.g. before you change or delete it. "
+     "Each step has its value, so you can see where a wrong number starts.",
+     {"sheet": SHEET, "cell": {**S, "description": "A cell or a range, e.g. Report!D20"}, "direction": one_of("uses", "used_by"), "depth": {**N, "description": "How many steps, 1 to 10. Default: 3"}}, ["cell", "direction"]),
+    ("excel_check", "check",
+     "Check a workbook for what goes wrong in reports: errors, numbers typed over a formula, a formula that differs from its neighbours, totals that leave out a row, numbers stored as text, "
+     "amounts typed inside formulas, links to other files. Also what others would see when the file is sent: hidden sheets and columns, notes, filters. Changes nothing.",
+     {"sheets": some(S, "Default: all, also hidden ones")}, []),
+    ("excel_compare", "compare",
+     "Compare two tables: sheets, tables or ranges, also of another open workbook. With keys it finds the rows that belong together in any order, and tells which values differ, which rows are on one side only, and the totals of both sides. "
+     "Without keys it compares cell by cell, for two versions of the same sheet. Use this instead of reading both.",
+     {"left": SIDE, "right": SIDE, "keys": some(S, "Columns that tell which row it is, e.g. Store and Month"),
+      "match": {"type": "object", "description": "Columns with another name on the right, as {left name: right name}", "additionalProperties": S},
+      "columns": some(S, "Compare only these (names on the left). Default: all that both have"), "tolerance": {**N, "description": "Smaller differences count as equal, e.g. 1 for rounding"},
+      "add_up": {**B, "description": "Add up rows with the same keys first, e.g. sales lines against a total for each store"},
+      "to_sheet": {**S, "description": "Also put the full list of differences as a table on a new sheet with this name. Only when the user wants the list"}}, ["left", "right"]),
+]
 TOOLS = [
     ("excel_sheet", "sheet",
      "Add, copy, delete or change a sheet: rename, move, hide or show it, colour its tab, show gridlines, protect it. "
@@ -84,13 +110,21 @@ TOOLS = [
     ("excel_name", "name", "Give a name to cells or a formula, change it, or delete it.",
      {"action": one_of("set", "delete"), "name": S, "refers_to": {**S, "description": "e.g. Sheet1!B2:B20 or =0.08"}, "sheet": SHEET}, ["action", "name"]),
     ("excel_pivot", "pivot",
-     "Create, read, change, refresh or delete a pivot table. rows, columns, filters and values each replace what was there; leave one out to keep it.",
+     "Create, read, change, refresh or delete a pivot table. rows, columns, filters and values each replace what was there; leave one out to keep it. "
+     "It can also group dates by month or year, show a value as a share or against the period before, calculate with columns, and sort by a value.",
      {"action": one_of("create", "read", "change", "refresh", "delete"), "name": S,
       "source": {**S, "description": "Table name, or a range with headers such as Data!A1:F200"},
       "to": {**S, "description": "create: the cell where it starts, e.g. Report!A3. Default: a new sheet with its name"}, "sheet": SHEET,
       "rows": some(S), "columns": some(S), "filters": some(record(["field"], field=S, items=some(S, "Show only these. Default: all"))),
       "values": some(record(["field"], field=S, function=one_of("Sum", "Count", "Average", "Max", "Min", "Product", "CountNumbers", "StdDev", "Var"), name=S,
-                            format={**S, "description": "e.g. #,##0"})),
+                            format={**S, "description": "e.g. #,##0"}, show_as=one_of(*SHOW_AS, description="Instead of the value itself"),
+                            base_field={**S, "description": "For percent_of, difference, running_total and rank: the field to go along, e.g. Months (Date)"},
+                            base_item={**S, "description": "The item to compare with, or (previous), (next). Default: (previous)"})),
+      "group": some(record(["field", "by"], field={**S, "description": "A column with real dates"}, by=some(one_of("days", "months", "quarters", "years"))),
+                    "Every month with its year: months and years together. In rows or columns put the date column itself, or one part such as Years (Date)"),
+      "calculated": some(record(["name", "formula"], name=S, formula={**S, "description": "With columns of the source, e.g. ('Net sales'-Cost)/'Net sales'. Excel adds the columns up first, so ratios are right. '' removes it"}),
+                         "Extra columns that the pivot table calculates. Put their name in values to show them"),
+      "sort": some(record(["field"], field=S, by={**S, "description": "Name of one of the values, e.g. Net sales. Default: by name"}, descending=B)),
       "layout": one_of("compact", "outline", "tabular"), "style": {**S, "description": "e.g. PivotStyleLight16"}, "total_row": B, "total_column": B,
       "subtotals": B, "repeat_labels": B}, ["action", "name"]),
     ("excel_note", "note", "List, write or delete notes on cells. The list also shows comments with their answers.",
@@ -112,6 +146,24 @@ TOOLS = [
      "For questions such as: what must the price be for a margin of 25%? Use this instead of trying numbers yourself.",
      {"sheet": SHEET, "cell": {**S, "description": "The cell with the formula, e.g. D20 or Report!D20"}, "target": {**N, "description": "What it must give. 25% is 0.25"},
       "by_changing": {**S, "description": "The cell that may change, e.g. B3. It holds a number, not a formula"}}, ["cell", "target", "by_changing"]),
+    ("excel_what_if", "what_if",
+     "What happens to a result when inputs change. table: a what-if table of Excel in the sheet, for one or two inputs with several values each, that keeps following the model. "
+     "compare: the results of several cases side by side, nothing changes in the workbook. save, list, show, delete: scenarios that Excel keeps with a sheet; show fills in their values.",
+     {"action": one_of("table", "compare", "save", "list", "show", "delete"), "sheet": SHEET,
+      "formulas": some(S, "table: the cells with the result, e.g. Model!D20. One when there is across"), "to": {**S, "description": "table: its top left cell, on the sheet of the input cells. The place must be empty"},
+      "down": record(["cell", "values"], cell={**S, "description": "table: the input cell that changes from row to row"}, values=some(VALUE)),
+      "across": record(["cell", "values"], cell={**S, "description": "table: a second input cell, that changes from column to column"}, values=some(VALUE)),
+      "scenarios": some(record([], name=S, cells={"type": "object", "description": "Input cells with their value, e.g. {\"Model!B3\": 120}. Leave out for a saved scenario"}), "compare: the cases"),
+      "results": some(S, "compare: the cells with the results"), "name": {**S, "description": "save, show, delete"},
+      "cells": {"type": "object", "description": "save: input cells of one sheet with their value"}, "comment": S}, ["action"]),
+    ("excel_clean", "clean",
+     "Clean columns of a table or a range in one go: text to real numbers, text to real dates, spaces, blanks, splitting. The user sees examples, and one Undo brings all back. Formulas stay. "
+     "Use this instead of reading and writing the cells. It says what it could not change, and asks when 1,234 or 01/02/2026 can mean two things: ask the user then, do not guess.",
+     {"table": {**S, "description": "Name of an Excel table, instead of range"}, "sheet": SHEET, "range": {**RANGE, "description": "With the header row"},
+      "steps": some(record(["do"], do=one_of("trim", "to_number", "to_date", "fill_blanks", "split", description="trim: spaces and hidden characters. fill_blanks: with the value above, or with value"),
+                           columns=some(S, "Headers. Default: all columns. split: one"), decimal=one_of(".", ",", description="to_number: the sign before the decimals in these texts"),
+                           order=one_of("DMY", "MDY", "YMD", description="to_date: how these texts are written"), format={**S, "description": "to_date: how dates look, e.g. dd/mm/yyyy"},
+                           value=VALUE, by={**S, "description": "split: what stands between the parts, e.g. ' - '"}, into=some(S, "split: headers of the new columns, which come at the end")), "In this order")}, ["steps"]),
     ("powerpoint", "slides",
      "Slides in PowerPoint on this computer, from this workbook. look: which presentations are open and their slides, or a picture of one slide. "
      "add: a new slide at the end with a title and a chart, cells or text, or put it on a slide that is there. It returns a picture: check it. "

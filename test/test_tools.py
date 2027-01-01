@@ -70,10 +70,12 @@ async def check():
     pane.excel = excel
 
     # every tool has its part in the pane, a picture for a sheet goes along as data, and only from the working folder
-    page = (Path(main.__file__).parents[1] / "pane" / "edit.js").read_text("utf-8")
-    assert {op for _, op, *_ in edits.TOOLS} == set(re.findall(r"^  ops\.(\w+) = ", page, re.M)), "edits.py and edit.js do not have the same operations"
+    for file, listed in (("edit.js", edits.TOOLS), ("check.js", edits.LOOKS)):
+        page = (Path(main.__file__).parents[1] / "pane" / file).read_text("utf-8")
+        assert {op for _, op, *_ in listed} == set(re.findall(r"^  ops\.(\w+) = ", page, re.M)) - {"rows"}, f"edits.py and {file} do not have the same operations"  # rows: for excel_compare in another workbook
     tools = {t.name: t for t in pane.tools()}
     assert all(set(needed) <= set(props) and tools[name].input_schema["properties"] == props for name, _, _, props, needed in edits.TOOLS)
+    assert {t.name for t in tools.values() if t.annotations and t.annotations.read_only_hint} >= {"excel_calculate", "excel_trace", "excel_check"} and tools["excel_compare"].input_schema["required"] == ["left", "right"]
     with tempfile.TemporaryDirectory() as tmp:
         main.HOME = Path(tmp).resolve()
         main.ATTACHED = main.HOME / "attachments"

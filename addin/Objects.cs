@@ -91,6 +91,9 @@ namespace ClaudeXDatabricks
                 case "pivot.get": return a.Select(n => PivotGet(p, (string)n)).ToArray();
                 case "pivot.set": PivotSet(p, (string)a[0], a[1]); return true;
                 case "pivot.fields": Fields(p, (string)a[0], ((object[])a[1]).Select(f => (Dictionary<string, object>)f).ToList()); return true;
+                case "pivot.group": return Group(p, (string)a[0], (object[])a[1]);
+                case "pivot.calculated": Calculated(p, (string)a[0], (string)a[1]); return true;
+                case "pivot.sort": SortItems(p, Field(p, (string)a[0]), (string)a[1], (string)a[2]); return true;
                 case "pivot.refresh": p.RefreshTable(); return true;
                 case "pivot.delete": p.TableRange2.Clear(); return true;
 
@@ -99,7 +102,7 @@ namespace ClaudeXDatabricks
                 case "shape.set": ShapeSet(x, (string)a[0], a[1]); return true;
                 case "shape.delete": x.Delete(); return true;
             }
-            return Slides(step, a) ?? throw new StepError("InvalidArgument", "Unknown step: " + step + ". The add-in and its page are not the same version: close Excel and open it again.");
+            return ForFormulas(step, ws, r, a) ?? Slides(step, a) ?? throw new StepError("InvalidArgument", "Unknown step: " + step + ". The add-in and its page are not the same version: close Excel and open it again.");
         }
 
         /// <summary>
@@ -645,7 +648,10 @@ namespace ClaudeXDatabricks
                 case "fields": return In(p, "all").Select(f => f.Name).ToArray();
                 case "rows": case "columns": return In(p, what).Select(f => f.Name).ToArray();
                 case "filters": return In(p, what).Select(f => new Dictionary<string, object> { ["field"] = f.Name, ["items"] = Shown(f) }).ToArray();
-                case "values": return In(p, what).Select(f => new Dictionary<string, object> { ["field"] = f.SourceName, ["function"] = Sums.Of((int)f.Function), ["name"] = f.Name, ["format"] = f.NumberFormat }).ToArray();
+                case "values": return In(p, what).Select(f => new Dictionary<string, object> { ["field"] = f.SourceName, ["function"] = Sums.Of((int)f.Function), ["name"] = f.Name, ["format"] = f.NumberFormat, ["show_as"] = ShownAs(f, out object of, out object item), ["base_field"] = of, ["base_item"] = item }).ToArray();
+                case "calculated": return ((System.Collections.IEnumerable)(object)p.CalculatedFields()).Cast<Excel.PivotField>().Select(f => new Dictionary<string, object> { ["name"] = f.Name, ["formula"] = f.StandardFormula }).ToArray();
+                case "groups": return In(p, "all").Select(f => Unit.Match(f.Name)).Where(m => m.Success).GroupBy(m => m.Groups[2].Value).Select(g => new Dictionary<string, object> { ["field"] = g.Key, ["by"] = g.Select(m => m.Groups[1].Value.ToLowerInvariant()).ToArray() }).ToArray();
+                case "sort": return In(p, "rows").Concat(In(p, "columns")).Select(f => new Dictionary<string, object> { ["field"] = f.Name, ["order"] = Orders.Of(f.AutoSortOrder), ["by"] = f.AutoSortField }).ToArray();
             }
             throw new StepError("InvalidArgument", "Unknown: pivot table " + what);
         }
@@ -692,14 +698,19 @@ namespace ClaudeXDatabricks
             {
                 var found = want.Select(w => Field(p, Text(w, "field"))).ToList();  // first look whether all of them exist
                 string How(Dictionary<string, object> w) => Text(w, "function") ?? "Sum";
-                foreach (var f in In(p, place)) if (!want.Any(w => Same(f.SourceName, Text(w, "field")) && (int)f.Function == Sums[How(w), "function"])) f.Orientation = Excel.XlPivotFieldOrientation.xlHidden;
+                var there = In(p, place).ToList();
+                var mine = new Excel.PivotField[want.Count];  // the same column can be in there twice: as an amount, and as a share
+                foreach (bool named in new[] { true, false })
+                    for (int i = 0; i < want.Count; i++)
+                        if (mine[i] == null && (mine[i] = there.FirstOrDefault(d => Same(d.SourceName, found[i].SourceName) && (int)d.Function == Sums[How(want[i]), "function"] && (!named || Text(want[i], "name") != null && Same(d.Name.Trim(), Text(want[i], "name").Trim())))) != null) there.Remove(mine[i]);
+                foreach (var f in there) f.Orientation = Excel.XlPivotFieldOrientation.xlHidden;
                 for (int i = 0; i < want.Count; i++)
                 {
                     var w = want[i];
-                    var f = In(p, place).FirstOrDefault(d => Same(d.SourceName, Text(w, "field")) && (int)d.Function == Sums[How(w), "function"])
-                        ?? p.AddDataField(found[i], Skip, (Excel.XlConsolidationFunction)Sums[How(w), "function"]);
+                    var f = mine[i] ?? p.AddDataField(found[i], Skip, (Excel.XlConsolidationFunction)Sums[How(w), "function"]);
                     string name = Text(w, "name");
-                    if (name != null && f.Name != name) f.Caption = Same(name, f.SourceName) ? name + " " : name;  // it may not have the name of the column itself
+                    if (name != null && f.Name != name) f.Caption = p.PivotFields(Skip) is Excel.PivotFields all && all.Cast<Excel.PivotField>().Any(x => Same(x.Name, name)) ? name + " " : name;  // it may not have the name of a column
+                    ShowAs(p, f, w);
                     if (Text(w, "format") != null) f.NumberFormat = Text(w, "format");
                     if (want.Count > 1) f.Position = i + 1;
                 }
@@ -722,6 +733,89 @@ namespace ClaudeXDatabricks
                 if (place == "filters") f.EnableMultiplePageItems = true;
                 foreach (var x in all) if (!names.Contains(x.Name)) x.Visible = false;  // not with ManualUpdate: on a sheet that is not in front the table then stays empty
             }
+        }
+
+        static readonly Words Shares = new Words
+        {
+            ["percent_of_total"] = (int)Excel.XlPivotFieldCalculation.xlPercentOfTotal, ["percent_of_row"] = (int)Excel.XlPivotFieldCalculation.xlPercentOfRow, ["percent_of_column"] = (int)Excel.XlPivotFieldCalculation.xlPercentOfColumn,
+            ["percent_of_parent_row"] = (int)Excel.XlPivotFieldCalculation.xlPercentOfParentRow, ["percent_of_parent_column"] = (int)Excel.XlPivotFieldCalculation.xlPercentOfParentColumn,
+            ["percent_of"] = (int)Excel.XlPivotFieldCalculation.xlPercentOf, ["difference_from"] = (int)Excel.XlPivotFieldCalculation.xlDifferenceFrom, ["percent_difference_from"] = (int)Excel.XlPivotFieldCalculation.xlPercentDifferenceFrom,
+            ["running_total"] = (int)Excel.XlPivotFieldCalculation.xlRunningTotal, ["percent_running_total"] = (int)Excel.XlPivotFieldCalculation.xlPercentRunningTotal,
+            ["rank_up"] = (int)Excel.XlPivotFieldCalculation.xlRankAscending, ["rank_down"] = (int)Excel.XlPivotFieldCalculation.xlRankDecending,
+        };
+        static readonly HashSet<string> WithItem = new HashSet<string> { "percent_of", "difference_from", "percent_difference_from" }, WithField = new HashSet<string>(WithItem) { "running_total", "percent_running_total", "rank_up", "rank_down" };
+
+        static string ShownAs(Excel.PivotField f, out object of, out object item)
+        {
+            of = item = null;
+            if (f.Calculation == Excel.XlPivotFieldCalculation.xlNoAdditionalCalculation) return null;
+            string how = Shares.Of((int)f.Calculation);
+            string Name(Func<object> get) { try { object v = get(); return v as string ?? Get(v, "Name") as string; } catch (COMException e) when (!Bridge.IsBusy(e)) { return null; } }
+            if (WithField.Contains(how)) of = Name(() => f.BaseField);
+            if (WithItem.Contains(how)) item = Name(() => f.BaseItem);
+            return how;
+        }
+
+        static void ShowAs(Excel.PivotTable p, Excel.PivotField f, Dictionary<string, object> w)
+        {
+            string how = Text(w, "show_as"), of = Text(w, "base_field");
+            if (how == null)
+            {
+                if (f.Calculation != Excel.XlPivotFieldCalculation.xlNoAdditionalCalculation) f.Calculation = Excel.XlPivotFieldCalculation.xlNoAdditionalCalculation;
+                return;
+            }
+            try
+            {
+                f.Calculation = (Excel.XlPivotFieldCalculation)Shares[how, "show_as"];
+                if (WithField.Contains(how)) f.BaseField = Field(p, of ?? "").Name;
+                if (WithItem.Contains(how)) f.BaseItem = Text(w, "base_item") ?? "(previous)";
+            }
+            catch (COMException e) when (!Bridge.IsBusy(e)) { throw new StepError("InvalidArgument", "Excel cannot show " + f.Name + " as " + how + (of == null ? "" : ". The field " + of + " must be in the rows or columns" + (Text(w, "base_item") == null ? "" : ", with an item named " + Text(w, "base_item")))); }
+        }
+
+        // ---------- pivot tables: dates by month, own calculations, sorting ----------
+        static readonly Words Orders = new Words { ["ascending"] = 1, ["descending"] = 2, ["manual"] = -4135 };
+        static readonly string[] Units = { "seconds", "minutes", "hours", "days", "months", "quarters", "years" };  // in the order of Excel
+        static readonly Regex Unit = new Regex(@"^(Days|Months|Quarters|Years) \((.+)\)$");
+
+        /// <summary>Groups a column with dates: [[years, the name of its field], [months, …]], the largest first. With no units it takes the groups away.</summary>
+        static object Group(Excel.PivotTable p, string name, object[] by)
+        {
+            var source = Field(p, name);
+            bool Mine(Excel.PivotField x) => x.Name == source.Name || Unit.Match(x.Name) is Match m && m.Success && Same(m.Groups[2].Value, source.Name);
+            var f = In(p, "rows").Concat(In(p, "columns")).FirstOrDefault(Mine);
+            bool added = f == null;
+            if (added) { source.Orientation = Excel.XlPivotFieldOrientation.xlRowField; f = source; }
+            string place = f.Orientation == Excel.XlPivotFieldOrientation.xlRowField ? "rows" : "columns";
+            var cell = Part(f.DataRange, 0, 0, 1, 1);
+            if (by == null) { cell.Ungroup(); return new object[0]; }
+            var units = by.Cast<string>().ToList();
+            try { cell.Group(true, true, 1, Units.Select(u => (object)units.Contains(u)).ToArray()); }  // without the 1 Excel looks at no units and makes months
+            catch (COMException e) when (!Bridge.IsBusy(e) && !p.TableRange2.Worksheet.ProtectContents) { if (added) source.Orientation = Excel.XlPivotFieldOrientation.xlHidden; throw new StepError("InvalidArgument", "Excel cannot group " + name + " by date. Every row of that column needs a real date: no blank cells and no text"); }
+            var fields = In(p, place).Where(x => Mine(x) || Units.Contains(x.Name.ToLowerInvariant())).ToList();  // older versions call them Years and Quarters, and the smallest keeps its name
+            var large = Units.Reverse().Where(units.Contains).ToList();
+            if (fields.Count != large.Count) throw new StepError("InvalidArgument", "Excel did not group " + name + " by " + string.Join(", ", units));
+            return large.Select((u, i) => new object[] { u, fields[i].Name }).ToArray();
+        }
+
+        static void Calculated(Excel.PivotTable p, string name, string formula)
+        {
+            var all = p.CalculatedFields();
+            var f = ((System.Collections.IEnumerable)(object)all).Cast<Excel.PivotField>().FirstOrDefault(x => Same(x.Name, name));
+            if (formula == null) { f?.Delete(); return; }
+            try
+            {
+                if (f != null) f.StandardFormula = formula;
+                else if (all.Add(name, formula, true) == null) throw new StepError("InvalidFormula", "");
+            }
+            catch (Exception e) when (e is StepError || e is COMException c && !Bridge.IsBusy(c)) { throw new StepError("InvalidFormula", "Excel does not accept the calculated field " + name + ": " + formula + ". It can use the columns of the data, in quotes when a name has a space ('Net sales'-Cost), numbers and simple functions, but no cells"); }
+        }
+
+        static void SortItems(Excel.PivotTable p, Excel.PivotField f, string order, string by)
+        {
+            string on = by == null || Same(by, f.Name) ? f.Name : (In(p, "values").FirstOrDefault(v => Same(v.Name.Trim(), by.Trim()) || Same(v.SourceName, by)) ?? throw new StepError("ItemNotFound", by + " is not one of the values of this pivot table")).Name;
+            f.AutoSort(order == "descending" ? 2 : 1, on);
+            if (order == "manual") f.AutoSort(Orders["manual"], f.Name);
         }
 
         // ---------- shapes, pictures and slicers ----------

@@ -1,7 +1,7 @@
 /* What Claude can change besides cells, charts and auto tables: sheets, rows and columns, sorting and filters, rules, notes, pivot tables, shapes and printing.
    Adds to XL.run. As in excel.js: ask before something with content goes, and offer Undo wherever Excel can go back. */
 (() => {
-  const { ops, run, quiet, split, quote, bare, colName, sheet, range, snapshot, putBack, restore, dropSheet, sheetOrNew, refOf, asText, plain, isBlank, hex, UNDO_MAX } = XL.kit;
+  const { ops, run, quiet, split, quote, bare, colName, sheet, range, snapshot, putBack, restore, dropSheet, sheetOrNew, refOf, asText, plain, isBlank, isF, hex, readCols, UNDO_MAX } = XL.kit;
   const LOOKS = ['numberFormat', 'bold', 'italic', 'underline', 'strike', 'color', 'name', 'size', 'fill', 'align', 'valign', 'indent', 'wrap', 'borders'], LOOKS_MAX = 5000;
   const NO = { done: false, reason: 'The user declined. Ask what they want instead.' }, FINAL = 'This cannot be undone.';
   const n = (x, one) => `${x.toLocaleString('en-GB')} ${one}${x === 1 ? '' : 's'}`;
@@ -448,13 +448,28 @@
   });
 
   /* ---------- pivot tables ---------- */
-  const PLACES = ['filters', 'columns', 'rows', 'values'], fields = l => l.map(f => typeof f === 'string' ? { field: f } : f), PIVOT = 'name,cells,source,fields,rows,columns,filters,values';
-  const seen = p => ({ name: p.name, cells: refOf(p.cells), source: p.source, all_fields: p.fields, rows: p.rows, columns: p.columns, filters: p.filters, values: p.values });
+  const PLACES = ['filters', 'columns', 'rows', 'values'], fields = l => l.map(f => typeof f === 'string' ? { field: f } : f), PIVOT = 'name,cells,source,fields,rows,columns,filters,values,calculated,groups,sort';
+  const seen = p => ({ name: p.name, cells: refOf(p.cells), source: p.source, all_fields: p.fields, rows: p.rows, columns: p.columns, filters: p.filters, values: p.values.map(v => Object.fromEntries(Object.entries(v).filter(([, x]) => x != null))),
+    ...(p.groups.length ? { groups: p.groups } : {}), ...(p.calculated.length ? { calculated: p.calculated } : {}), ...(p.sort.some(x => x.order === 'descending' || x.order !== 'manual' && x.by !== x.field) ? { sort: p.sort.filter(x => x.order !== 'manual') } : {}) });
+  const UNITS = ['days', 'months', 'quarters', 'years'], PERCENT = /^percent_(?!difference)|^percent_difference/, NEEDS_FIELD = ['percent_of', 'difference_from', 'percent_difference_from', 'running_total', 'percent_running_total', 'rank_up', 'rank_down'];
   ops.pivot = a => run(async ctx => {
     one(a, ['read', 'create', 'change', 'refresh', 'delete']);
     const set = o => Object.fromEntries(Object.entries({ layout: o.layout, style: o.style, grandRows: o.total_row, grandColumns: o.total_column, subtotals: o.subtotals, repeatLabels: o.repeat_labels }).filter(([, v]) => v != null));
     const from = async o => { const [s, r] = split(o.source), t = ctx.workbook.tables.getItemOrNullObject(o.source); t.load('name'); await ctx.sync(); return t.isNullObject ? sheet(ctx, s || o.source_sheet || o.sheet).getRange(r) : t.name; };
-    const lay = async p => { for (const k of PLACES) if (a[k]) { p.setFields(k, fields(a[k])); await ctx.sync(); } p.set(set(a)); await ctx.sync(); };
+    for (const g of a.group || []) if (!g.field || !g.by?.length || g.by.some(u => !UNITS.includes(u))) throw new Error(`group needs field, and by: ${UNITS.join(', ')}.`);
+    for (const v of fields(a.values || [])) if (NEEDS_FIELD.includes(v.show_as) && !v.base_field) throw new Error(`show_as ${v.show_as} needs base_field: the field in rows or columns to go along, e.g. the months.`);
+    const lay = async p => {
+      const parts = [];  // what the months, quarters and years of a date are called, which depends on the version of Excel
+      for (const g of a.group || []) { const got = p.group(g.field, g.by); await ctx.sync(); parts.push(...got.value.map(([unit, name]) => ({ of: g.field, unit, name }))); }
+      for (const c of a.calculated || []) { p.setCalculated(c.name, c.formula ? '=' + c.formula.replace(/^=/, '') : null); await ctx.sync(); }
+      const same = (x, y) => XL.norm(x) === XL.norm(y), part = f => parts.find(x => same(x.name, f) || same(`${x.unit} (${x.of})`, f) || same(x.unit, f))?.name, named = new Set(PLACES.slice(0, 3).flatMap(k => fields(a[k] || []).map(f => part(f.field))));
+      const real = f => parts.some(x => same(x.of, f)) ? parts.filter(x => same(x.of, f)).map(x => x.name) : [part(f) || f];
+      const spread = k => k === 'values' ? fields(a[k]).map(v => ({ ...v, ...(v.base_field ? { base_field: real(v.base_field).at(-1) } : {}), ...(PERCENT.test(v.show_as) && !v.format ? { format: '0.0%' } : {}) }))
+        : fields(a[k]).flatMap(f => part(f.field) || !parts.some(x => same(x.of, f.field)) ? [{ ...f, field: part(f.field) || f.field }] : real(f.field).filter(x => !named.has(x)).map(field => ({ ...f, field })));
+      for (const k of PLACES) if (a[k]) { p.setFields(k, spread(k)); await ctx.sync(); }
+      p.set(set(a)); for (const x of a.sort || []) p.sort(real(x.field).at(-1), x.descending ? 'descending' : 'ascending', x.by || null);
+      await ctx.sync();
+    };
     const result = async p => { p.load(PIVOT); await ctx.sync(); const r = p.getRange().getUsedRangeOrNullObject(); r.load('address,values'); await ctx.sync(); return { done: true, ...seen(p), first_rows: r.isNullObject ? [] : r.values.slice(0, 12) }; };
     /* A pivot table grows over what is beside and below it without asking */
     const room = async (ws, row, column, own) => {
@@ -476,7 +491,7 @@
       return out;
     }
     const p = ctx.workbook.pivotTables.getItem(a.name); p.load(PIVOT); await ctx.sync();
-    const before = seen(p);
+    const before = seen(p), order = p.sort;
     if (a.action === 'read') return result(p);
     const own = p.getRange(), corner = own.getCell(0, 0); corner.load('rowIndex,columnIndex'); await ctx.sync();
     if (a.action === 'delete') {
@@ -487,7 +502,13 @@
     if (a.action === 'refresh') { p.refresh(); const out = await result(p); UI.changed({ text: `Refreshed pivot table ${a.name}`, ref: out.cells }); return out; }
     if (a.source) { p.set({ source: await from(a) }); await ctx.sync(); }
     await lay(p); const out = await result(p);
-    UI.changed({ text: `Changed pivot table ${a.name}`, ref: out.cells, undo: a.source ? null : () => run(async c => { const x = c.workbook.pivotTables.getItem(a.name); for (const k of PLACES) if (a[k]) { x.setFields(k, fields(before[k])); await c.sync(); } }) });
+    UI.changed({ text: `Changed pivot table ${a.name}`, ref: out.cells, undo: a.source ? null : () => run(async c => {
+      const x = c.workbook.pivotTables.getItem(a.name);
+      for (const g of a.group || []) { x.group(g.field, before.groups?.find(b => XL.norm(b.field) === XL.norm(g.field))?.by || null); await c.sync(); }
+      for (const k of PLACES) if (a[k] || a.group && k !== 'values') { x.setFields(k, fields(before[k])); await c.sync(); }
+      for (const f of a.calculated || []) { x.setCalculated(f.name, before.calculated?.find(b => XL.norm(b.name) === XL.norm(f.name))?.formula || null); await c.sync(); }
+      for (const f of a.sort || []) { const o = order.find(b => XL.norm(b.field) === XL.norm(f.field)); if (o) x.sort(o.field, o.order, o.by); } await c.sync();
+    }) });
     return out;
   });
 
@@ -564,6 +585,196 @@
     return { found: true, ...(r.written ? {} : { written: false, reason: r.reason }), cell: input.address, was, value: +value.toPrecision(10), result: r.written ? formula.values[0][0] : result, shown_as: r.written ? formula.text[0][0] : undefined };
   });
 
+  /* ---------- what if ---------- */
+  ops.what_if = a => run(async ctx => {
+    one(a, ['table', 'compare', 'list', 'save', 'show', 'delete']);
+    const cell = where => { const [s, c] = split(where); return sheet(ctx, s || a.sheet).getRange(c); }, isFormula = r => String(r.formulas[0][0]).startsWith('=');
+    const inputs = async list => {
+      const all = list.map(cell); for (const r of all) r.load('address,cellCount,rowIndex,columnIndex,formulas,values,numberFormat'); await ctx.sync();
+      all.forEach((r, i) => { if (r.cellCount > 1) throw new Error(`${list[i]} must be one cell.`); });
+      return all;
+    };
+    const typed = (r, where) => { if (isFormula(r)) throw new Error(`${where} holds a formula. What changes must be a cell with a value that somebody typed.`); };
+    if (a.action === 'compare') {
+      const S = a.scenarios || [], out = a.results || []; if (!S.length || S.length > 50 || !out.length) throw new Error('compare needs scenarios (at most 50) and results: the cells with the outcome.');
+      const saved = S.some(x => !x.cells) ? sheet(ctx, a.sheet).getScenarios() : null; if (saved) await ctx.sync();
+      const cases = S.map(x => { if (x.cells) return Object.entries(x.cells); const old = saved.value.find(y => y.name.toLowerCase() === String(x.name).toLowerCase()); if (!old) throw new Error(`There is no saved scenario named ${x.name} on this sheet. Give its cells.`); return each(old.cells).map((c, i) => [c, old.values[i]]); });
+      const names = [...new Set(cases.flat().map(([c]) => c))], I = await inputs(names), R = await inputs(out); I.forEach((r, i) => typed(r, names[i]));
+      R.forEach((r, i) => { if (!isFormula(r)) throw new Error(`${out[i]} holds no formula, so nothing changes it.`); });
+      const places = [...new Set(I.map(r => r.address))], first = places.map(p => I.find(r => r.address === p)), at = c => places.indexOf(I[names.indexOf(c)].address);
+      const got = ctx.workbook.tryOut(first, [places.map(() => null), ...cases.map(x => { const row = places.map(() => null); for (const [c, v] of x) row[at(c)] = serial(v); return row; })], R); await ctx.sync();
+      return { scenarios: ['Now', ...S.map((x, i) => x.name || `Scenario ${i + 1}`)], inputs: first.map((r, i) => ({ cell: r.address, values: [r.values[0][0], ...cases.map(x => x.filter(([c]) => at(c) === i).map(([, v]) => v).at(-1) ?? r.values[0][0])] })), outcomes: R.map((r, i) => ({ cell: r.address, values: got.value.map(x => x[i]) })), note: 'Nothing was changed in the workbook.' };
+    }
+    if (a.action === 'table') {
+      const list = [a.formulas].flat().filter(Boolean), { down, across } = a;
+      if (!list.length || !a.to || !down?.cell || !down.values?.length) throw new Error('table needs formulas (the cells with the outcome), down (the cell to change, and its values) and to (the top left cell of the table).');
+      if (across && (list.length > 1 || !across.cell || !across.values?.length)) throw new Error('With across, give one formula, and the cell and values of across.');
+      const rows = down.values.length + 1, cols = 1 + (across ? across.values.length : list.length); if (rows * cols > 2500) throw new Error('This table is too large. Excel calculates the whole workbook for each of its cells: at most 2,500.');
+      const F = await inputs(list), I = await inputs([down.cell, ...(across ? [across.cell] : [])]), to = cell(a.to).getCell(0, 0).getResizedRange(rows - 1, cols - 1), ws = to.worksheet; to.load('address,rowIndex,columnIndex'); ctx.workbook.load('calculationMode'); await ctx.sync();
+      typed(I[0], down.cell); if (across) typed(I[1], across.cell); F.forEach((r, i) => { if (!isFormula(r)) throw new Error(`${list[i]} holds no formula, so nothing changes it.`); });
+      const on = split(to.address)[0], other = I.find(r => split(r.address)[0] !== on); if (other) throw new Error(`Excel only makes this table on the sheet of the cells that it changes: give to on ${split(other.address)[0]}.`);
+      if (I.some(r => r.rowIndex >= to.rowIndex && r.rowIndex < to.rowIndex + rows && r.columnIndex >= to.columnIndex && r.columnIndex < to.columnIndex + cols)) throw new Error('The table would cover the cell that it changes. Give another place.');
+      const before = await keepAll(ctx, to), busy = before.cells.flat().filter(v => !isBlank(v)).length; if (busy) throw new Error(`${n(busy, 'cell')} in ${bare(to.address)} ${busy > 1 ? 'are' : 'is'} filled already. Give an empty place.`);
+      const point = r => '=' + (split(r.address)[0] === on ? bare(r.address) : quote(split(r.address)[0]) + '!' + bare(r.address)), clear = async c => { const x = c.workbook.worksheets.getItem(on).getRange(bare(to.address)); x.clear('Contents'); await c.sync(); putBack(x, before); await c.sync(); };
+      try {
+        const top = to.getRow(0), left = to.getColumn(0), body = to.getCell(1, 1).getResizedRange(rows - 2, cols - 2);
+        top.formulas = [[across ? point(F[0]) : '', ...(across ? across.values.map(serial) : F.map(point))]]; to.getCell(1, 0).getResizedRange(rows - 2, 0).formulas = down.values.map(v => [serial(v)]);
+        to.makeDataTable(across ? I[1] : null, I[0]); top.look({ bold: true, fill: '#F2F2F2' }); left.look({ bold: true, fill: '#F2F2F2' });
+        left.look({ numberFormat: I[0].numberFormat[0][0] }); (across ? top : body).look({ numberFormat: across ? I[1].numberFormat[0][0] : F[0].numberFormat[0][0] });
+        if (across) body.look({ numberFormat: F[0].numberFormat[0][0] }); else F.forEach((r, i) => to.getColumn(1 + i).look({ numberFormat: r.numberFormat[0][0] }));
+        to.getCell(0, 0).look({ numberFormat: F[0].numberFormat[0][0] }); to.load('values'); await ctx.sync();
+      } catch (e) { await run(clear).catch(() => {}); throw e; }
+      const ref = refOf(to.address), values = to.values, results = values.slice(1).flatMap(r => r.slice(1));
+      UI.changed({ text: 'Made a what-if table', ref, undo: () => run(clear) });
+      return { done: true, address: ref, values: values.slice(0, 30), ...(new Set(results).size === 1 && results.length > 1 ? { warning: 'All results are the same. The formula may not depend on the cells that change.' } : {}), ...(ctx.workbook.calculationMode !== 'Automatic' ? { note: 'Calculation is not automatic in this Excel, so the table follows the model only after F9.' } : { note: 'The table follows the model by itself. Excel does not allow changing one cell of its results.' }) };
+    }
+    /* Scenarios that Excel keeps with the sheet: Data, What-If Analysis, Scenario Manager */
+    const ws = sheet(ctx, split(Object.keys(a.cells || {})[0] || '')[0] || a.sheet), l = ws.getScenarios(); ws.load('name'); await ctx.sync();
+    if (a.action === 'list') return { sheet: ws.name, scenarios: l.value };
+    if (!a.name) throw new Error(`${a.action} needs name.`);
+    const old = l.value.find(x => x.name.toLowerCase() === a.name.toLowerCase()), name = ws.name, again = f => run(async c => { const s = c.workbook.worksheets.getItem(name); f(s); await c.sync(); }), put = (s, x) => s.addScenario(x.name, x.cells, x.values, x.comment ?? null);
+    if (a.action === 'save') {
+      const names = Object.keys(a.cells || {}); if (!names.length || names.length > 32) throw new Error('save needs cells: 1 to 32 cells with their value in this scenario.');
+      if (names.some(c => split(c)[0] && split(c)[0] !== name)) throw new Error('The cells of one scenario must be on one sheet.');
+      const I = await inputs(names.map(c => quote(name) + '!' + bare(c))); I.forEach((r, i) => typed(r, names[i]));
+      const now = { name: a.name, cells: I.map(r => bare(r.address)).join(','), values: names.map(c => serial(a.cells[c])), comment: a.comment };
+      if (old) ws.deleteScenario(old.name); put(ws, now);
+      try { await ctx.sync(); } catch (e) { if (old) await again(s => put(s, old)).catch(() => {}); throw e; }
+      UI.changed({ text: `${old ? 'Changed' : 'Saved'} the scenario “${a.name}” on “${name}”`, undo: () => again(s => { s.deleteScenario(a.name); if (old) put(s, old); }) });
+      return { done: true, note: 'The user finds it under Data, What-If Analysis, Scenario Manager. The cells were not changed.' };
+    }
+    if (!old) throw new Error(`There is no scenario named ${a.name} on ${name}. There are: ${l.value.map(x => x.name).join(', ') || 'none'}.`);
+    if (a.action === 'delete') { ws.deleteScenario(old.name); await ctx.sync(); UI.changed({ text: `Deleted the scenario “${old.name}”`, undo: () => again(s => put(s, old)) }); return { done: true }; }
+    const areas = old.cells.split(','), before = []; for (const x of areas) before.push(await snapshot(ctx, ws.getRange(x)));
+    const was = before.flatMap(b => b.cells.flat()), diff = each(old.cells).map((c, i) => ({ cell: c, before: was[i], after: old.values[i] })).filter(d => String(d.before) !== String(d.after));
+    if (!diff.length) return { done: true, note: 'The cells hold these values already.' };
+    if (!await UI.approve({ title: `Use the scenario “${old.name}”?`, yes: 'Use it', safe: true, ref: quote(name) + '!' + areas[0], diff: diff.slice(0, 4), more: Math.max(0, diff.length - 4) })) return NO;
+    ws.showScenario(old.name); await ctx.sync();
+    UI.changed({ text: `Filled in the scenario “${old.name}” on`, ref: quote(name) + '!' + areas[0], undo: () => run(async c => { const s = c.workbook.worksheets.getItem(name); areas.forEach((x, i) => putBack(s.getRange(x), before[i])); await c.sync(); }) });
+    return { done: true, changed: diff };
+  });
+  /* 'B1:B2,D4' → B1, B2, D4: in the order in which Excel gives the values */
+  const each = list => list.split(',').flatMap(x => { const [p, q = p] = bare(x).split(':').map(y => /^([A-Z]+)(\d+)$/i.exec(y)), no = t => [...t.toUpperCase()].reduce((m, ch) => m * 26 + ch.charCodeAt(0) - 64, 0) - 1, out = []; for (let i = +p[2]; i <= +q[2]; i++) for (let j = no(p[1]); j <= no(q[1]); j++) out.push(colName(j) + i); return out; });
+
+  /* ---------- cleaning columns ---------- */
+  const SPACES = /[\s\u00a0\u2000-\u200b\u202f\u3000\ufeff]+/g, tidy = s => s.normalize('NFC').replace(/[\u0000-\u0008\u000e-\u001f\u007f]/g, '').replace(SPACES, ' ').trim(), MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const NUMBER = /^[-+(]?\d[\d.,\s']*\)?-?$/, DATE = /^(\d{1,4})[/.\-\s](\d{1,2}|[a-z]{3,9})[/.\-\s,]+(\d{1,4})(?:[\sT]+(\d{1,2}):(\d\d)(?::(\d\d)(?:\.\d+)?)?)?$/i;
+  /* '1.234,5' and '(1,234.5)' → a number. sign: what stands before the decimals. null: this is no number */
+  function toNumber(s, sign) {
+    const percent = /%$/.test(s), x = s.replace(/%$|^[$€£¥₫]|[$€£¥₫]$|^-(?=[$€£¥₫])/g, '').replace(/^[$€£¥₫]/, '').replace(/\s*(VND|USD|EUR|đ)$/i, '').trim(), minus = /^\(.*\)$|^-|-$/.test(x) || /^-[$€£¥₫]/.test(s);
+    if (!NUMBER.test(x)) return null;
+    const bare = x.replace(/[()\s'+-]/g, ''), other = sign === '.' ? ',' : '.', [whole, part = '', ...more] = bare.split(sign);
+    if (more.length || part.includes(other) || whole.includes(other) && !/^\d{1,3}([.,]\d{3})+$/.test(whole) || /^0\d/.test(whole) || bare.replace(/\D/g, '').length > 15) return null;
+    return Number((minus ? '-' : '') + whole.split(other).join('') + '.' + (part || '0')) / (percent ? 100 : 1);
+  }
+  /* Which sign stands before the decimals: '1.234,5', '1,5' and '1,234,567' tell it, '1,234' does not */
+  function decimal(texts) {
+    const says = { '.': 0, ',': 0 }; let open = 0;
+    for (const s of texts) {
+      const d = s.replace(/[^\d.,]/g, '').replace(/^[.,]+|[.,]+$/g, ''), dots = d.split('.').length - 1, commas = d.split(',').length - 1; if (!dots && !commas) continue;
+      if (dots && commas) says[d.lastIndexOf('.') > d.lastIndexOf(',') ? '.' : ',']++;
+      else if (dots + commas > 1) says[dots ? ',' : '.']++;
+      else if (/[.,]\d{3}$/.test(d) && !/^0[.,]/.test(d)) open++;
+      else says[dots ? '.' : ',']++;
+    }
+    return says['.'] && says[','] ? 'both' : says['.'] ? '.' : says[','] ? ',' : open ? null : '.';
+  }
+  /* A date as Excel counts it, or null. order: DMY, MDY or YMD */
+  function toDate(s, order) {
+    const packed = /^(19|20)\d{6}$/.test(s), m = packed ? [s, s.slice(0, 4), s.slice(4, 6), s.slice(6)] : DATE.exec(s); if (!m) return null;
+    const word = isNaN(m[2]) && MONTHS.indexOf(m[2].slice(0, 3).toLowerCase()) + 1; if (word === 0) return null;
+    let [y, mo, d] = m[1].length === 4 ? [m[1], m[2], m[3]] : word || order === 'DMY' ? [m[3], m[2], m[1]] : order === 'MDY' ? [m[3], m[1], m[2]] : [m[1], m[2], m[3]];
+    y = +y; if (y < 100) y += y < 30 ? 2000 : 1900; mo = word || +mo; d = +d;
+    const t = new Date(Date.UTC(y, mo - 1, d)); if (y < 1901 || y > 9999 || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return null;
+    return t / 864e5 + 25569 + (m[4] ? (+m[4] * 3600 + +m[5] * 60 + +(m[6] || 0)) / 86400 : 0);
+  }
+  function dayFirst(texts) {
+    let dmy = 0, mdy = 0, open = 0;
+    for (const s of texts) { const m = DATE.exec(s); if (!m || m[1].length === 4 || isNaN(m[2])) continue; if (+m[1] > 12) dmy++; else if (+m[2] > 12) mdy++; else open++; }
+    return dmy && mdy ? 'both' : dmy ? 'DMY' : mdy ? 'MDY' : open ? null : 'YMD';
+  }
+  const CLEAN = {
+    trim: (c, s) => c.each(v => typeof v === 'string' ? tidy(v) : v),
+    to_number: (c, s) => {
+      const texts = c.texts(v => NUMBER.test(v.replace(/[%$€£¥₫]|\s*(VND|USD|EUR|đ)$/gi, '').trim())), sign = s.decimal || decimal(texts);
+      if (sign === 'both') throw new Error(`Column ${c.name} writes decimals in two ways, with a dot and with a comma. Give decimal for the rows that belong together, and clean them apart.`);
+      if (!sign) throw new Error(`In column ${c.name}, ${texts.find(t => /[.,]/.test(t))} can be a number with decimals or a number of thousands. Ask the user, then give decimal: "." or ",".`);
+      let percent = 0, all = 0; c.each(v => { if (typeof v !== 'string') return v; const t = tidy(v), x = toNumber(t, sign); if (x === null) return v; all++; if (/%$/.test(t)) percent++; return x; }, 'no number');
+      if (c.format === '@' || percent && percent === all) c.format = percent && percent === all ? '0.0%' : 'General';
+    },
+    to_date: (c, s) => {
+      const texts = c.texts(v => DATE.test(v)), order = s.order || dayFirst(texts);
+      if (order === 'both') throw new Error(`Column ${c.name} holds dates with the day first and dates with the month first. Give order for the rows that belong together, and clean them apart.`);
+      if (!order) throw new Error(`In column ${c.name}, ${texts[0]} can have the day or the month first. Ask the user, then give order: DMY or MDY.`);
+      const real = c.values.filter(v => typeof v === 'number' && v > 20000 && v < 80000), day = v => new Date((Math.floor(v) - 25569) * 864e5).getUTCDate();
+      let n = 0; c.each(v => { if (typeof v !== 'string') return v; const x = toDate(tidy(v), order); if (x === null) return v; n++; return x; }, 'no date');
+      if (n && (s.format || c.format === '@' || c.format === 'General' || c.format == null)) c.format = s.format || (real.length && c.dates) || 'm/d/yyyy';
+      if (n && real.length && order !== 'YMD' && real.every(v => day(v) <= 12)) c.notes.push(`${real.length} cells were dates already, and all of them have a day of 12 or lower. Excel may have read those with day and month the wrong way round when the file was opened: check them.`);
+    },
+    fill_blanks: (c, s) => { let last = ''; const first = c.values.findIndex(v => !isBlank(v)); c.each((v, i) => { if (!isBlank(v)) { last = v; return v; } return s.value !== undefined && s.value !== null ? serial(s.value) : i > first && first >= 0 ? last : v; }, null, true); },
+  };
+  const STEPS = ['trim', 'to_number', 'to_date', 'fill_blanks', 'split'], WORDS = { trim: 'spaces removed', to_number: 'text to numbers', to_date: 'text to dates', fill_blanks: 'blanks filled', split: 'split' };
+  ops.clean = a => run(async ctx => {
+    if (!a.steps?.length) throw new Error('clean needs steps.');
+    for (const s of a.steps) { if (!STEPS.includes(s.do)) throw new Error(`do must be one of: ${STEPS.join(', ')}`); if (s.do === 'split' && (!s.by || !(s.into?.length > 1) || s.columns?.length !== 1)) throw new Error('split needs one column, by (what stands between the parts) and into (the names of the new columns, 2 or more).'); }
+    const { t, r, heads, name, table } = await target(ctx, a), used = filled(r); used.load('rowIndex,rowCount'); if (t) t.load('showTotals'); await ctx.sync();
+    const count = used.isNullObject ? 0 : used.rowIndex + used.rowCount - r.rowIndex - 1 - (t?.showTotals ? 1 : 0); if (count < 1) throw new Error('There are no rows below the headings.');
+    const wanted = s => s.columns?.length ? s.columns : heads.filter(h => h), made = a.steps.filter(s => s.do === 'split').flatMap(s => s.into), isNew = c => made.some(m => XL.norm(m) === XL.norm(c));
+    const cols = [...new Set(a.steps.flatMap(s => wanted(s).filter(c => !isNew(c)).map(c => place(c, heads, r))))].sort((x, y) => x - y);
+    if (count * cols.length > UNDO_MAX) throw new Error(`${(count * cols.length).toLocaleString('en-GB')} cells is too much to bring back with Undo. Clean fewer columns at a time.`);
+    const body = r.getCell(1, 0).getResizedRange(count - 1, r.columnCount - 1), merged = body.getMergedAreasOrNullObject(), V = await readCols(ctx, body, count, cols, 'values'), FX = await readCols(ctx, body, count, cols, 'formulas');
+    const L = cols.map(j => body.getColumn(j).getLooks(['numberFormat'])); await ctx.sync();
+    if (!merged.isNullObject && a.steps.some(s => s.do === 'fill_blanks')) { const m = merged.items.find(m => cols.some(j => r.columnIndex + j >= m.columnIndex && r.columnIndex + j < m.columnIndex + m.columnCount)); if (m) throw new Error(`There are merged cells in this column, e.g. at ${colName(m.columnIndex)}${m.rowIndex + 1}. Unmerge them first, then fill the blanks.`); }
+    const examples = [], left = {}, notes = [], done = {};
+    const column = (title, j, values, formulas, formats) => ({
+      name: title, j, values, formulas, notes, touched: false, format: formats.length === 1 ? formats[0] : formats.includes('@') ? '@' : undefined, was: formats, dates: formats.find(f => f !== 'General' && /[dy]/i.test(String(f).replace(/\[[^\]]*\]|"[^"]*"/g, ''))),
+      texts(test) { return this.values.filter((v, i) => typeof v === 'string' && v && !isF(this.formulas[i])).map(tidy).filter(test).slice(0, 20000); },
+      /* change: the new value of a cell. why: what to say of a text that stays. blanks: also the empty cells */
+      each(change, why, blanks) {
+        this.values.forEach((v, i) => {
+          if (isF(this.formulas[i]) && this.formulas[i] !== v || isBlank(v) && !blanks) return;
+          const x = change(v, i), at = colName(r.columnIndex + this.j) + (r.rowIndex + 2 + i);
+          if (x === v) { if (why && typeof v === 'string') { const l = left[`${this.name}: ${why}`] ||= { count: 0, examples: [] }; l.count++; if (l.examples.length < 8) l.examples.push(`${at} ${v.slice(0, 40)}`); } return; }
+          this.values[i] = x; this.formulas[i] = x; this.touched = true; changed.add(this.j + ':' + i); done[this.now] = (done[this.now] || 0) + 1; if (examples.filter(e => e.step === this.now).length < 3) examples.push({ step: this.now, cell: at, before: isBlank(v) ? '(blank)' : v, after: x });
+        });
+      },
+    });
+    const changed = new Set(), all = new Map(cols.map((j, k) => [j, column(heads[j], j, V.map(x => x[j]), FX.map(x => x[j]), [...new Set(L[k].value.numberFormat.map(b => b[4]))])])), before = new Map([...all].map(([j, c]) => [j, c.formulas.map((f, i) => isF(f) && f !== c.values[i] ? f : asText(f))])), fresh = [];
+    const find = c => fresh.find(x => XL.norm(x.name) === XL.norm(c)) || all.get(place(c, heads, r));
+    for (const s of a.steps) for (const c of wanted(s).map(find)) {
+      c.now = s.do;
+      if (s.do !== 'split') { CLEAN[s.do](c, s); continue; }
+      const parts = c.values.map(v => { const p = String(v).split(s.by).map(x => x.trim()); return p.length > s.into.length ? [...p.slice(0, s.into.length - 1), p.slice(s.into.length - 1).join(s.by)] : p; }), odd = parts.filter((p, i) => !isBlank(c.values[i]) && p.length < s.into.length).length;
+      if (!parts.some(p => p.length > 1)) throw new Error(`No cell of column ${c.name} holds “${s.by}”.`);
+      if (odd) notes.push(`${n(odd, 'row')} of ${c.name} had fewer parts than ${s.into.length}.`);
+      s.into.forEach((title, k) => { const x = column(title, r.columnCount + fresh.length, parts.map(p => p[k] ?? ''), parts.map(p => p[k] ?? ''), ['General']); x.touched = true; fresh.push(x); });
+      done.split = count; examples.push({ step: 'split', cell: colName(r.columnIndex + c.j) + (r.rowIndex + 2), before: c.values[0], after: parts[0].join(' | ') });
+    }
+    const touched = [...all.values()].filter(c => c.touched), total = [...changed].filter(k => +k.split(':')[0] < r.columnCount).length, ref = quote(name) + '!' + (touched.length ? colName(r.columnIndex + touched[0].j) : colName(r.columnIndex + r.columnCount)) + (r.rowIndex + 2) + ':' + colName(r.columnIndex + (fresh.length ? r.columnCount + fresh.length - 1 : touched.at(-1)?.j ?? 0)) + (r.rowIndex + 1 + count);
+    const report = { steps: Object.fromEntries(Object.entries(done).map(([k, v]) => [WORDS[k], v])), ...(Object.keys(left).length ? { left_as_it_was: left } : {}), ...(notes.length ? { notes } : {}) };
+    if (!touched.length && !fresh.length) return { done: false, reason: 'There was nothing to clean in these columns.', ...report };
+    if (fresh.length && !t) { const room = filled(r.getColumnsAfter(fresh.length)); await ctx.sync(); if (!room.isNullObject) throw new Error(`The new columns go to the right of the range, but ${bare(room.address)} is filled. Insert ${n(fresh.length, 'column')} before ${colName(r.columnIndex + r.columnCount)} first.`); }
+    if (fresh.length && heads.some(h => fresh.some(f => XL.norm(f.name) === XL.norm(h)))) throw new Error('One of the new columns has the name of a column that is there already.');
+    if (!await UI.approve({ title: total ? `Clean ${n(total, 'cell')}?` : `Add ${n(fresh.length, 'column')}?`, yes: total ? 'Clean' : 'Add', safe: true, ref, note: Object.entries(report.steps).map(([k, v]) => `${k[0].toUpperCase() + k.slice(1)}: ${k === 'split' ? n(v, 'row') : n(v, 'cell')}.`).join(' '), diff: examples.slice(0, 6).map(({ cell, before, after }) => ({ cell, before, after })), more: 0 })) return NO;
+    let wider = null; if (fresh.length && t) await XL.addColumns(table, fresh.map(f => f.name), c => { wider = c; });
+    const write = (b, c, values) => { for (let i = 0; i < count; i += 50000) { const part = values.slice(i, i + 50000); b.getCell(i, c.j).getResizedRange(part.length - 1, 0).formulas = part.map(v => [v]); } };
+    const bodyOf = c => c.workbook.worksheets.getItem(name).getRangeByIndexes(r.rowIndex + 1, r.columnIndex, count, r.columnCount + fresh.length), cellsOf = c => c.formulas.map((f, i) => isF(f) && f !== c.values[i] ? f : asText(f));
+    const back = c => { const b = bodyOf(c); for (const x of touched) { b.getColumn(x.j).setLooks(L[cols.indexOf(x.j)].value); write(b, x, before.get(x.j)); } if (fresh.length && !t) c.workbook.worksheets.getItem(name).getRangeByIndexes(r.rowIndex, r.columnIndex + r.columnCount, count + 1, fresh.length).clear(); };
+    try {
+      await quiet(ctx, async () => {
+        const b = bodyOf(ctx); if (fresh.length && !t) { const h = ctx.workbook.worksheets.getItem(name).getRangeByIndexes(r.rowIndex, r.columnIndex + r.columnCount, 1, fresh.length); h.formulas = [fresh.map(f => asText(f.name))]; }
+        for (const c of [...touched, ...fresh]) { if (c.format && !(c.was.length === 1 && c.was[0] === c.format)) b.getColumn(c.j).look({ numberFormat: c.format }); write(b, c, cellsOf(c)); await ctx.sync(); }
+      });
+    } catch (e) { await run(async c => { back(c); await c.sync(); }).catch(() => {}); await wider?.undo().catch(() => {}); throw e; }
+    UI.changed({ text: total ? `Cleaned ${n(total, 'cell')} in` : 'Added columns in', ref, size: 2 * count * (touched.length + fresh.length), undo: async () => await run(c => quiet(c, async () => {
+      const b = bodyOf(c), now = touched.map(x => { const y = b.getColumn(x.j); y.load('formulas'); return y; }); await c.sync();
+      const other = touched.some((x, k) => now[k].formulas.some((f, i) => String(f[0]) !== String(x.formulas[i])));
+      if (other && !await UI.approve({ title: 'These cells have changed since then. Undo anyway?', ref, yes: 'Undo', note: 'The newer content is replaced by what was there before.' })) return false;
+      back(c); await c.sync();
+    })) === false ? false : wider?.undo() });
+    return { done: true, address: ref, ...report, examples };
+  });
+
   /* ---------- PowerPoint ---------- */
   const SLIDE_CELLS = 2000, slidesMade = new Map();  // id of a slide → where it is, for those of this chat
   ops.slides = a => run(async ctx => {
@@ -597,4 +808,6 @@
     await ctx.sync().catch(() => { notes.push('No picture of the slide this time.'); });
     return { done: true, file, slide, id, as, notes: [...notes, 'Nothing is saved: the user does that.'].join(' '), png: png.value };
   });
+
+  Object.assign(XL.kit, { target, place, n });  // for check.js
 })();

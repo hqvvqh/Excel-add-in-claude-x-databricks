@@ -25,7 +25,7 @@ def eq(what, got, want):
 class Window:
     """An Excel window with the pane open. mute: it does not answer, as when a cell is being edited there."""
     def __init__(self, name):
-        self.name, self.files, self.asked, self.mute, self.prefs = name, None, [], False, None
+        self.name, self.files, self.asked, self.mute, self.prefs, self.many, self.moved = name, None, [], False, None, 0, False
 
     async def open(self):
         before = set(main.PANES)
@@ -52,6 +52,9 @@ class Window:
                 if not self.mute:
                     value = {"to_copy": {"address": "Plan!A1:B2", "values": [["Store", "Net sales"], ["'007", 46327]], "looks": {"numberFormat": [[1, 1, 1, 1, "yyyy-mm-dd"]]}}, "write": {"written": True, "address": "Sheet1!B2:C3"},
                              "overview": {"sheets": [{"name": "of " + self.name}]}}.get(m["op"], {"address": "Plan!A1", "values": [[self.name]]})
+                    if m["op"] == "rows":  # a table of `many` rows, three in each part
+                        i = m["args"]["from"]
+                        value = {"ref": "Plan!A1:B9" if not i or not self.moved else "Plan!A1:B8", "sheet": "Plan", "row": 1, "heads": ["Store", "Plan"], "letters": ["A", "B"], "rows": self.many, "values": [[n, n * 10] for n in range(i, min(self.many, i + 3))]}
                     error = m["args"].get("sheet") == "gone" and "There is no sheet named gone"
                     await self.ws.send(json.dumps({"t": "answer", "id": m["id"], "value": {"ok": False, "error": error} if error else {"ok": True, "value": value}}))
 
@@ -92,7 +95,7 @@ async def cases():
 
     # only tools that read can go to another workbook
     tools = sales.pane.tools()
-    eq("tools with a workbook", sorted(t.name for t in tools if "workbook" in t.input_schema.get("properties", {})), ["excel_copy_from", "excel_copy_sheets", "excel_overview", "excel_read", "excel_search"])
+    eq("tools with a workbook", sorted(t.name for t in tools if "workbook" in t.input_schema.get("properties", {})), ["excel_calculate", "excel_check", "excel_copy_from", "excel_copy_sheets", "excel_overview", "excel_read", "excel_search", "excel_trace"])
     budget.asked.clear()
     await sales.tool("excel_write", workbook="Budget 2027.xlsx", cell="A1", values=[[1]])
     eq("a write never goes there", budget.asked, [])
@@ -107,6 +110,21 @@ async def cases():
     budget.asked.clear(), sales.asked.clear()
     await sales.tool("excel_copy_sheets", workbook="budget 2027", sheets=["Plan"])
     eq("whole sheets", (budget.asked, sales.asked, sales.pane.source("Budget 2027.xlsx")), ([], [("copy_sheets", {"workbook": "Budget 2027.xlsx", "sheets": ["Plan"]}, False)], ("Budget 2027.xlsx", False)))
+
+    # comparing: the other table comes here in parts, and only with the columns that count
+    budget.asked.clear(), sales.asked.clear()
+    budget.many, both = 7, {"left": {"workbook": "Sales.xlsx", "table": "tblSales"}, "right": {"workbook": "budget 2027", "sheet": "Plan", "range": "A1:B9"}, "keys": ["Store"], "columns": ["Net"], "match": {"Net": "Plan"}}
+    await sales.tool("excel_compare", **json.loads(json.dumps(both)))
+    eq("the parts", [(a["from"], a["only"], a["match"], a["range"], other) for _, a, other in budget.asked], [(i, ["Store", "Net"], {"Net": "Plan"}, "A1:B9", True) for i in (0, 3, 6)])
+    op, sent, _ = sales.asked[-1]
+    eq("go to this pane", (len(sales.asked), op, sent["left"], sent["right"]["workbook"], sent["right"]["values"]), (1, "compare", {"table": "tblSales"}, "Budget 2027.xlsx", [[n, n * 10] for n in range(7)]))
+    budget.many = 0
+    eq("no rows", ((await sales.tool("excel_compare", **json.loads(json.dumps(both))))[0], sales.asked[-1][1]["right"]["values"]), ("ok", []))
+    budget.many, budget.moved = 7, True
+    eq("it changed meanwhile", await sales.tool("excel_compare", **json.loads(json.dumps(both))), ("Error", "Error: Budget 2027.xlsx changed while it was read. Try again."))
+    budget.many, budget.moved = 200_000, False
+    eq("too much", "400,000" not in (text := (await sales.tool("excel_compare", **json.loads(json.dumps(both))))[1]) and "more than 300,000 cells" in text, True)
+    eq("both here", ((await sales.tool("excel_compare", left={"range": "A1:B9"}, right={"range": "D1:E9"}))[0], sales.asked[-1][:2]), ("ok", ("compare", {"left": {"range": "A1:B9"}, "right": {"range": "D1:E9"}})))
 
     # what Claude hears with each message
     async def heard(context):

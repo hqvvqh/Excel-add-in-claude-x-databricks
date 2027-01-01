@@ -7,7 +7,7 @@
     <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\Json.cs;..\Bridge.cs;..\Steps.cs;..\Objects.cs;..\Slides.cs;..\Picture.cs" />
+    <Compile Include="..\Json.cs;..\Bridge.cs;..\Steps.cs;..\Objects.cs;..\Formulas.cs;..\Slides.cs;..\Picture.cs" />
     <PackageReference Include="ExcelDna.Interop" Version="15.0.1" ExcludeAssets="all" GeneratePathProperty="true" />
     <Reference Include="$(PkgExcelDna_Interop)\lib\net452\Microsoft.Office.Interop.Excel.dll" EmbedInteropTypes="true" />
     <Reference Include="$(PkgExcelDna_Interop)\lib\net452\Office.dll" EmbedInteropTypes="true" />

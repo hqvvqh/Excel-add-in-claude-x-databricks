@@ -80,7 +80,7 @@ async def go():
         bad += 1
         print("BAD approval card", [len(s) for s in shown])
     pane.planning = True  # Plan first: only look until the user has said yes
-    for name, args, want in [("mcp__xl__excel_read", {}, None), ("mcp__xl__memory_save", {}, None), ("mcp__xl__excel_write", {}, "deny"), (main.SHEETS, {"workbook": str(BOOK)}, "deny"), ("Bash", {"command": "dir"}, "deny"), ("Write", {"file_path": "note.md"}, "deny"), ("WebSearch", {"query": "x"}, "ask"), ("Skill", {"skill": "x"}, None), (main.WEB + "read_page", {}, None), (main.WEB + "form_input", {}, "deny"), (main.WEB + "computer", {"action": "screenshot"}, "deny")]:
+    for name, args, want in [("mcp__xl__excel_read", {}, None), ("mcp__xl__memory_save", {}, None), ("mcp__xl__excel_write", {}, "deny"), ("mcp__xl__excel_compare", {"left": {}}, None), ("mcp__xl__excel_compare", {"to_sheet": "Differences"}, "deny"), ("mcp__xl__excel_what_if", {"action": "compare"}, None), ("mcp__xl__excel_what_if", {"action": "show"}, "deny"), ("mcp__xl__excel_clean", {}, "deny"), (main.SHEETS, {"workbook": str(BOOK)}, "deny"), ("Bash", {"command": "dir"}, "deny"), ("Write", {"file_path": "note.md"}, "deny"), ("WebSearch", {"query": "x"}, "ask"), ("Skill", {"skill": "x"}, None), (main.WEB + "read_page", {}, None), (main.WEB + "form_input", {}, "deny"), (main.WEB + "computer", {"action": "screenshot"}, "deny")]:
         got = (await pane.gate({"tool_name": name, "tool_input": args}, None, None)).get("hookSpecificOutput", {}).get("permissionDecision")
         if got != want and (pane.mode, want) != ("auto", "ask"):
             bad += 1

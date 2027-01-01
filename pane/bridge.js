@@ -68,6 +68,7 @@ const Excel = (() => {
     getPresentations() { return this.ask('slides.get'); }  // the ones that are open in PowerPoint: [{name, titles}], the first is in front
     addSlide(want, item = null) { return this.ask('slides.add', want, item); }  // want: title, text, as, file, fresh, slide. item: a chart or cells
     getSlideImage(file, slide) { return this.ask('slides.picture', file, slide); }
+    tryOut(inputs, cases, results) { return this.ask('try', inputs.map(x => x.id), cases, results.map(x => x.id)); }  // what the cells in results give when those in inputs hold the values of each case. Nothing changes
     removeSlide(file, id, shapes) { this.do('slides.remove', file, id, shapes); }  // shapes: only these, from a slide that was there already
   }
   class Name extends Thing {}
@@ -117,6 +118,11 @@ const Excel = (() => {
     setPage(o) { this.do('page.set', o); }
     getNotes() { return this.ask('notes'); }
     getLinks() { return this.ask('links'); }
+    calculate(formulas, most) { return this.ask('evaluate', formulas, most); }  // without writing: for each one [rows, columns, the first values], or a text that says why not
+    getScenarios() { return this.ask('scenarios'); }  // [{name, cells, values, comment}]
+    addScenario(name, cells, values, comment = null) { this.do('scenario.add', name, cells, values, comment); }
+    showScenario(name) { this.do('scenario.show', name); }
+    deleteScenario(name) { this.do('scenario.delete', name); }
     activate() { this.do('activate'); }
     protect() { this.do('protect'); }
     unprotect() { this.do('unprotect'); }
@@ -167,6 +173,8 @@ const Excel = (() => {
     clearRules() { this.do('rules.clear'); }
     getValidation() { return this.ask('validation.get'); }  // null: none, or not the same in all cells
     setValidation(o) { this.do('validation.set', o); }
+    getFormulas(most) { return this.ask('formulas', most); }  // a formula that is copied down or across is one block: [row, column, rows, columns, formula of the first cell, the same number for the same formula]
+    makeDataTable(row, column) { this.do('data.table', row, column); }  // the input cells for the values in the top row and in the first column, or null
     select() { this.do('select'); }
     getImage() { return this.ask('picture'); }
   }
@@ -191,6 +199,9 @@ const Excel = (() => {
   class Pivot extends Thing {
     getRange() { return this.ctx.workbook.worksheets.getItem(this.cells.slice(0, this.cells.lastIndexOf('!')).replace(/^'|'$/g, '').replace(/''/g, "'")).getRange(this.cells.slice(this.cells.lastIndexOf('!') + 1)); }  // after load('cells')
     setFields(place, fields) { this.do('pivot.fields', place, fields); }  // 'rows', 'columns', 'filters': [{field, items}], 'values': [{field, function, name, format}]
+    group(field, units) { return this.ask('pivot.group', field, units); }  // dates by days, months, quarters, years: [[years, name of its field], …], the largest first. null takes the groups away
+    setCalculated(name, formula) { this.do('pivot.calculated', name, formula); }  // null takes it away
+    sort(field, order, by = null) { this.do('pivot.sort', field, order, by); }  // ascending, descending, manual. by: one of the values
     set(o) { for (const [k, v] of Object.entries(o)) this.do('pivot.set', k, v); }  // name, source, layout, style, grandRows, grandColumns, subtotals, repeatLabels
     refresh() { this.do('pivot.refresh'); }
     delete() { this.do('pivot.delete'); }
@@ -213,11 +224,11 @@ const Excel = (() => {
   const table = p => function (v) { this.do('table.set', p, v); };
   props(Workbook, 'book.get', 'name,protected,calculationMode', { calculationMode(v) { this.do('book.calculation', v); } });
   const sheetSet = p => function (v) { this.do('sheet.set', p, v); };
-  props(Sheet, 'sheet.get', 'name,visibility,protected,position,tabColor,gridlines,filter,isFiltered', Object.fromEntries(['name', 'visibility', 'position', 'tabColor', 'gridlines'].map(p => [p, sheetSet(p)])));  // position counts from 1
+  props(Sheet, 'sheet.get', 'name,visibility,protected,position,tabColor,gridlines,filter,isFiltered,circular', Object.fromEntries(['name', 'visibility', 'position', 'tabColor', 'gridlines'].map(p => [p, sheetSet(p)])));  // position counts from 1
   props(Range, 'range.get', 'address,rowIndex,columnIndex,rowCount,columnCount,cellCount,values,formulas,formulasR1C1,text,numberFormat,columnWidth',
     { values: content('values'), formulas: content('formulas'), formulasR1C1: content('formulasR1C1'), numberFormat(v) { this.look({ numberFormat: v }); } });
   props(Table, 'table.get', 'name,mark,style,showHeaders,showTotals,isDataFiltered,criteria', { name: table('name'), mark: table('mark'), showTotals: table('showTotals'), style: table('style') });
-  props(Pivot, 'pivot.get', 'name,cells,source,fields,rows,columns,filters,values');
+  props(Pivot, 'pivot.get', 'name,cells,source,fields,rows,columns,filters,values,calculated,groups,sort');
   props(Shape, 'shape.get', 'name,kind,cells,text');
   props(Chart, 'chart.get', 'name,chartType');
   props(Series, '', 'name');

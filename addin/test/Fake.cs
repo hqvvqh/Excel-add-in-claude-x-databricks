@@ -95,6 +95,7 @@ namespace ClaudeXDatabricks
         public FWindow ActiveWindow => Book.Window;
         public FList Windows => new FList(typeof(Excel.Windows), new[] { Book.Window });
         public FCount WorksheetFunction => new FCount();
+        public object get_International(object i) => Convert.ToInt32(i) == (int)Excel.XlApplicationInternational.xlDecimalSeparator ? "." : ",";
         public void Goto(object r, object scroll) { var x = (FRange)r; x.Worksheet.Activate(); x.Select(); }
         public FRange Intersect(FRange a, FRange b)
         {
@@ -271,6 +272,15 @@ namespace ClaudeXDatabricks
                 x.F = r1c1 ? A1.FromR1C1(t, r, c) : t;
             }
             else x.V = double.TryParse(t, NumberStyles.Any, CultureInfo.InvariantCulture, out double d) ? d : Regex.IsMatch(t, @"^(\d{1,4}[-/]\d{1,2}([-/]\d{1,4})?|[A-Za-z]{3}-?\d+)$") ? 46000.0 : (object)t;  // as if typed: looks like a number or a date
+        }
+
+        public object CircularReference => null;
+        /// <summary>Only formulas that Value() knows; also with cells of another sheet.</summary>
+        public object Evaluate(object formula)
+        {
+            string f = Regex.Replace((string)formula, @"(?:'((?:[^']|'')+)'|(\w+))!([A-Z]+)(\d+)", m => Convert.ToString(Book.All.First(s => s.Name == m.Groups[1].Value.Replace("''", "'") + m.Groups[2].Value).Value(int.Parse(m.Groups[4].Value), A1.Number(m.Groups[3].Value)), CultureInfo.InvariantCulture));
+            Map[(1048576, 16384)] = new Cell { F = f };
+            try { return Value(1048576, 16384); } finally { Map.Remove((1048576, 16384)); }
         }
 
         static int Error(int n) => unchecked((int)0x800A0000 | n);

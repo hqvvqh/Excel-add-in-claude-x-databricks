@@ -126,6 +126,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 warehouse = db.Databricks()
 PANES = set()    # one per Excel window
 OTHER_WAIT = 30  # seconds to wait for cells of another workbook
+OTHER_CELLS = 300_000  # of another workbook in one comparison
 USED_AGE = 300   # seconds before Claude is asked again how much of an account is used: it answers only so many of these questions
 CODE = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"  # only counts in the settings that Claude Code is started with, not in its environment
 WEB = "mcp__claude-in-chrome__"  # the tools of the extension Claude in Chrome
@@ -459,6 +460,18 @@ class Pane:
             raise RuntimeError(r.get("error") or f"{name} could not be read")
         return {"workbook": name} | r["value"]
 
+    async def rows_in(self, workbook, at):
+        """A table of another workbook, in parts: its page may not be busy for long, and 300,000 cells is what two pages can pass on in reasonable time."""
+        got = None
+        while not got or len(got["values"]) < got["rows"]:
+            r = await self.excel_in(workbook, "rows", **at, **{"from": len(got["values"]) if got else 0})
+            if r["rows"] * len(r["heads"]) > OTHER_CELLS:
+                raise RuntimeError(f"{r['rows']:,} rows of {len(r['heads'])} columns in {r['workbook']} is more than {OTHER_CELLS:,} cells. Give columns with only what you need, or a part of the rows.")
+            if got and ((r["ref"], r["rows"], r["heads"]) != (got["ref"], got["rows"], got["heads"]) or not r["values"]):
+                raise RuntimeError(f"{r['workbook']} changed while it was read. Try again.")
+            got = got | {"values": got["values"] + r["values"]} if got else r
+        return got
+
     async def query(self, sql, limit, used=(), group="run"):
         stop = self.stops.get(group)
         if not stop or stop.off.is_set():
@@ -626,7 +639,16 @@ class Pane:
 
         async def copy_sheets(args):
             return text(await self.excel("copy_sheets", workbook=self.source(args["workbook"])[0], sheets=args.get("sheets") or []))
-        own = {"excel_shape": shape, "excel_copy_sheets": copy_sheets}  # the tools of edits.py that need something from here first
+
+        async def compare(args):
+            only = [*args.get("keys", []), *args["columns"]] if args.get("columns") else None
+            for side in ("left", "right"):
+                at = args[side]
+                name = at.pop("workbook", None)
+                if name and not self.named(name, [self.workbook]):
+                    args[side] = await self.rows_in(name, at | {"only": only, "match": args.get("match") if side == "right" else None})
+            return text(await self.excel("compare", **args))
+        own = {"excel_shape": shape, "excel_copy_sheets": copy_sheets, "excel_compare": compare}  # the tools of edits.py that need something from here first
 
         async def query(args):
             cols, _, rows, more = await self.query(args["sql"], PREVIEW_ROWS)
@@ -737,7 +759,8 @@ class Pane:
                                        "color": S, "type": S, "secondary_axis": B, "name": S, "trendline": B}}},
                         "delete": B}, ["name"]),
             *(excel_tool(*t, read=False) for t in edits.TOOLS if t[0] not in own),
-            *(tool(name, desc, {"type": "object", "properties": props, "required": needed})(guarded(own[name])) for name, _, desc, props, needed in edits.TOOLS if name in own),
+            *(tool(name, desc, {"type": "object", "properties": props, "required": needed})(guarded(own[name])) for name, _, desc, props, needed in edits.TOOLS + edits.LOOKS if name in own),
+            *(excel_tool(*t, read=True, across=True) for t in edits.LOOKS if t[0] not in own),
             excel_tool("excel_look", "look", "See a range or a chart as an image, to check how it looks.", {"sheet": sheet, "range": rng, "chart": S}, read=True),
             tool("databricks_query", f"Run a read-only SQL query and see the first {PREVIEW_ROWS} rows.",
                  {"type": "object", "properties": {"sql": S}, "required": ["sql"]},
@@ -875,13 +898,18 @@ class Pane:
         label = name.removeprefix("mcp__").replace("__", ": ").replace("_", " ")
         return {"title": f"Use {label}?", "note": "", "code": cut(json.dumps(args, ensure_ascii=False, indent=1)), "yes": "Allow", "same": "this tool"}
 
+    def only_looks(self, name, args):
+        """Whether this step changes nothing. Two tools do so only with some arguments."""
+        return (name in self.looks or name == "excel_compare" and not args.get("to_sheet")
+                or name == "excel_what_if" and args.get("action") in ("compare", "list"))
+
     async def gate(self, data, tool_use_id, ctx):
         """Runs before every tool, whatever the user's own Claude settings allow."""
         name, args = data["tool_name"], data["tool_input"]
 
         def say(decision, reason=""):
             return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}}
-        if self.planning and (name in CHANGES or name.startswith("mcp__xl__") and name.removeprefix("mcp__xl__") not in self.looks):
+        if self.planning and (name in CHANGES or name.startswith("mcp__xl__") and not self.only_looks(name.removeprefix("mcp__xl__"), args)):
             return say("deny", LATER)
         if self.planning and name.startswith(WEB) and name.removeprefix(WEB) not in WEB_LOOKS:
             return say("deny", LATER)
