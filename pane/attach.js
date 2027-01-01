@@ -43,7 +43,7 @@ const Attach = (() => {
     }), ...(loading ? [el('div', 'thumb loading')] : []));
     sync();
   }
-  const face = f => { if (!isImage(f)) return el('span', '', icon('file'), f.name); const i = el('img'); i.src = url(f); i.alt = i.title = f.name; i.onerror = () => i.replaceWith(el('span', '', icon('file'), f.name)); return i; };  // attached files go after 60 days
+  const face = f => { if (!isImage(f)) return el('span', '', Paths.sign(f.name), f.name); const i = el('img'); i.src = url(f); i.alt = i.title = f.name; i.onerror = () => i.replaceWith(el('span', '', Paths.sign(f.name), f.name)); return i; };  // attached files go after 60 days
   /* What was sent, in the chat */
   const sent = files => files?.length ? el('div', 'sent', ...files.map(f => el('div', isImage(f) ? 'thumb' : 'thumb named', face(f)))) : null;
   const take = () => { const l = list; list = []; show(); return l; };

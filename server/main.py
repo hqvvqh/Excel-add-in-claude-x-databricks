@@ -1390,6 +1390,13 @@ def attached(files):
     return out
 
 
+def there(path):
+    """Is there a file or folder at a path that the user pasted? Not asked of another computer: that can take long, and Windows signs in there by itself."""
+    with contextlib.suppress(OSError, ValueError):
+        return path.startswith("\\\\") or os.path.exists(path)
+    return False
+
+
 def content(prompt, paths):
     """A message with files: Claude sees images at once, and the text has the path of everything. It goes last, a skill is only recognised there."""
     return [{"type": "image", "source": {"type": "base64", "media_type": IMAGES[p.suffix.lower()], "data": base64.b64encode(p.read_bytes()).decode()}}
@@ -1418,8 +1425,12 @@ CONTEXT = re.compile(r"\s*<(excel_context|user_settings|go_on)>.*?</\1>\s*", re.
 COMMAND = re.compile(r"<command-name>(/[^<]*)</command-name>.*?<command-args>(.*?)</command-args>", re.S)
 
 
+PASTED = re.compile(r'(?<!\S)"(?:[A-Za-z]:|\\\\[^\\"]+)\\(?:[^\\"]+\\)*([^\\"]+)\\?(?:"|$)')  # the path of a file, also one that Claude Code has cut off
+
+
 def history():
-    return [{"id": s.session_id, "title": CONTEXT.sub("", s.custom_title or s.first_prompt or s.summary)[:90] or "Attached file",
+    """The chats of before. A file in a title is its name, as in the chat."""
+    return [{"id": s.session_id, "title": PASTED.sub(r"\1", CONTEXT.sub("", s.custom_title or s.first_prompt or s.summary))[:90] or "Attached file",
              "at": s.last_modified} for s in list_sessions(directory=str(HOME), limit=30)]
 
 
@@ -1635,6 +1646,8 @@ async def socket(ws: WebSocket):
                 r = await pane.load(m["job"], m["used"])
             elif m["op"] == "databricks":
                 r = await pane.databricks(**m["with"])
+            elif m["op"] == "exists":
+                r = await asyncio.to_thread(there, m["path"])
             elif m["op"] == "columns":
                 r = await pane.columns(m["sql"], m["params"], "form")
             else:

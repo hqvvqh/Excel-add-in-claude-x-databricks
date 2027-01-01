@@ -98,6 +98,11 @@ async def check():
             except RuntimeError:
                 continue
             raise AssertionError(bad)
+        # a file in the title of an old chat is its name, also when Claude Code cut the path off; code stays as it is
+        for text, title in ((r'copy "C:\Users\lan\My files\Budget.xlsx" here', "copy Budget.xlsx here"), (r'"\\server\share\2026\"', "2026"), (r'sum "D:\Reports\Nov…', "sum Nov…"), (r'read("C:\x\a.csv")', r'read("C:\x\a.csv")')):
+            assert main.PASTED.sub(r"\1", text) == title, (text, main.PASTED.sub(r"\1", text))
+        # is there a file at a path that was pasted? Another computer is not asked
+        assert [main.there(str(p)) for p in (logo, logo.parent, logo.parent / "none.png", "\0")] + [main.there(r"\\no-such-server\share\a.xlsx")] == [True, True, False, False, True]
 
     # a picture of a sheet or an attached file is twice in a message of Claude Code, and may not end the chat
     class Client:

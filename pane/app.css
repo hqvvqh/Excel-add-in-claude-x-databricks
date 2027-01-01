@@ -107,6 +107,11 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #input:focus-visible { outline: none; } .box:focus-within { border-color: #B9B5A7; }  /* the whole box shows the focus */
 textarea { width: 100%; border: 0; outline: 0; resize: none; background: none; padding: 0; max-height: 160px; display: block; }
 textarea::placeholder { color: var(--slate-3); }
+/* names of files in the message box and in the chat, see paths.js */
+#typed { position: relative; } #echo { position: absolute; inset: 0 auto 0 0; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; user-select: none; }
+#typed.on #input { color: transparent; caret-color: var(--slate); } #typed.on #input::selection { color: transparent; background: rgba(198, 97, 63, .24); }
+.fname { position: relative; color: #1F5FAF; } .fname .sign { position: absolute; left: 0; top: 1px; }
+.sign { width: 15px; height: 15px; stroke-width: 1; }
 .bar { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .chip { display: flex; align-items: center; gap: 6px; min-width: 0; margin-right: auto; border: 0; border-radius: 8px; padding: 4px 8px 4px 6px; background: var(--oat); color: var(--slate-2); font-size: 12px; }
 .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .chip svg { width: 15px; height: 15px; }
@@ -121,7 +126,7 @@ textarea::placeholder { color: var(--slate-3); }
 /* pictures and files */
 #files { display: flex; flex-wrap: wrap; gap: 6px; } #files:not(:empty) { margin-bottom: 8px; }
 .thumb { position: relative; display: flex; align-items: center; max-width: 100%; height: 52px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); font-size: 12px; } .thumb img { height: 100%; min-width: 40px; max-width: 150px; border-radius: 9px; object-fit: cover; }
-.thumb span { display: flex; align-items: center; gap: 6px; padding: 0 12px 0 8px; min-width: 0; overflow-wrap: anywhere; } .thumb span svg { width: 16px; height: 16px; flex: none; color: var(--slate-3); } .thumb.named { height: auto; min-height: 32px; }
+.thumb span { display: flex; align-items: center; gap: 6px; padding: 0 12px 0 8px; min-width: 0; overflow-wrap: anywhere; } .thumb span svg { width: 18px; height: 18px; flex: none; } .thumb.named { height: auto; min-height: 32px; }
 .thumb .icon { flex: none; width: 22px; height: 22px; } .thumb .icon svg { width: 12px; height: 12px; } .thumb img + .icon { position: absolute; top: 3px; right: 3px; background: var(--paper); border: 1px solid var(--line); border-radius: 50%; }
 .thumb.loading { width: 52px; background: var(--oat); animation: wait 1.1s ease-in-out infinite alternate; } @keyframes wait { to { opacity: .45; } }
 .sent { display: flex; flex-wrap: wrap; gap: 6px; } .sent:not(:last-child) { margin-bottom: 6px; } .sent .thumb:has(img) { height: 84px; }

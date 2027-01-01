@@ -57,7 +57,7 @@ const Update = (() => {
       toast(`Updated to ${m.version}`); now = { ...m, state: null }; page.hidden = true; send({ t: 'update_end' });
     } else if (m.state === 'installing') {
       if (before !== 'installing') { from = Date.now(); late = false; }
-      if (before && before !== 'installing') sessionStorage.setItem('update', JSON.stringify({ session, text: input.value }));  // the page of the new version goes on with this chat
+      if (before && before !== 'installing') sessionStorage.setItem('update', JSON.stringify({ session, text: Paths.full(input.value) }));  // the page of the new version goes on with this chat
       clearInterval(clock); clock = setInterval(() => {
         if (Date.now() - from > 300000 && ws.readyState !== 1) { clearInterval(clock); late = true; page.hidden = true; $('offline').hidden = false; return; }  // nothing came back
         draw(); ask();
@@ -71,7 +71,7 @@ const Update = (() => {
     ask();
     const kept = JSON.parse(sessionStorage.getItem('update') || 'null'); sessionStorage.removeItem('update');
     if (kept?.session && !session) { session = kept.session; send({ t: 'open', session }); }
-    if (kept?.text) { input.value = kept.text; input.dispatchEvent(new Event('input')); }
+    if (kept?.text) { input.value = Paths.short(kept.text); input.dispatchEvent(new Event('input')); }
   }
   setInterval(ask, 6 * 3600e3);  // for an Excel that stays open for days
   return { running, hello, hint, row, close };

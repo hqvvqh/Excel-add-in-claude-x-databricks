@@ -194,6 +194,14 @@ const PICTURES = {
       submit('Leave out the channel Internal'); await until(() => document.querySelector('.wait')); await frames2(); toBottom(true); await frames2();
     }), 372);
   },
+  /* files in a sentence: an icon and a name */
+  async 'file-names'() {
+    return alone(await page(372, 470, async () => {
+      const at = 'C:\\Users\\lan\\Documents\\';
+      talk(['me', `Compare "${at}Budget October.xlsx" with "${at}Budget November.xlsx" and mark what is different`], ['tool', 'excel_compare', {}], ['say', 'Three of the 48 rows are different. They are yellow in the sheet `November`.']);
+      finish(); input.value = Paths.short(`Now put the prices of "${at}Price list.xlsx" next to the amounts in "${at}Contract.pdf"`); sync(); await frames2();
+    }), 372);
+  },
   /* a script in the background: what it wrote last, and how long it runs */
   async background() {
     return alone(await page(372, 566, async () => {

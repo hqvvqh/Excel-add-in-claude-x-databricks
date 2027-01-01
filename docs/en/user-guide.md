@@ -54,6 +54,10 @@ Press **Ctrl+V** in the message box to add a picture, for example a screenshot. 
 
 A message can hold 10 files of up to 30 MB each.
 
+<img src="../images/file-names.png" width="406" alt="A message that compares two files: each is an icon and a name in the sentence. In the message box below, an Excel file and a PDF file.">
+
+To use a file without attaching a copy, select it in File Explorer, press **Ctrl+Shift+C**, and then **Ctrl+V** in the message box. You see its icon and name in your sentence, and Claude opens the file itself. Put more files in one sentence, for example to compare them. Rest the mouse on a name to see where the file is. If the path stays as it is, there is no file at that place.
+
 ### While Claude works
 
 <img src="../images/tasks.png" width="406" alt="A list of four tasks above the message box: one is done, one is busy. Below it a message waits until Claude has finished this step.">

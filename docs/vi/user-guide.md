@@ -54,6 +54,10 @@ Nhấn **Ctrl+V** trong ô nhập để thêm ảnh, ví dụ ảnh chụp màn 
 
 Mỗi tin nhắn gửi kèm được 10 file, mỗi file tối đa 30 MB.
 
+<img src="../images/file-names.png" width="406" alt="Một tin nhắn so sánh hai file: mỗi file là một biểu tượng và tên nằm trong câu. Trong ô nhập bên dưới có một file Excel và một file PDF.">
+
+Muốn dùng một file mà không cần gửi kèm bản sao? Chọn file trong File Explorer, nhấn **Ctrl+Shift+C**, rồi nhấn **Ctrl+V** trong ô nhập. Bạn thấy biểu tượng và tên file nằm ngay trong câu, còn Claude mở đúng file gốc. Một câu có thể có nhiều file, ví dụ để so sánh. Rê chuột vào tên để xem file nằm ở đâu. Nếu đường dẫn vẫn giữ nguyên thì ở chỗ đó không có file nào.
+
 ### Trong lúc Claude làm việc
 
 <img src="../images/tasks.png" width="406" alt="Danh sách bốn việc nằm trên ô nhập: một việc đã xong, một việc đang làm. Bên dưới có một tin nhắn đang chờ Claude làm xong bước này.">

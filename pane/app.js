@@ -110,7 +110,8 @@ function put(node) {
   $('empty').hidden = true; const stick = nearBottom(); log.append(node); if (stick) toBottom(true); return node;
 }
 function addMine(text, quotes = [], files = []) {
-  put(el('div', 'me', Attach.sent(files), ...quotes.map((q, i) => el('div', 'pair', place(q, i), q.ask ? el('div', '', q.ask) : null)), quotes.length && text ? el('div', '', text) : text));
+  const said = Paths.show(text);
+  put(el('div', 'me', Attach.sent(files), ...quotes.map((q, i) => el('div', 'pair', place(q, i), q.ask ? el('div', '', ...Paths.show(q.ask)) : null)), ...quotes.length && text ? [el('div', '', ...said)] : said));
 }
 const mine = m => addMine(m.skill ? `/${m.skill.label} ${m.text}`.trim() : m.text, m.quotes, m.files);
 
@@ -395,7 +396,7 @@ function askQuestions(questions) {
 /* ---------- composer ---------- */
 const input = $('input');
 function sync() {
-  input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+  input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 160) + 'px'; Paths.box();
   const some = filled() || Attach.loading();
   if (!busy && document.activeElement === $('stop')) input.focus();  // the button goes away
   $('stop').hidden = !busy; $('stop').classList.toggle('quiet', some);
@@ -442,7 +443,7 @@ const words = ({ text, quotes }) => quotes.some(q => q.ask) ? [quotes.map((q, i)
 /* Back into the message box, before what is there already: messages that Claude has not read */
 function putBack(list) {
   if (!list.length) return;
-  input.value = [...list.map(m => m.text), input.value].filter(Boolean).join('\n');
+  input.value = [...list.map(m => Paths.short(m.text)), input.value].filter(Boolean).join('\n');
   quotes = [...list.flatMap(m => m.quotes.map(q => ({ ...q }))), ...quotes]; skill = list.find(m => m.skill)?.skill || skill;
   Attach.put([...list.flatMap(m => m.files), ...Attach.take()]); Skills.chip(); showQuotes();
 }
@@ -456,9 +457,10 @@ function finish() {
 }
 const stop = () => { stopping = true; closeCards(); send({ t: 'stop' }); working('Stopping'); };
 $('stop').onclick = stop;
-$('composer').onsubmit = e => { e.preventDefault(); submit(input.value.trim()); };
+const typed = () => Paths.full(input.value).trim();
+$('composer').onsubmit = e => { e.preventDefault(); submit(typed()); };
 input.oninput = () => { sync(); Skills.show(); };
-input.onkeydown = e => { if (Skills.key(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (ready) submit(input.value.trim()); } };
+input.onkeydown = e => { if (Skills.key(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (ready) submit(typed()); } };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.cal, select:open')) { if (!$('update').hidden) { if (!Update.running()) Update.close(); } else if (!$('connect').hidden) Dbx.close(); else if (!$('history').hidden) $('history').hidden = true; else if (!$('settings').hidden) Settings.close(); else if (!$('form').hidden) $('form').hidden = true; else if (busy) stop(); } });
 $('ctx').onclick = () => addQuote();
 
@@ -478,7 +480,7 @@ async function addQuote(from) {
   if (!got.length && ask) input.value = [input.value, ask].filter(Boolean).join('\n');  // what was typed is never lost
   if (!got.length) toast(from?.areas ? 'These cells are no longer in the workbook' : selection?.chart ? 'Claude already sees the chart you selected' : 'Select a range of cells first');
   showQuotes();
-  if (from?.areas) { $('quotes').lastChild?.scrollIntoView({ block: 'nearest' }); if (from.send && got.length) submit(input.value.trim()); }  // the user is in the cells
+  if (from?.areas) { $('quotes').lastChild?.scrollIntoView({ block: 'nearest' }); if (from.send && got.length) submit(typed()); }  // the user is in the cells
   else (at?.card.querySelector('textarea') || input).focus();
 }
 const place = (q, i) => { const n = el('i', '', String(i + 1)); n.ariaHidden = 'true'; return el('div', 'place', n, refLink(q.ref), el('span', '', (q.preview || '').replace(/\n/g, ' · '))); };

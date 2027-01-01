@@ -1,5 +1,10 @@
 # What is new
 
+## 2.14.0
+
+- **Files by their name:** select a file in File Explorer, press Ctrl+Shift+C, and then Ctrl+V in the chat. You see its icon and name in your sentence, instead of a long path. Claude still gets the path, so it opens the right file.
+- **An icon for each kind of file:** Excel, Word, PowerPoint, PDF, CSV, pictures and folders. Files that you attach have them too.
+
 ## 2.13.0
 
 - **Exact answers on large sheets:** Excel now does the counting for Claude, without writing anything in your workbook. Faster, and no more adding up by reading.

@@ -74,7 +74,7 @@ const Shelf = (() => {
     const act = (name, label, then) => { const b = btn('', 'icon', () => { m.then = then; for (const x of b.parentElement.querySelectorAll('.icon')) x.disabled = true; inTurn(() => send({ t: 'take_back', id: m.id })); }); b.title = b.ariaLabel = label; b.append(icon(name)); return b; };
     // Claude Code starts a skill only after the answer. While a card is open (:has in app.css), the answer to that card comes first
     const when = m.skill ? [el('span', '', 'Waiting. Claude starts it after this answer')] : [el('span', 'step', 'Waiting. Claude reads it after this step'), el('span', 'ask', 'Waiting. Claude reads it after you answer the card')];
-    return el('div', 'wait', el('div', '', el('p', '', text(m)), el('small', '', icon('clock'), ...when)), act('pen', 'Edit this message', 'edit'), act('x', 'Remove this message', 'remove'));
+    return el('div', 'wait', el('div', '', el('p', '', ...Paths.show(text(m))), el('small', '', icon('clock'), ...when)), act('pen', 'Edit this message', 'edit'), act('x', 'Remove this message', 'remove'));
   }
   function wait(m) { m.row = row(m); waiting.push(m); waits.append(m.row); draw(); m.row.scrollIntoView({ block: 'nearest' }); }
   function leave(ids) {
