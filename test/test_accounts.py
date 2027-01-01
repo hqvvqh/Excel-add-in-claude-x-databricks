@@ -211,10 +211,11 @@ async def page_tests():
         mine, other = sorted(main.PANES, key=lambda p: p.workbook != "Sales.xlsx")
         eq("on with the other account, in the same chat", (mine.client.account, mine.client.options.resume, mine.client.options.env["ANTHROPIC_API_KEY"]), (pro, "s1", ""))
         eq("told to go on", ["<go_on>" in str(h) and "excel_context" in str(h) for h in mine.client.heard if h != "get_usage"], [True])
-        eq("the answer that ran was not cut off", [other.client in old, any("In the other pane" in str(h) for h in other.client.heard)], [True, True])
+        eq("the answer that ran was not cut off", ["In the other pane" in str(c.heard) for c in old].count(True), 1)
+        await calm(lambda: other.client and other.client.account == pro, "the new one starts as soon as that answer is complete")
         await say(second, t="prompt", text="Next", context={"workbook": "Costs.xlsx"})
         await until(second, "the next answer there", is_("done"))
-        eq("and goes on with the new one after it", other.client.account, pro)
+        eq("and goes on with the new one after it", (other.client.account, "Next" in str(other.client.heard)), (pro, True))
         await calm(lambda: not any(c.open for c in old), "the old ones are closed")
         eq("in use", rows()[1][2], "in use")
 

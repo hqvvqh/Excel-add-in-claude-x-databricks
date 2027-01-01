@@ -6,7 +6,7 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 
 ## Rules
 - Only the pane touches Excel. Query rows go server → pane, never through Claude.
-- Another open workbook is only read, never changed. Its own pane reads it (`Pane.excel_in` in `main.py`), and only the requests that `across` allows go there. That page is mostly hidden, so nothing on this path may wait for a timer in the page. It needs no .xll of its own: `Bridge` only brings a window to the front when a request writes.
+- Another workbook is only read, never changed. Its own pane reads it (`Pane.excel_in` in `main.py`), and only the requests that `across` allows go there. That page is mostly hidden, so nothing on this path may wait for a timer in the page. Only whole sheets do not go that way: this pane copies them (`SheetsFrom`), also from a closed file, which it opens to read. `Pane.source` says when the user is asked first. The other pane needs no .xll of its own: `Bridge` only brings a window to the front when a request writes.
 - An auto range (`ranges.js`) never guesses: a name without a row, a heading that is gone or a name that comes twice stops that range before anything is written. A new month column always asks. The sheet is read again after the answer, because others go on meanwhile.
 - The page gets no general access to Excel: something new needs its own step in `Steps.cs` or `Objects.cs`, a method in `bridge.js` and the same step in `test/mock-excel.js`.
 - What Undo cannot bring back (a sheet with data, columns that other formulas use, ...) always asks, also with "Accept all edits": `safe` in `app.js`.
@@ -44,6 +44,7 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 - The arrow of a dropdown in a cell is in `Worksheet.Shapes` once its cell was selected, and refuses to say where it is (`IsArrow`).
 - A pivot filter that is set while `ManualUpdate` is on stays empty on a sheet that is not in front.
 - Excel loads the add-ins in the registry values `OPEN`, `OPEN1`, ... and stops at the first number that is missing. When it closes it can write that list again and drop what was added meanwhile, sometimes up to half a minute after its window is gone. So the setup adds the .xll through `AddIns` of the open Excel, or waits until the program is gone (`setup/excel.ps1`). An update never does this: the user can have taken the tick away.
+- Sheets of another workbook go by way of a new one (`SheetsFrom`). Copied straight to where they go, Excel takes a name or a table that is there already for the one that the formulas mean, and says nothing: every figure is wrong. In between, those get another name. Sheets of one call go together, or their formulas point back at the other file. Excel leaves out dropdowns and colour rules that read a sheet that does not come along. Between a workbook that counts dates from 1900 and one from 1904 all dates move 4 years, so that is refused.
 - `GoalSeek` stops at a difference of 0.001 (`MaxChange`), which is far too much for a margin or a percentage: `Goal` makes it smaller meanwhile. The old value is put back, and the page writes the new one with the usual card and Undo.
 - The box at the cells is a window on a thread of its own, because Excel keeps some keys for itself on its thread. A click in Excel is for another thread, so only `GetAsyncKeyState` knows about it. Windows says that it draws the line around the box on a virtual computer too, but it does not: `Quote.cs` draws its own.
 - Excel remembers the shortcuts of Office.js add-ins in `%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\AggregatedCache`, and they win over the .xll, also when that add-in is gone.
@@ -62,7 +63,9 @@ Parts, build, tests and release: @docs/CONTRIBUTING.md
 - Queries use `execute_async` + `cancel`, so Stop really ends them in the warehouse; limit 30 minutes, 3 at a time. `Pane.stops` keeps runs, form checks and the sign-in apart.
 - When a command in the background is done, Claude Code goes on by itself, without a message (`goes_on`). So `Pane.listen` always reads: the SDK keeps 100 messages, and after that it passes on nothing any more, not even a question for permission. That chat then stood still until the user wrote something.
 - As long as `Pane.running` holds something, a chat is not idle: whatever starts Claude Code again (settings, account, update, "Close idle chats") waits, because the command ends with it.
-- Starting Claude Code takes about 6 s. `Pane.switch` does it in the background; the message loop in `socket` must never wait for it.
+- Starting Claude Code takes about 6 s, and up to a minute on a busy computer whose security software reads the program first. Windows then holds the thread that starts it, so `start_aside` does that on another one. `Pane.switch` does it in the background; the message loop in `socket` must never wait for it.
+- Claude Code and its commands run at normal priority. Lower, and Git Bash hardly runs on a busy computer: a script of seconds took minutes.
+- The effort changes in an open chat (`set_effort`), except back to Standard. What does need a new start gets it right after the answer (`complete`), not at the next message.
 
 ## On a developer's computer
 - The Claude desktop app keeps changes to `HKCU\Software` in a private copy, also for an Excel that it starts. So run `Install.cmd` from Explorer, and start Excel from the taskbar to test what a user has.

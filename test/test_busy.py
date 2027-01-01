@@ -82,14 +82,14 @@ async def check(home):
     main.HOME = home / "work"
     main.HOME.mkdir()
     main.prefs.FILE = home / "prefs.json"
-    pane, got, slow = main.Pane(None), [], [1.5]
+    pane, got, slow, yes = main.Pane(None), [], [1.5], [True]
 
     async def send(**m):
         got.append(m)
         if m["t"] == "excel":  # the page: every step in Excel takes a moment
             asyncio.get_running_loop().call_later(slow[0], lambda: (f := pane.waiting.get(m["id"])) and not f[0].done() and f[0].set_result({"ok": True, "value": {"sheets": []}}))
         if m["t"] == "permit":
-            pane.waiting[m["id"]][0].set_result({"allow": True})
+            pane.waiting[m["id"]][0].set_result({"allow": yes[0]})
     pane.send = send
 
     def say(text, **more):
@@ -196,6 +196,17 @@ async def check(home):
     await answered()
     eq("/compact ends", got[-1]["t"], "done")
 
+    # The sheets of a file that the user did not attach: the page does nothing before they said yes, although the tools for the workbook are allowed
+    file = home / "Budget.xlsx"
+    file.write_bytes(b"")
+    copy = ("mcp__xl__excel_copy_sheets", {"workbook": str(file), "sheets": ["Plan"]})
+    for yes[0] in (False, True):
+        got.clear()
+        script[:] = [[copy], ["Done"]]
+        say("Copy the sheet Plan")
+        await answered()
+        eq("first the question, then the sheets", [m.get("title") or m["op"] for m in got if m["t"] in ("permit", "excel")], ["Copy sheets from this workbook?"] + ["copy_sheets"] * yes[0])
+
     # Another effort: with the next message, without a new start. What does need one happens right after the answer
     async def change(**new):
         old = main.prefs.load()
@@ -207,7 +218,7 @@ async def check(home):
     await until(lambda: any(m["t"] == "excel" for m in got), "a step")
     await change(effort="high")
     await answered()
-    eq("Claude is busy for a moment", [m.get("why") for m in got if m["t"] == "waits"], [None, "busy"])
+    eq("Claude is busy for a moment", [m.get("why") for m in got if m["t"] == "waits"], ["busy"])
     await change(effort="low")
     say("Two")
     await answered()
@@ -223,7 +234,7 @@ async def check(home):
     got.clear()
     say("Four")
     await answered()
-    eq("it is ready before the next message", ([m.get("why") for m in got if m["t"] == "waits"], "".join(m["text"] for m in got if m["t"] == "text").strip(), efforts[-1] != "low", "Three" in str(main.transcript(pane.session_id))), ([None], "Four", True, True))
+    eq("it is ready before the next message", ([m.get("why") for m in got if m["t"] == "waits"], "".join(m["text"] for m in got if m["t"] == "text").strip(), efforts[-1] != "low", "Three" in str(main.transcript(pane.session_id))), ([], "Four", True, True))
 
     # A command in the background. When it is done Claude goes on by itself, also after more messages than the SDK keeps
     got.clear()

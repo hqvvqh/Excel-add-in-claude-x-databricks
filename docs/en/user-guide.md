@@ -30,6 +30,7 @@ Claude knows which workbook is open and which cells you have selected. So *this 
 | Sum up | *Make a pivot table of net sales by store and month* |
 | Find the right number | *Which price gives us a margin of 25%?* |
 | Keep input clean | *Put a dropdown with the stores in column B* |
+| Bring a sheet over | *Copy the sheet Costs from Budget 2026.xlsx to this file* |
 | Tidy up | *Delete the sheets that nothing refers to, and freeze the header row* |
 | Get data from Databricks | *Which tables have our sales? Put last month's net sales by region in a new sheet* |
 
@@ -129,6 +130,16 @@ The budget is in one file and your report in another? Claude can read both, whil
 **What happens to the other file?** Nothing. Claude only reads it. All changes go into the file in which you ask, with the same questions and the same **Undo** as always. Do you want a change in the other file? Ask in the pane of that file.
 
 **Copied cells are values.** They do not change when the other file changes. If you want them to follow that file, ask for formulas with a link. Excel then warns about links when you open your report, and they break when the other file is moved or gets another name. One copy can hold 50,000 cells.
+
+### Copy whole sheets
+
+*Copy the sheets Costs and Rates from Budget 2026.xlsx to this file.* Excel does the copying itself, so it takes seconds, and formulas, formats, tables and charts come along. The other file is not changed.
+
+- **The file does not have to be open.** Drop it on the pane, or tell Claude where it is. For a file that Claude may not read yet, it asks you first.
+- **Sheets that belong together:** name them in one request. Their formulas then point at each other here too.
+- **A formula that reads a sheet you did not copy** keeps reading the other file, and so does a pivot table. Claude tells you which ones.
+- **Is a name or a table with the same name here already?** Then the new one gets a number behind it, such as `Rates_2`, so that no figure changes.
+- **Undo** takes the copied sheets away again.
 
 ### Choose what Claude may read
 

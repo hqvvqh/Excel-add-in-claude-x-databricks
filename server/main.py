@@ -626,6 +626,7 @@ class Pane:
 
         async def copy_sheets(args):
             return text(await self.excel("copy_sheets", workbook=self.source(args["workbook"])[0], sheets=args.get("sheets") or []))
+        own = {"excel_shape": shape, "excel_copy_sheets": copy_sheets}  # the tools of edits.py that need something from here first
 
         async def query(args):
             cols, _, rows, more = await self.query(args["sql"], PREVIEW_ROWS)
@@ -704,12 +705,6 @@ class Pane:
                  {"type": "object", "properties": {"workbook": {"type": "string", "description": "One of `other_workbooks`"}, "sheet": {"type": "string", "description": "Sheet in that workbook. Default: its active sheet"},
                   "range": rng, "to_sheet": {"type": "string", "description": "Sheet in this workbook, made if it does not exist. Default: active sheet"}, "to_cell": {"type": "string", "description": "Top-left cell, e.g. B2"}},
                   "required": ["workbook", "range", "to_cell"]})(guarded(copy_from)),
-            tool("excel_copy_sheets",
-                 "Copy whole sheets of another workbook to the end of this one. Excel does it, so values, formulas, formats, tables, charts, widths and the page setup all come along, in seconds. "
-                 "The other workbook may be open or a closed file, and is not changed. Sheets that belong together go in one call: then their formulas point at each other here too. Without sheets: only which sheets it has. "
-                 "The answer says under which name each sheet came, and what still reads the other file.",
-                 {"type": "object", "properties": {"workbook": {"type": "string", "description": "Name of an open workbook, e.g. Budget.xlsx, or the full path of a file"},
-                  "sheets": {"type": "array", "items": S, "description": "Names of the sheets"}}, "required": ["workbook"]})(guarded(copy_sheets)),
             excel_tool("excel_write", "write",
                        "Write a 2D block of values or formulas (strings starting with '='). Use null to leave a cell "
                        "unchanged and '' to clear it. The sheet is created if it does not exist.",
@@ -741,8 +736,8 @@ class Pane:
                                    "items": {"type": "object", "properties": {
                                        "color": S, "type": S, "secondary_axis": B, "name": S, "trendline": B}}},
                         "delete": B}, ["name"]),
-            *(excel_tool(*t, read=False) for t in edits.TOOLS if t[0] != "excel_shape"),
-            *(tool(name, desc, {"type": "object", "properties": props, "required": needed})(guarded(shape)) for name, _, desc, props, needed in edits.TOOLS if name == "excel_shape"),
+            *(excel_tool(*t, read=False) for t in edits.TOOLS if t[0] not in own),
+            *(tool(name, desc, {"type": "object", "properties": props, "required": needed})(guarded(own[name])) for name, _, desc, props, needed in edits.TOOLS if name in own),
             excel_tool("excel_look", "look", "See a range or a chart as an image, to check how it looks.", {"sheet": sheet, "range": rng, "chart": S}, read=True),
             tool("databricks_query", f"Run a read-only SQL query and see the first {PREVIEW_ROWS} rows.",
                  {"type": "object", "properties": {"sql": S}, "required": ["sql"]},
@@ -890,11 +885,11 @@ class Pane:
             return say("deny", LATER)
         if self.planning and name.startswith(WEB) and name.removeprefix(WEB) not in WEB_LOOKS:
             return say("deny", LATER)
-        # REPL is the code of Code Mode: it reaches nothing by itself, and each tool that it calls comes by here too
         if name == SHEETS and self.mode != "auto":
             with contextlib.suppress(RuntimeError):  # the tool itself says what is wrong
                 if self.source(args.get("workbook", ""))[1]:
                     return say("ask")
+        # REPL is the code of Code Mode: it reaches nothing by itself, and each tool that it calls comes by here too
         if name in ("Skill", "AskUserQuestion", "ToolSearch", "TaskStop", "REPL", *tasks.TOOLS) or name.startswith("mcp__xl__"):
             return {}
         target = args.get("file_path") or args.get("path")
@@ -1058,10 +1053,11 @@ class Pane:
             m["going"] = True
             files, context, skill = attached(m.get("files")), m.get("context") or {}, m.get("skill")
             if m["id"] == self.first:
-                if not self.client or self.stale or self.connect_lock.locked():
+                if starts := not self.client or self.stale or self.connect_lock.locked():
                     await self.send(t="waits", why="start")
                 await self.ensure()
-                await self.send(t="waits")
+                if starts:
+                    await self.send(t="waits")
             self.workbook = context.get("workbook") or self.workbook
             if context and (names := list(self.readable())):
                 context["other_workbooks"] = names

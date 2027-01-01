@@ -1,5 +1,6 @@
 """Starting Claude Code: no lower priority for it and its commands, and a slow start holds up nobody else.   python test/test_start.py   (offline)"""
 import asyncio
+import ctypes
 import subprocess
 import sys
 import time
@@ -11,7 +12,7 @@ import main
 
 WINDOWS, SLOW = sys.platform == "win32", 1.5
 SAY = "import sys; print('hello ' + sys.stdin.readline().strip())"
-NORMAL = "import ctypes; k = ctypes.windll.kernel32; k.GetCurrentProcess.restype = ctypes.c_void_p; k.GetPriorityClass.argtypes = [ctypes.c_void_p]; print(k.GetPriorityClass(k.GetCurrentProcess()))"
+PRIORITY = "import ctypes; k = ctypes.windll.kernel32; k.GetCurrentProcess.restype = ctypes.c_void_p; k.GetPriorityClass.argtypes = [ctypes.c_void_p]; print(k.GetPriorityClass(k.GetCurrentProcess()))"
 
 
 async def go():
@@ -50,7 +51,10 @@ async def go():
             pass
         else:
             raise AssertionError("a program that is not there must say so")
-        said = subprocess.run([sys.executable, "-c", NORMAL], capture_output=True, text=True).stdout.strip()
+        k = ctypes.windll.kernel32  # a program never starts with more than the one that starts it has, and a test on GitHub has less
+        k.GetCurrentProcess.restype, k.SetPriorityClass.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_ulong]
+        assert k.SetPriorityClass(k.GetCurrentProcess(), subprocess.NORMAL_PRIORITY_CLASS)
+        said = subprocess.run([sys.executable, "-c", PRIORITY], capture_output=True, text=True).stdout.strip()
         assert said == str(subprocess.NORMAL_PRIORITY_CLASS), said
     print("PASS" if WINDOWS else "PASS (the rest only on Windows)")
 

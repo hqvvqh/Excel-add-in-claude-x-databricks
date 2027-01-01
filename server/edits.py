@@ -27,6 +27,11 @@ TOOLS = [
       "new_name": {**S, "description": "add, copy: name of the new sheet. change: rename to this"},
       "position": {**N, "description": "Place among the sheets, 1 is the first"}, "visible": B,
       "tab_color": {**S, "description": "Hex colour, or 'none'"}, "gridlines": B}, ["action"]),
+    ("excel_copy_sheets", "copy_sheets",
+     "Copy whole sheets of another workbook to the end of this one, in seconds. Excel does it, so formulas, formats, tables, charts, widths and the page setup come along. "
+     "The other workbook may be open or a closed file, and is not changed. Sheets that belong together go in one call: then their formulas point at each other here too. "
+     "Without sheets: only which sheets it has. The answer says under which name each sheet came, and what still reads the other file.",
+     {"workbook": {**S, "description": "Name of an open workbook, e.g. Budget.xlsx, or the full path of a file"}, "sheets": some(S, "Names of the sheets")}, ["workbook"]),
     ("excel_rows_columns", "lines",
      "Insert, delete, hide, show, group, resize or fit whole rows or columns, or freeze panes. After a delete it tells which formulas broke.",
      {"action": one_of("insert", "delete", "hide", "show", "group", "ungroup", "resize", "autofit", "freeze", "unfreeze"), "sheet": SHEET,

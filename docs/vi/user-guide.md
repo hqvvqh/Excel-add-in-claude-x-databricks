@@ -30,6 +30,7 @@ Claude biết file nào đang mở và bạn đang chọn ô nào. Vì vậy ch�
 | Tổng hợp | *Tạo pivot table doanh thu thuần theo cửa hàng và tháng* |
 | Tìm con số cần có | *Giá bán bao nhiêu thì biên lợi nhuận đạt 25%?* |
 | Nhập liệu cho đúng | *Tạo danh sách thả xuống các cửa hàng ở cột B* |
+| Mang một sheet sang | *Chép sheet Costs từ file Budget 2026.xlsx sang file này* |
 | Dọn dẹp | *Xóa các sheet không công thức nào dùng tới, và cố định dòng tiêu đề* |
 | Lấy dữ liệu từ Databricks | *Bảng nào chứa doanh thu? Đưa doanh thu thuần tháng trước theo vùng vào sheet mới* |
 
@@ -129,6 +130,16 @@ Ngân sách nằm ở một file, báo cáo ở file khác? Claude đọc đư�
 **File kia có bị thay đổi không?** Không. Claude chỉ đọc. Mọi thay đổi đều nằm trong file mà bạn đang hỏi, vẫn hỏi trước và vẫn có **Undo** như thường lệ. Muốn sửa file kia? Hãy hỏi trong khung chat của chính file đó.
 
 **Ô được chép sang là giá trị.** Chúng không đổi theo khi file kia đổi. Nếu muốn chúng đổi theo, hãy nhờ Claude dùng công thức liên kết. Khi đó Excel sẽ cảnh báo về liên kết lúc bạn mở báo cáo, và liên kết bị hỏng nếu file kia bị chuyển chỗ hoặc đổi tên. Mỗi lần chép được tối đa 50.000 ô.
+
+### Chép nguyên cả sheet
+
+*Chép sheet Costs và Rates từ file Budget 2026.xlsx sang file này.* Chính Excel làm việc chép, nên chỉ mất vài giây, và giữ nguyên công thức, định dạng, bảng và biểu đồ. File kia không bị thay đổi.
+
+- **Không cần mở file kia.** Hãy thả file vào khung chat, hoặc cho Claude biết file nằm ở đâu. Với file mà Claude chưa được phép đọc, Claude sẽ hỏi bạn trước.
+- **Các sheet liên quan với nhau:** hãy nêu tên trong cùng một yêu cầu. Khi đó công thức của chúng vẫn trỏ đúng sang nhau ở file này.
+- **Công thức đọc một sheet mà bạn không chép sang** vẫn đọc từ file kia, pivot table cũng vậy. Claude sẽ cho bạn biết đó là những chỗ nào.
+- **File này đã có tên hoặc bảng trùng tên?** Tên mới sẽ có thêm số phía sau, ví dụ `Rates_2`, để không con số nào bị sai.
+- **Undo** bỏ các sheet vừa chép.
 
 ### Chọn file mà Claude được đọc
 

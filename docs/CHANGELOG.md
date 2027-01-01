@@ -1,5 +1,13 @@
 # What is new
 
+## 2.12.0
+
+- **Copy whole sheets from another file in seconds:** *Copy the sheet Costs from Budget 2026.xlsx to this file*. Excel does it itself, with the formulas, formats, tables and charts, also from a file that is closed. Undo takes them away again.
+- **Scripts of Claude no longer stand still** while your computer is busy. Before, a short script could take minutes.
+- **Change the effort in the middle of a chat** without a wait at your next message. When Claude does have to start again, for example after going back to **Standard**, it does so right after the answer.
+- **See what you wait for:** the pane says *Starting Claude*, *Claude is busy* or *Preparing the next step*, and no longer *Thinking* for everything.
+- **Close Excel to get it:** this update also changes the part inside Excel, so it installs once Excel is closed.
+
 ## 2.11.0
 
 - **Code mode:** Claude does several steps in one go, and only reads the result that it needs. That saves a lot of your Claude limit when it goes through many cells or sheets. It is on for new chats. Every approval, Plan first and Undo work as before.
